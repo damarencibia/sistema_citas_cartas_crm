@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Modelo económico por defecto (vía OmniRoute local)
+  "model": "omniroute/oc/deepseek-v4-flash-free",
+
+  // Compactación: resumen especulativo gasta tokens, desactivarlo para corto plazo
+  "compaction": {
+    "auto": true,
+    "background": false,
+    "keep": { "tokens": 10000 },
+    "buffer": "15%"
+  },
+
+  // Limitar tamaño de salidas de herramientas
+  "tool_output": {
+    "max_lines": 250,
+    "max_bytes": 12288
+  },
+
+  // Redimensionar imágenes grandes antes de enviarlas al modelo
+  "media": {
+    "image": {
+      "auto_resize": true,
+      "max_width": 1024,
+      "max_height": 1024,
+      "max_base64_bytes": 524288
+    }
+  },
+
+  // Evitar que el watcher vigile directorios irrelevantes
+  "watcher": {
+    "ignore": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/coverage/**",
+      "**/__pycache__/**",
+      "**/venv/**",
+      "**/.venv/**",
+      "**/.git/**",
+      "**/*.tsbuildinfo",
+      "**/session-*.md"
+    ]
+  }
+}
