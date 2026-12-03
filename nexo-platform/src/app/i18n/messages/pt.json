@@ -26,10 +26,26 @@
     "invalidCredentials": "Credenciais inválidas",
     "sessionExpired": "Sessão expirada",
     "loginScene": {
-      "brand": "Nexo",
-      "signUp": "Registre-se",
-      "title": "Bem-vindo de volta",
-      "subtitle": "Insira suas credenciais para acessar seu espaço",
+      "panelEyebrow": "Plataforma de gestão",
+      "headline": "Seu negócio, em ordem.",
+      "lead": "Consultas, cartas e clientes em um só lugar, sem ruído.",
+      "points": {
+        "agenda": {
+          "title": "Agenda",
+          "description": "Consultas e horários sob controle."
+        },
+        "letters": {
+          "title": "Cartas de consulta",
+          "description": "Documentos prontos para assinar."
+        },
+        "crm": {
+          "title": "CRM",
+          "description": "Histórico e acompanhamento de cada cliente."
+        }
+      },
+      "formEyebrow": "Bem-vindo",
+      "title": "Entrar",
+      "subtitle": "Acesse seu espaço de trabalho.",
       "labels": {
         "email": "E-mail",
         "password": "Senha"
@@ -41,20 +57,36 @@
       "forgot": "Esqueceu?",
       "legal": "Ao continuar você aceita os Termos e a Política de Privacidade.",
       "footnote": "© 2026 Nexo Platform · Consultas, cartas e CRM para o seu negócio",
-      "promoTitle": "Agende mais, espere menos",
-      "promoSub": "Centralize consultas, cartas e clientes em um só lugar — seu negócio nunca dorme.",
-      "discover": "Descobrir",
       "submitLabel": "Entrar",
+      "submitting": "Entrando…",
+      "switchLabel": "Não tem conta?",
+      "switchAction": "Registre-se",
       "errors": {
         "required": "Campo obrigatório",
         "email": "Insira um e-mail válido"
       }
     },
     "registerScene": {
-      "brand": "Nexo",
-      "login": "Entrar",
+      "panelEyebrow": "Novo negócio",
+      "headline": "Comece em minutos.",
+      "lead": "Crie seu espaço e mantenha agenda, equipe e clientes em ordem desde o primeiro dia.",
+      "points": {
+        "business": {
+          "title": "Seu negócio",
+          "description": "Perfil e serviços prontos para reservar."
+        },
+        "team": {
+          "title": "Sua equipe",
+          "description": "Horários e funções sem planilhas."
+        },
+        "growth": {
+          "title": "Crescimento",
+          "description": "Clientes, eventos e métricas em um só lugar."
+        }
+      },
+      "formEyebrow": "Registro",
       "title": "Crie sua conta",
-      "subtitle": "Registre seu negócio no Nexo Platform",
+      "subtitle": "Registre seu negócio no Nexo Platform.",
       "labels": {
         "businessName": "Nome do negócio",
         "firstName": "Nome",
@@ -76,14 +108,111 @@
       "phonePrefix": "+53",
       "legal": "Ao continuar você aceita os Termos e a Política de Privacidade.",
       "footnote": "© 2026 Nexo Platform · Consultas, cartas e CRM para o seu negócio",
-      "promoTitle": "Seu negócio, em ordem desde o primeiro dia",
-      "promoSub": "Crie sua conta e comece a agendar consultas em minutos — sem instalar nada.",
       "submitLabel": "Criar conta",
+      "submitting": "Criando conta…",
+      "switchLabel": "Já tem conta?",
+      "switchAction": "Entrar",
       "sessionNotice": "Você tem uma sessão ativa de outra conta. Ao criar o novo negócio, essa sessão será encerrada e você entrará direto no novo espaço.",
+      "sections": {
+        "business": "Negócio",
+        "account": "Conta",
+        "security": "Segurança"
+      },
       "errors": {
         "required": "Campo obrigatório",
         "email": "Insira um e-mail válido",
         "phone": "Deve ser um número de 8 dígitos",
+        "passwordMin": "Mínimo 8 caracteres",
+        "passwordMatch": "As senhas não coincidem"
+      }
+    },
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha",
+    "strength": {
+      "label": "Segurança da senha",
+      "weak": "Fraca",
+      "fair": "Razoável",
+      "good": "Boa",
+      "strong": "Forte"
+    },
+    "forgotScene": {
+      "panelEyebrow": "Recuperação",
+      "headline": "Recupere seu acesso.",
+      "lead": "Um link seguro e você volta ao seu espaço.",
+      "points": {
+        "email": {
+          "title": "Digite seu e-mail",
+          "description": "O mesmo do cadastro."
+        },
+        "inbox": {
+          "title": "Verifique sua caixa",
+          "description": "Se não chegar, olhe no spam."
+        },
+        "password": {
+          "title": "Crie uma nova senha",
+          "description": "E entre novamente quando quiser."
+        }
+      },
+      "formEyebrow": "Suporte",
+      "title": "Esqueceu sua senha?",
+      "subtitle": "Enviaremos um link para redefini-la.",
+      "labels": {
+        "email": "E-mail"
+      },
+      "placeholders": {
+        "email": "voce{'@'}email.com"
+      },
+      "submitLabel": "Enviar link",
+      "submitting": "Enviando…",
+      "sentTitle": "Verifique seu e-mail",
+      "sentText": "Se o e-mail existir, você receberá um link para redefinir sua senha.",
+      "backToLogin": "Voltar para o login",
+      "switchLabel": "Lembrou a senha?",
+      "switchAction": "Entrar",
+      "legal": "Ao continuar você aceita os Termos e a Política de Privacidade.",
+      "footnote": "© 2026 Nexo Platform · Consultas, cartas e CRM para o seu negócio",
+      "errors": {
+        "required": "Campo obrigatório",
+        "email": "Insira um e-mail válido"
+      }
+    },
+    "resetScene": {
+      "panelEyebrow": "Segurança",
+      "headline": "Nova senha.",
+      "lead": "Escolha uma chave que só você conhece e entre novamente.",
+      "points": {
+        "choose": {
+          "title": "Escolha",
+          "description": "Mínimo 8 caracteres."
+        },
+        "confirm": {
+          "title": "Confirme",
+          "description": "Sem erros de digitação."
+        },
+        "return": {
+          "title": "Entre novamente",
+          "description": "Seu espaço está esperando."
+        }
+      },
+      "formEyebrow": "Segurança",
+      "title": "Redefina sua senha",
+      "subtitle": "Defina uma nova senha para sua conta.",
+      "labels": {
+        "password": "Nova senha",
+        "confirmPassword": "Confirmar senha"
+      },
+      "placeholders": {
+        "password": "Mínimo 8 caracteres",
+        "confirmPassword": "Repita a senha"
+      },
+      "submitLabel": "Atualizar senha",
+      "submitting": "Atualizando…",
+      "switchLabel": "Já alterou?",
+      "switchAction": "Entrar",
+      "legal": "Ao continuar você aceita os Termos e a Política de Privacidade.",
+      "footnote": "© 2026 Nexo Platform · Consultas, cartas e CRM para o seu negócio",
+      "errors": {
+        "required": "Campo obrigatório",
         "passwordMin": "Mínimo 8 caracteres",
         "passwordMatch": "As senhas não coincidem"
       }

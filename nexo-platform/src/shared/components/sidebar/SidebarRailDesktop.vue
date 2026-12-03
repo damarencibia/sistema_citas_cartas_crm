@@ -23,10 +23,6 @@
         </button>
       </div>
 
-      <div v-if="expanded" class="sb-rail__mode">
-        <SidebarModeSwitch @change="emit('change-mode', $event)" />
-      </div>
-
       <div ref="bodyEl" class="sb-rail__body">
         <SidebarNavList
           :modules="modules"
@@ -43,6 +39,14 @@
           @logout="emit('logout')"
         />
       </div>
+
+      <footer
+        v-if="workspaceStore.canSwitch"
+        class="sb-rail__mode"
+        :class="{ 'sb-rail__mode--visible': expanded }"
+      >
+        <SidebarModeSwitch @change="emit('change-mode', $event)" />
+      </footer>
     </div>
   </aside>
 </template>
@@ -51,6 +55,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
+import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import SidebarNavList from './SidebarNavList.vue';
@@ -66,6 +71,7 @@ const emit = defineEmits<{
 
 const authStore = useAuthStore();
 const tenantStore = useTenantStore();
+const workspaceStore = useWorkspaceStore();
 const { modules, activeModuleKey, isActiveOption } = useSidebarNav();
 
 const rootEl = ref<HTMLElement | null>(null);
@@ -133,7 +139,7 @@ watch(
 
     alignActive();
     clearAnchorTimer();
-    anchorTimer = setTimeout(alignActive, 200);
+    anchorTimer = setTimeout(alignActive, 280);
   },
   { flush: 'pre' },
 );
@@ -238,9 +244,54 @@ onBeforeUnmount(() => {
 }
 
 .sb-rail__mode {
+  position: relative;
+  display: flex;
   flex-shrink: 0;
-  padding: 8px 16px 12px;
-  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.08);
+  justify-content: center;
+  max-height: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.24s;
+}
+
+.sb-rail__mode::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--v-theme-on-surface), 0.09),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.sb-rail__mode--visible {
+  max-height: 96px;
+  padding: 14px 12px 16px;
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
 }
 
 .sb-rail__brand-avatar {
@@ -329,7 +380,8 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .sb-rail,
-  .sb-rail__brand-copy {
+  .sb-rail__brand-copy,
+  .sb-rail__mode {
     transition: none;
   }
 }

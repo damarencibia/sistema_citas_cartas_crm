@@ -26,10 +26,6 @@
       </header>
 
       <div class="sb-sheet__scroll">
-        <div class="sb-sheet__mode">
-          <SidebarModeSwitch @change="emit('change-mode', $event)" />
-        </div>
-
         <SidebarNavList
           :modules="modules"
           :expanded="true"
@@ -47,6 +43,10 @@
           @logout="emit('logout')"
         />
       </div>
+
+      <footer v-if="workspaceStore.canSwitch" class="sb-sheet__mode">
+        <SidebarModeSwitch @change="emit('change-mode', $event)" />
+      </footer>
     </div>
   </v-bottom-sheet>
 </template>
@@ -54,6 +54,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useTenantStore } from '@/shared/stores/tenant.store';
+import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
 import SidebarNavList from './SidebarNavList.vue';
@@ -73,6 +74,7 @@ const emit = defineEmits<{
 }>();
 
 const tenantStore = useTenantStore();
+const workspaceStore = useWorkspaceStore();
 const { modules, activeModuleKey, isActiveOption } = useSidebarNav();
 
 const tenantInitial = computed(() => {
@@ -114,7 +116,28 @@ function onUpdate(value: unknown) {
 }
 
 .sb-sheet__mode {
-  margin-bottom: 10px;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 12px 14px 16px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.sb-sheet__mode::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--v-theme-on-surface), 0.09),
+    transparent
+  );
+  pointer-events: none;
 }
 
 .sb-sheet__avatar {
@@ -184,7 +207,7 @@ function onUpdate(value: unknown) {
 .sb-sheet__scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 14px 18px;
+  padding: 12px 14px 10px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;

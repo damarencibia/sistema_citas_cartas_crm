@@ -26,10 +26,26 @@
     "invalidCredentials": "Invalid credentials",
     "sessionExpired": "Session expired",
     "loginScene": {
-      "brand": "Nexo",
-      "signUp": "Sign up",
-      "title": "Welcome back",
-      "subtitle": "Enter your credentials to access your workspace",
+      "panelEyebrow": "Management platform",
+      "headline": "Your business, in order.",
+      "lead": "Bookings, consultation letters and customers in one place, without the noise.",
+      "points": {
+        "agenda": {
+          "title": "Agenda",
+          "description": "Bookings and schedules under control."
+        },
+        "letters": {
+          "title": "Consultation letters",
+          "description": "Documents ready to sign."
+        },
+        "crm": {
+          "title": "CRM",
+          "description": "History and follow-up for every customer."
+        }
+      },
+      "formEyebrow": "Welcome",
+      "title": "Sign in",
+      "subtitle": "Access your workspace.",
       "labels": {
         "email": "Email",
         "password": "Password"
@@ -41,20 +57,36 @@
       "forgot": "Forgot it?",
       "legal": "By continuing you accept the Terms and the Privacy Policy.",
       "footnote": "© 2026 Nexo Platform · Bookings, letters and CRM for your business",
-      "promoTitle": "Book more, wait less",
-      "promoSub": "Centralize bookings, consultation letters and customers in one place — your business never sleeps.",
-      "discover": "Discover",
       "submitLabel": "Sign in",
+      "submitting": "Signing in…",
+      "switchLabel": "Don't have an account?",
+      "switchAction": "Sign up",
       "errors": {
         "required": "Required field",
         "email": "Enter a valid email"
       }
     },
     "registerScene": {
-      "brand": "Nexo",
-      "login": "Sign in",
+      "panelEyebrow": "New business",
+      "headline": "Start in minutes.",
+      "lead": "Create your space and keep your schedule, team and customers in order from day one.",
+      "points": {
+        "business": {
+          "title": "Your business",
+          "description": "Profile and services ready to book."
+        },
+        "team": {
+          "title": "Your team",
+          "description": "Schedules and roles without spreadsheets."
+        },
+        "growth": {
+          "title": "Growth",
+          "description": "Customers, events and metrics in one place."
+        }
+      },
+      "formEyebrow": "Registration",
       "title": "Create your account",
-      "subtitle": "Register your business on Nexo Platform",
+      "subtitle": "Register your business on Nexo Platform.",
       "labels": {
         "businessName": "Business name",
         "firstName": "First name",
@@ -76,14 +108,111 @@
       "phonePrefix": "+53",
       "legal": "By continuing you accept the Terms and the Privacy Policy.",
       "footnote": "© 2026 Nexo Platform · Bookings, letters and CRM for your business",
-      "promoTitle": "Your business, in order from day one",
-      "promoSub": "Create your account and start booking appointments in minutes — nothing to install.",
       "submitLabel": "Create account",
+      "submitting": "Creating account…",
+      "switchLabel": "Already have an account?",
+      "switchAction": "Sign in",
       "sessionNotice": "You have an active session from another account. Creating the new business will close that session and take you straight into the new workspace.",
+      "sections": {
+        "business": "Business",
+        "account": "Account",
+        "security": "Security"
+      },
       "errors": {
         "required": "Required field",
         "email": "Enter a valid email",
         "phone": "Must be an 8-digit number",
+        "passwordMin": "At least 8 characters",
+        "passwordMatch": "Passwords do not match"
+      }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "strength": {
+      "label": "Password strength",
+      "weak": "Weak",
+      "fair": "Fair",
+      "good": "Good",
+      "strong": "Strong"
+    },
+    "forgotScene": {
+      "panelEyebrow": "Recovery",
+      "headline": "Recover your access.",
+      "lead": "A secure link and you're back in your workspace.",
+      "points": {
+        "email": {
+          "title": "Enter your email",
+          "description": "The one you signed up with."
+        },
+        "inbox": {
+          "title": "Check your inbox",
+          "description": "If it doesn't arrive, check spam."
+        },
+        "password": {
+          "title": "Create a new password",
+          "description": "And sign back in whenever you want."
+        }
+      },
+      "formEyebrow": "Support",
+      "title": "Forgot your password?",
+      "subtitle": "We'll send you a link to reset it.",
+      "labels": {
+        "email": "Email"
+      },
+      "placeholders": {
+        "email": "you{'@'}email.com"
+      },
+      "submitLabel": "Send link",
+      "submitting": "Sending…",
+      "sentTitle": "Check your email",
+      "sentText": "If the email exists, you'll receive a link to reset your password.",
+      "backToLogin": "Back to sign in",
+      "switchLabel": "Remembered your password?",
+      "switchAction": "Sign in",
+      "legal": "By continuing you accept the Terms and the Privacy Policy.",
+      "footnote": "© 2026 Nexo Platform · Bookings, letters and CRM for your business",
+      "errors": {
+        "required": "Required field",
+        "email": "Enter a valid email"
+      }
+    },
+    "resetScene": {
+      "panelEyebrow": "Security",
+      "headline": "New password.",
+      "lead": "Choose a key only you know and sign back in.",
+      "points": {
+        "choose": {
+          "title": "Choose",
+          "description": "At least 8 characters."
+        },
+        "confirm": {
+          "title": "Confirm",
+          "description": "No typos."
+        },
+        "return": {
+          "title": "Sign back in",
+          "description": "Your workspace is waiting."
+        }
+      },
+      "formEyebrow": "Security",
+      "title": "Reset your password",
+      "subtitle": "Set a new password for your account.",
+      "labels": {
+        "password": "New password",
+        "confirmPassword": "Confirm password"
+      },
+      "placeholders": {
+        "password": "At least 8 characters",
+        "confirmPassword": "Repeat the password"
+      },
+      "submitLabel": "Update password",
+      "submitting": "Updating…",
+      "switchLabel": "Already changed it?",
+      "switchAction": "Sign in",
+      "legal": "By continuing you accept the Terms and the Privacy Policy.",
+      "footnote": "© 2026 Nexo Platform · Bookings, letters and CRM for your business",
+      "errors": {
+        "required": "Required field",
         "passwordMin": "At least 8 characters",
         "passwordMatch": "Passwords do not match"
       }
