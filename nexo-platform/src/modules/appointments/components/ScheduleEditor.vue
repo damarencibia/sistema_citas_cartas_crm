@@ -12,6 +12,7 @@
 
         <div class="se__badges">
           <span v-if="isEmployeeView" class="se__badge">Configurando tu horario</span>
+          <span v-else-if="isReadOnly" class="se__badge">Solo lectura</span>
           <span v-if="dirty" class="ws-status">
             <span class="ws-dot ws-dot--warning" aria-hidden="true" />
             Sin guardar
@@ -30,7 +31,7 @@
           @update:model-value="onEmployeeChange"
         />
         <v-btn
-          v-if="!isEmployeeView && selectedEmployeeId"
+          v-if="!isEmployeeView && selectedEmployeeId && canEditSelected"
           variant="text"
           class="ws-secondary se__copy-btn"
           prepend-icon="mdi-content-copy"
@@ -65,6 +66,13 @@
           </span>
         </div>
 
+        <div v-if="isReadOnly" class="se__note se__note--readonly">
+          <v-icon size="14" aria-hidden="true">mdi-lock-outline</v-icon>
+          <span>
+            Este horario lo gestiona {{ selectedEmployeeName }}. Solo podés consultarlo.
+          </span>
+        </div>
+
         <div v-if="framesLoaded && !hasBusinessFrame" class="se__note">
           <v-icon size="14" aria-hidden="true">mdi-domain</v-icon>
           <span v-if="isEmployeeView">
@@ -77,7 +85,7 @@
           </span>
         </div>
 
-        <section v-if="isEmployeeView" class="se__policy">
+        <section v-if="canEditSelected" class="se__policy">
           <div class="se__policy-head">
             <v-icon size="15" aria-hidden="true">mdi-calendar-clock-outline</v-icon>
             <span>Políticas de reserva</span>
@@ -119,6 +127,7 @@
           :enabled="dayEnabled"
           :frames="businessFrames"
           :revision="dataRevision"
+          :readonly="isReadOnly"
           @toggle-day="onToggleDay"
           @add-shift="onAddShift"
           @remove-shift="removeShift"
@@ -126,7 +135,7 @@
           @copy-day="copyDayToWeek"
         />
 
-        <footer class="se__footer" :class="{ 'se__footer--dirty': dirty }">
+        <footer v-if="canEditSelected" class="se__footer" :class="{ 'se__footer--dirty': dirty }">
           <span class="se__footer-label">
             {{ dirty ? 'Tenés cambios sin guardar' : 'Horario sincronizado' }}
           </span>
@@ -195,6 +204,7 @@ import { useConfirm } from '@/shared/composables/useConfirm';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useEmployeeStore } from '../stores/employee.store';
+import { useOwnEmployee } from '../composables/useOwnEmployee';
 import { scheduleRepository } from '../repositories/schedule.repository';
 import { employeeRepository } from '../repositories/employee.repository';
 import EmployeeSelect from './EmployeeSelect.vue';
@@ -224,13 +234,23 @@ const saving = ref(false);
 const dirty = ref(false);
 const suppressWatch = ref(false);
 const dataRevision = ref(0);
+let adminEmployeeId: string | null = null;
 
 const isEmployeeView = computed(() => workspaceStore.isWorkMode || authStore.userRole === 'employee');
-const myEmployeeId = ref<string | null>(null);
+const { ownEmployeeId: myEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 
 const allowedIds = computed(() =>
   isEmployeeView.value && myEmployeeId.value ? [myEmployeeId.value] : undefined,
 );
+
+const canEditSelected = computed(
+  () => !!selectedEmployeeId.value && selectedEmployeeId.value === myEmployeeId.value,
+);
+const isReadOnly = computed(() => !!selectedEmployeeId.value && !canEditSelected.value);
+const selectedEmployeeName = computed(() => {
+  const employee = employeeStore.employees.find((e) => e.id === selectedEmployeeId.value);
+  return employee ? `${employee.first_name} ${employee.last_name}` : 'el empleado';
+});
 
 const copyExcludeIds = computed(() => {
   if (isEmployeeView.value && myEmployeeId.value) return [myEmployeeId.value];
@@ -240,18 +260,16 @@ const copyExcludeIds = computed(() => {
 onMounted(async () => {
   await Promise.all([employeeStore.fetchEmployeesWithRoles(), loadBusinessFrames()]);
   const previousId = selectedEmployeeId.value;
+  await resolveOwnEmployeeId();
+
   if (isEmployeeView.value) {
-    const userId = authStore.user?.id;
-    const match = employeeStore.employees.find(
-      (e) => e.user_id === userId || e.supabase_user_id === userId,
-    );
-    myEmployeeId.value = match?.id ?? null;
     selectedEmployeeId.value = myEmployeeId.value;
-    if (myEmployeeId.value) {
-      loadPolicyFromEmployee();
-    }
   } else {
     selectedEmployeeId.value = employeeStore.activeEmployees[0]?.id ?? null;
+  }
+
+  if (canEditSelected.value) {
+    loadPolicyFromEmployee();
   }
 
   // Si el empleado ya estaba seleccionado, el watcher no se dispara al montar.
@@ -260,6 +278,29 @@ onMounted(async () => {
     await loadScheduleFor(selectedEmployeeId.value);
   }
 });
+
+watch(
+  () => workspaceStore.isWorkMode,
+  async (isWork) => {
+    const previousId = selectedEmployeeId.value;
+    if (isWork) {
+      adminEmployeeId = previousId;
+      selectedEmployeeId.value = myEmployeeId.value;
+      if (selectedEmployeeId.value === previousId && selectedEmployeeId.value) {
+        await loadScheduleFor(selectedEmployeeId.value);
+      }
+      if (canEditSelected.value) loadPolicyFromEmployee();
+      return;
+    }
+
+    // Al volver a Admin, restauramos la última selección si sigue activa.
+    const restored = employeeStore.activeEmployees.some((e) => e.id === adminEmployeeId)
+      ? adminEmployeeId
+      : employeeStore.activeEmployees[0]?.id ?? null;
+    selectedEmployeeId.value = restored;
+    adminEmployeeId = restored;
+  },
+);
 
 // --- Política de reserva (autogestionada por el empleado) ---
 
@@ -498,12 +539,13 @@ const showCopyDialog = ref(false);
 const copyTargetId = ref<string | null>(null);
 
 function openCopyDialog() {
+  if (!canEditSelected.value) return;
   copyTargetId.value = null;
   showCopyDialog.value = true;
 }
 
 async function onCopyConfirm() {
-  if (!copyTargetId.value) return;
+  if (!canEditSelected.value || !copyTargetId.value) return;
   const source = new Map<number, ScheduleShiftInput[]>();
   for (const [day, shifts] of localShifts) {
     source.set(day, shifts.map((s) => ({ ...s })));
@@ -547,7 +589,7 @@ function errorMessage(e: unknown): string {
 }
 
 async function onSave() {
-  if (!selectedEmployeeId.value) return;
+  if (!selectedEmployeeId.value || !canEditSelected.value) return;
   const localError = validateLocalShifts();
   if (localError) {
     notification.error(localError);
@@ -629,12 +671,12 @@ watch(selectedEmployeeId, async (id) => {
 .schedule-editor {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .se {
   width: 100%;
-  max-width: 640px;
+  max-width: var(--ws-compact-card-max, 560px);
   margin-inline: auto;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   border-radius: 12px;
@@ -646,8 +688,8 @@ watch(selectedEmployeeId, async (id) => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px 12px;
+  gap: 14px;
+  padding: 14px 16px 10px;
 }
 
 .se__headings {
@@ -682,7 +724,7 @@ watch(selectedEmployeeId, async (id) => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 0 20px 14px;
+  padding: 0 16px 12px;
   border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.1);
 }
 
@@ -696,7 +738,7 @@ watch(selectedEmployeeId, async (id) => {
 }
 
 .se__empty {
-  padding: 34px 20px;
+  padding: 28px 16px;
   text-align: center;
   font-size: 13px;
   color: rgb(var(--v-theme-on-surface), 0.55);
@@ -706,7 +748,7 @@ watch(selectedEmployeeId, async (id) => {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 12px 20px 0;
+  padding: 10px 16px 0;
   font-size: 11px;
   color: rgb(var(--v-theme-on-surface), 0.55);
 }
@@ -732,8 +774,8 @@ watch(selectedEmployeeId, async (id) => {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  margin: 12px 20px 0;
-  padding: 9px 10px;
+  margin: 10px 16px 0;
+  padding: 8px 10px;
   border: 1px dashed rgb(var(--v-theme-on-surface), 0.16);
   border-radius: 6px;
   font-size: 11px;
@@ -747,8 +789,8 @@ watch(selectedEmployeeId, async (id) => {
 }
 
 .se__policy {
-  margin: 14px 20px 0;
-  padding: 12px 14px;
+  margin: 10px 16px 0;
+  padding: 10px 12px;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.1);
   border-radius: 8px;
   background: rgb(var(--v-theme-on-surface), 0.018);
@@ -773,11 +815,11 @@ watch(selectedEmployeeId, async (id) => {
 .se__policy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .schedule-editor :deep(.wsa) {
-  margin: 14px 20px 0;
+  margin: 10px 16px 0;
 }
 
 .se__footer {
@@ -785,8 +827,8 @@ watch(selectedEmployeeId, async (id) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 16px;
-  padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  margin-top: 12px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.1);
   background: rgb(var(--v-theme-surface));
 }

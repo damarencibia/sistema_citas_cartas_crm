@@ -59,8 +59,6 @@ export const useBookingStore = defineStore('appointments/bookings', {
     },
     pendingBookings: (state) =>
       state.bookings.filter((b) => b.status === 'confirmed'),
-    pendingApprovalBookings: (state) =>
-      state.bookings.filter((b) => b.status === 'pending_approval'),
     filteredBookings: (state) => {
       let result = state.bookings;
       if (state.filters.employee_id) {
@@ -237,74 +235,6 @@ export const useBookingStore = defineStore('appointments/bookings', {
           'employee',
           authStore.userName || 'employee',
           `Reasignado de ${oldDate} ${oldTime?.slice(0, 5)} a ${newDate} ${newStartTime}`,
-        );
-      }
-
-      return updated;
-    },
-
-    async approveBooking(bookingId: string, reason?: string): Promise<Booking> {
-      const tenantId = resolveTenantId();
-      const authStore = useAuthStore();
-      const booking = this.bookings.find((b) => b.id === bookingId) ?? this.currentBooking;
-      const oldStatus = booking?.status ?? null;
-
-      if (oldStatus !== 'pending_approval') {
-        throw new Error('Solo se pueden aprobar reservas pendientes de aprobación.');
-      }
-
-      const updated = await bookingRepository.approveBooking(
-        bookingId,
-        authStore.user?.id ?? '',
-        reason,
-      );
-      const index = this.bookings.findIndex((b) => b.id === bookingId);
-      if (index !== -1) this.bookings[index] = updated;
-      if (this.currentBooking?.id === bookingId) this.currentBooking = updated;
-
-      if (tenantId) {
-        await bookingRepository.logStatusChange(
-          tenantId,
-          bookingId,
-          oldStatus,
-          'confirmed',
-          'employee',
-          authStore.userName || 'employee',
-          reason ?? 'Aprobado por administrador',
-        );
-      }
-
-      return updated;
-    },
-
-    async rejectBooking(bookingId: string, reason?: string): Promise<Booking> {
-      const tenantId = resolveTenantId();
-      const authStore = useAuthStore();
-      const booking = this.bookings.find((b) => b.id === bookingId) ?? this.currentBooking;
-      const oldStatus = booking?.status ?? null;
-
-      if (oldStatus !== 'pending_approval') {
-        throw new Error('Solo se pueden rechazar reservas pendientes de aprobación.');
-      }
-
-      const updated = await bookingRepository.rejectBooking(
-        bookingId,
-        authStore.user?.id ?? '',
-        reason,
-      );
-      const index = this.bookings.findIndex((b) => b.id === bookingId);
-      if (index !== -1) this.bookings[index] = updated;
-      if (this.currentBooking?.id === bookingId) this.currentBooking = updated;
-
-      if (tenantId) {
-        await bookingRepository.logStatusChange(
-          tenantId,
-          bookingId,
-          oldStatus,
-          'cancelled',
-          'employee',
-          authStore.userName || 'employee',
-          reason ?? 'Rechazado por administrador',
         );
       }
 

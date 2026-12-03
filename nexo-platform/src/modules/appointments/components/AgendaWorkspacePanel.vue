@@ -116,20 +116,6 @@
           Ver el cierre
         </button>
 
-        <button
-          v-if="day.pendingApproval > 0"
-          type="button"
-          class="awp__approval"
-          @click="emit('go-approval')"
-        >
-          <span class="awp__dot awp__dot--warning" aria-hidden="true" />
-          <span class="awp__approval-text">
-            {{ day.pendingApproval }}
-            {{ day.pendingApproval === 1 ? 'pendiente' : 'pendientes' }} de aprobación
-          </span>
-          <v-icon size="14" aria-hidden="true">mdi-chevron-right</v-icon>
-        </button>
-
         <p v-if="day.pendingClosure && !canClose" class="awp__hint">
           Seleccioná un empleado para operar el cierre.
         </p>
@@ -173,7 +159,6 @@ const emit = defineEmits<{
   'open-booking': [booking: Booking];
   'open-block': [block: BlockedSlot];
   'open-closure': [];
-  'go-approval': [];
   close: [];
 }>();
 
@@ -203,7 +188,6 @@ const day = computed(() => {
     isPast,
     isFuture,
     pendingClosure,
-    pendingApproval: list.filter((b) => b.status === 'pending_approval').length,
     total: list.length,
     attended: list.filter((b) => b.status === 'completed').length,
   };
@@ -683,31 +667,6 @@ function onIconReady(event: Event) {
 
 .awp__secondary:active {
   background: var(--panel-hover);
-}
-
-.awp__approval {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 6px 9px;
-  border: 1px dashed var(--panel-hairline);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--panel-soft);
-  font-size: 11px;
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-}
-
-.awp__approval:active {
-  background: var(--panel-hover);
-}
-
-.awp__approval-text {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .awp__hint {

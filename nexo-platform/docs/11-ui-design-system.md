@@ -273,7 +273,7 @@ Campo de búsqueda con debounce y limpieza.
     256px                Resto del viewport
 ```
 
-- **Sidebar**: Colapsable en móvil (se convierte en menú hamburguesa).
+- **Sidebar**: rail de iconos en escritorio; dock inferior fijo en móvil con acceso a «Más».
 - **Header**: Título de página + breadcrumbs + acciones.
 - **Content**: Área principal con scroll.
 
@@ -394,7 +394,7 @@ Usamos **Material Design Icons** (`@mdi/font`) que vienen incluidos con Vuetify.
 
 | Componente  | xs (<600px)             | sm (600-959)         | md+ (960+)        |
 | ----------- | ----------------------- | -------------------- | ----------------- |
-| Sidebar     | Oculto (hamburguesa)    | Oculto (hamburguesa) | Visible           |
+| Sidebar     | Dock inferior + «Más»   | Dock inferior + «Más» | Rail visible      |
 | DataTable   | Vista tipo tarjeta      | Vista tipo tarjeta   | Tabla completa    |
 | PageHeader  | Título + botón flotante | Título + botón       | Título + acciones |
 | Formularios | Una columna             | Una columna          | Dos columnas      |

@@ -1,12 +1,13 @@
 <template>
   <div class="team-board">
     <!-- Navegación del día -->
-    <div class="d-flex align-center justify-center ga-2 mb-4 flex-wrap">
+    <div class="tsb-nav">
       <v-btn
         icon
         size="small"
         variant="text"
         aria-label="Día anterior"
+        class="tsb-nav__btn"
         @click="changeDay(-1)"
       >
         <v-icon>mdi-chevron-left</v-icon>
@@ -16,11 +17,12 @@
         variant="tonal"
         color="primary"
         rounded="lg"
+        class="tsb-nav__today"
         @click="changeDay(0)"
       >
         Hoy
       </v-btn>
-      <span class="text-subtitle-1 font-weight-semibold text-capitalize" style="min-width: 210px; text-align: center;">
+      <span class="tsb-nav__date text-capitalize">
         {{ dayLabel }}
       </span>
       <v-btn
@@ -28,6 +30,7 @@
         size="small"
         variant="text"
         aria-label="Día siguiente"
+        class="tsb-nav__btn"
         @click="changeDay(1)"
       >
         <v-icon>mdi-chevron-right</v-icon>
@@ -250,6 +253,34 @@ watch(() => props.date, fetchBookings);
 </script>
 
 <style scoped>
+/* Navegación del día: una sola fila, la fecha cede antes que el último chevron */
+.tsb-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.tsb-nav__btn,
+.tsb-nav__today {
+  flex: 0 0 auto;
+  min-width: 44px;
+}
+
+.tsb-nav__date {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .board-scroll {
   overflow-x: auto;
   padding-bottom: 8px;
@@ -350,5 +381,20 @@ watch(() => props.date, fetchBookings);
   border-left-color: rgb(var(--v-theme-error));
   background-color: color-mix(in srgb, rgb(var(--v-theme-error)) 10%, transparent);
   text-decoration: line-through;
+}
+
+@media (max-width: 599px) {
+  .tsb-nav {
+    gap: 4px;
+  }
+
+  .tsb-nav__date {
+    font-size: 13px;
+  }
+
+  .tsb-nav__today {
+    min-width: 56px;
+    padding: 0 8px;
+  }
 }
 </style>

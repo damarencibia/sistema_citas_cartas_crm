@@ -304,11 +304,15 @@ const menuItems = computed(() => {
 
 ### Comportamiento del Sidebar
 
-| Estado      | Desktop (>960px)                 | Móvil (<960px)        |
-| ----------- | -------------------------------- | --------------------- |
-| Por defecto | Expandido                        | Oculto (hamburguesa)  |
-| Colapsado   | Solo iconos (64px)               | —                     |
-| Submenús    | Expandibles por hover/click      | Expandibles por click |
+| Estado      | Desktop (≥960px)                 | Móvil (<960px)                        |
+| ----------- | -------------------------------- | ------------------------------------- |
+| Por defecto | Rail de iconos (64px)            | Dock inferior fijo + botón «Más»      |
+| Expandido   | 288px por hover/foco             | Hoja inferior con navegación completa |
+| Submenús    | Expandibles por hover/click      | Expandibles por click                 |
+
+El dock inferior se muestra en todas las vistas autenticadas, incluidas las de layout
+inmersivo (Agenda/Reservas y Horarios), que conservan su alto de `100dvh` y reservan
+espacio inferior mediante `--sb-dock-clearance`.
 
 ---
 

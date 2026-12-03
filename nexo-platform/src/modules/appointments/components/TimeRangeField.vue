@@ -1,5 +1,8 @@
 <template>
-  <label class="timefield" :class="{ 'timefield--invalid': invalid }">
+  <label
+    class="timefield"
+    :class="{ 'timefield--invalid': invalid, 'timefield--readonly': readonly }"
+  >
     <span class="timefield__display">{{ display }}</span>
     <v-icon size="13" class="timefield__icon" aria-hidden="true">mdi-clock-outline</v-icon>
     <input
@@ -8,6 +11,7 @@
       :value="modelValue"
       :aria-label="ariaLabel"
       :aria-invalid="invalid || undefined"
+      :disabled="readonly"
       @click="openPicker"
       @input="onInput"
     >
@@ -21,9 +25,11 @@ const props = withDefaults(defineProps<{
   modelValue: string;
   ariaLabel?: string;
   invalid?: boolean;
+  readonly?: boolean;
 }>(), {
   ariaLabel: 'Hora',
   invalid: false,
+  readonly: false,
 });
 
 const emit = defineEmits<{
@@ -47,6 +53,7 @@ function onInput(event: Event) {
 }
 
 function openPicker(event: MouseEvent) {
+  if (props.readonly) return;
   const input = event.target as HTMLInputElement;
   if (typeof input.showPicker !== 'function') return;
   try {
@@ -104,6 +111,14 @@ function openPicker(event: MouseEvent) {
   height: 100%;
   opacity: 0;
   cursor: pointer;
+}
+
+.timefield--readonly {
+  cursor: default;
+}
+
+.timefield--readonly .timefield__input {
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {

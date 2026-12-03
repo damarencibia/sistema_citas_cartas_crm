@@ -1,0 +1,257 @@
+<template>
+  <DetailDialog
+    :visible="visible"
+    title="Detalle de la cita"
+    :meta="detailMeta"
+    :width="760"
+    @close="emit('close')"
+  >
+    <div class="bdd">
+      <nav class="bdd__steps" aria-label="Secciones del detalle">
+        <button
+          type="button"
+          class="bdd__step"
+          :class="{ 'bdd__step--active': activeTab === 'detail' }"
+          :aria-current="activeTab === 'detail' ? 'page' : undefined"
+          @click="activeTab = 'detail'"
+        >
+          Detalle
+        </button>
+        <button
+          type="button"
+          class="bdd__step"
+          :class="{ 'bdd__step--active': activeTab === 'queue' }"
+          :aria-current="activeTab === 'queue' ? 'page' : undefined"
+          @click="activeTab = 'queue'"
+        >
+          Cola de espera
+          <span v-if="queueCount > 0" class="bdd__step-count">{{ queueCount }}</span>
+        </button>
+      </nav>
+
+      <div v-if="booking" :key="activeTab" class="bdd__scroll">
+        <div class="bdd__panel">
+          <BookingDetailOverview
+            v-if="activeTab === 'detail'"
+            :booking="booking"
+            :show-actions="showActions"
+            @cancel-turn="onCancelTurn"
+          />
+
+          <BookingQueuePanel
+            v-else
+            :booking="booking"
+            :waitlist-entries="waitlistEntries"
+            :tenant-name="tenantName"
+            @waitlist-remove="onWaitlistRemove"
+          />
+        </div>
+      </div>
+
+      <div v-else class="bdd__empty">
+        <span class="bdd__empty-icon" aria-hidden="true">
+          <v-icon size="26">mdi-calendar-search-outline</v-icon>
+        </span>
+        <p>No hay una cita seleccionada.</p>
+      </div>
+    </div>
+  </DetailDialog>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import DetailDialog from './DetailDialog.vue';
+import BookingDetailOverview from './booking/BookingDetailOverview.vue';
+import BookingQueuePanel from './booking/BookingQueuePanel.vue';
+import { formatDate } from '@/shared/utils/format';
+import type { Booking, WaitlistEntry } from '../types/booking.types';
+
+const props = defineProps<{
+  visible: boolean;
+  booking: Booking | null;
+  showActions?: boolean;
+  waitlistEntries?: WaitlistEntry[];
+  tenantName?: string;
+}>();
+
+const emit = defineEmits<{
+  close: [];
+  cancelTurn: [data: { keepBlocked: boolean; reason: string }];
+  waitlistRemove: [entry: WaitlistEntry];
+}>();
+
+const activeTab = ref<'detail' | 'queue'>('detail');
+
+const queueCount = computed(() => props.waitlistEntries?.length ?? 0);
+
+const detailMeta = computed(() => {
+  if (!props.booking) return '';
+  const time = props.booking.start_time?.slice(0, 5) ?? '';
+  return [props.booking.date ? formatDate(props.booking.date) : '', time]
+    .filter(Boolean)
+    .join(' · ');
+});
+
+function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
+  emit('cancelTurn', data);
+}
+
+function onWaitlistRemove(entry: WaitlistEntry) {
+  emit('waitlistRemove', entry);
+}
+
+watch(
+  () => props.booking?.id,
+  () => {
+    activeTab.value = 'detail';
+  },
+);
+
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) activeTab.value = 'detail';
+  },
+);
+</script>
+
+<style scoped>
+.bdd {
+  --bdd-line: rgb(var(--v-theme-on-surface), 0.12);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bdd__steps {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  flex-shrink: 0;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--bdd-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bdd__steps::-webkit-scrollbar {
+  display: none;
+}
+
+.bdd__step {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 50px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: rgb(var(--v-theme-on-surface), 0.5);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.bdd__step:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline-offset: 2px;
+}
+
+.bdd__step--active {
+  border-bottom-color: rgb(var(--v-theme-on-surface), 0.85);
+  color: rgb(var(--v-theme-on-surface), 0.9);
+}
+
+.bdd__step-count {
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid var(--bdd-line);
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+.bdd__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.bdd__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.bdd__panel {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 22px 24px 28px;
+}
+
+.bdd__empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 24px;
+  text-align: center;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+.bdd__empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--bdd-line);
+  border-radius: 50%;
+}
+
+.bdd__empty p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (pointer: coarse) {
+  .bdd__step {
+    min-height: 52px;
+  }
+}
+
+@media (max-width: 700px) {
+  .bdd__steps {
+    gap: 16px;
+    padding: 0 18px;
+  }
+
+  .bdd__panel {
+    padding: 20px 18px 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bdd__step {
+    transition: none;
+  }
+}
+</style>

@@ -117,20 +117,6 @@
       "reschedule": "Reprogramar"
     },
     "empty": "No hay reservas para esta fecha",
-    "approval": {
-      "title": "Pendientes de Aprobación",
-      "subtitle": "Reservas que requieren aprobación manual",
-      "approve": "Aprobar",
-      "reject": "Rechazar",
-      "approved": "Reserva aprobada",
-      "rejected": "Reserva rechazada",
-      "rejectReason": "Motivo del rechazo",
-      "rejectReasonRequired": "El motivo es obligatorio",
-      "empty": "No hay reservas pendientes de aprobación",
-      "confirmApprove": "¿Aprobar esta reserva?",
-      "confirmReject": "¿Rechazar esta reserva?",
-      "pendingCount": "{count} pendiente(s)"
-    },
     "statusLabels": {
       "confirmed": "Confirmada",
       "in_progress": "En Progreso",

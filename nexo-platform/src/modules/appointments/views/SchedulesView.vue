@@ -1,14 +1,7 @@
 <template>
   <div class="schedules">
     <div class="schedules__main">
-      <WorkspaceToolbar
-        :title="isWork ? 'Mi Horario' : 'Horarios'"
-        :meta="isWork ? 'Tus turnos y excepciones' : 'Marco del negocio y horarios del equipo'"
-      >
-        <template #leading>
-          <ImmersiveNavButton />
-        </template>
-      </WorkspaceToolbar>
+      <h1 class="d-sr-only">{{ isWork ? 'Mi Horario' : 'Horarios' }}</h1>
 
       <div class="schedules__content">
         <div class="schedules__scroll">
@@ -41,8 +34,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import ImmersiveNavButton from '@/shared/components/ImmersiveNavButton.vue';
-import WorkspaceToolbar from '@/shared/components/WorkspaceToolbar.vue';
 import BusinessHoursEditor from '../components/BusinessHoursEditor.vue';
 import ScheduleEditor from '../components/ScheduleEditor.vue';
 import HolidayCalendar from '../components/HolidayCalendar.vue';
@@ -54,6 +45,7 @@ const isWork = computed(() => workspaceStore.isWorkMode);
 
 <style scoped>
 .schedules {
+  --ws-compact-card-max: 560px;
   display: flex;
   height: 100%;
   min-height: 0;
@@ -88,15 +80,15 @@ const isWork = computed(() => workspaceStore.isWorkMode);
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 28px 64px;
+  padding: 22px 28px 60px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .schedules__intro {
   width: 100%;
-  max-width: 640px;
+  max-width: var(--ws-compact-card-max, 560px);
   margin-inline: auto;
   padding: 2px 2px 0;
 }
@@ -105,7 +97,9 @@ const isWork = computed(() => workspaceStore.isWorkMode);
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 0;
+  width: 100%;
+  max-width: var(--ws-compact-card-max, 560px);
+  margin: 0 auto;
   padding: 2px 4px;
   font-size: 10px;
   line-height: 1.5;
@@ -117,15 +111,21 @@ const isWork = computed(() => workspaceStore.isWorkMode);
   margin-top: 1px;
 }
 
+@media (max-width: 959px) {
+  .schedules__inner {
+    padding-bottom: var(--sb-dock-clearance, calc(84px + env(safe-area-inset-bottom, 0px)));
+  }
+}
+
 @media (max-width: 899px) {
   .schedules__inner {
-    padding: 18px 18px 80px;
+    padding: 18px 18px var(--sb-dock-clearance, calc(84px + env(safe-area-inset-bottom, 0px)));
   }
 }
 
 @media (max-width: 599px) {
   .schedules__inner {
-    padding: 12px 10px calc(84px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 10px var(--sb-dock-clearance, calc(84px + env(safe-area-inset-bottom, 0px)));
     gap: 14px;
   }
 

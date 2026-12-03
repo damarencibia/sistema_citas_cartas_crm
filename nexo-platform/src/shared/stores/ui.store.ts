@@ -8,7 +8,6 @@ interface Snackbar {
 
 interface UiStoreState {
   sidebar: boolean;
-  secondarySidebarCollapsed: boolean;
   theme: 'light' | 'dark';
   globalLoading: boolean;
   snackbar: Snackbar;
@@ -41,7 +40,6 @@ function persistTheme(theme: 'light' | 'dark') {
 export const useUiStore = defineStore('ui', {
   state: (): UiStoreState => ({
     sidebar: false,
-    secondarySidebarCollapsed: false,
     theme: 'light',
     globalLoading: false,
     snackbar: { visible: false, message: '', color: 'info' },
@@ -52,12 +50,6 @@ export const useUiStore = defineStore('ui', {
     initTheme() {
       this.theme = detectInitialTheme();
       persistTheme(this.theme);
-    },
-    toggleSidebar() {
-      this.sidebar = !this.sidebar;
-    },
-    toggleSecondarySidebar() {
-      this.secondarySidebarCollapsed = !this.secondarySidebarCollapsed;
     },
     toggleTheme() {
       this.theme = this.theme === 'light' ? 'dark' : 'light';

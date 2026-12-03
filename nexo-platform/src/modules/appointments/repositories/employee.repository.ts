@@ -139,74 +139,17 @@ export const employeeRepository = {
   },
 
   /**
-   * Reconcilia el vínculo del empleado con categorías y sincroniza
-   * employee_services: autohabilita los servicios de las categorías
-   * nuevas y retira los vínculos de servicios fuera de ellas.
+   * Reemplaza las categorías del empleado y sincroniza employee_services.
+   * Se hace por RPC para que el admin no necesite escribir directamente
+   * las tablas de servicios/categorías de otro empleado.
    */
   async updateCategories(employeeId: string, categoryIds: string[]): Promise<void> {
     const unique = [...new Set(categoryIds)];
-
-    // 1. Reemplaza las categorías asignadas
-    await (supabase as any)
-      .from('employee_categories')
-      .delete()
-      .eq('employee_id', employeeId);
-    if (unique.length > 0) {
-      const authStore = useAuthStore();
-      const tenantId = authStore.user?.tenant_id;
-      const { error: insertError } = await (supabase as any)
-        .from('employee_categories')
-        .insert(unique.map((cid) => ({
-          tenant_id: tenantId,
-          employee_id: employeeId,
-          category_id: cid,
-        })));
-      if (insertError) throw insertError;
-    }
-
-    // 2. Sincroniza employee_services con las categorías vigentes
-    const { data: enabledRows, error: enabledError } = await (supabase as any)
-      .from('employee_services')
-      .select('service_id')
-      .eq('employee_id', employeeId);
-    if (enabledError) throw enabledError;
-    const enabledIds = new Set((enabledRows ?? []).map((r: any) => r.service_id));
-
-    // Servicios dentro de las categorías asignadas (no eliminados)
-    let assignableIds: string[] = [];
-    if (unique.length > 0) {
-      const { data: catServices, error: catServicesError } = await (supabase as any)
-        .from('services')
-        .select('id')
-        .in('category_id', unique)
-        .is('deleted_at', null);
-      if (catServicesError) throw catServicesError;
-      assignableIds = (catServices ?? []).map((s: any) => s.id);
-    }
-    const assignable = new Set(assignableIds);
-
-    // Retira vínculos fuera de sus categorías
-    const toRemove = ([...enabledIds] as string[]).filter((id) => !assignable.has(id));
-    if (toRemove.length > 0) {
-      const { error: removeError } = await (supabase as any)
-        .from('employee_services')
-        .delete()
-        .eq('employee_id', employeeId)
-        .in('service_id', toRemove);
-      if (removeError) throw removeError;
-    }
-
-    // Autohabilita los servicios nuevos de las categorías
-    const toAdd = assignableIds.filter((id) => !enabledIds.has(id));
-    if (toAdd.length > 0) {
-      const { error: addError } = await (supabase as any)
-        .from('employee_services')
-        .upsert(
-          toAdd.map((id) => ({ employee_id: employeeId, service_id: id })),
-          { ignoreDuplicates: true },
-        );
-      if (addError) throw addError;
-    }
+    const { error } = await (supabase as any).rpc('replace_employee_categories', {
+      p_employee_id: employeeId,
+      p_category_ids: unique,
+    });
+    if (error) throw error;
   },
 
   async softDelete(id: string): Promise<void> {

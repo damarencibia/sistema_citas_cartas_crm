@@ -205,7 +205,7 @@
               size="small"
               variant="text"
               color="medium-emphasis"
-              title="Editar empleado"
+              :title="canEditProfile(member) ? 'Editar empleado' : 'Gestionar cuenta'"
               @click="openEditDialog(member)"
             />
             <v-btn
@@ -506,6 +506,7 @@
       :visible="showEditDialog"
       :employee="editingEmployee"
       :category-options="categoryOptions"
+      :profile-editable="!!editingEmployee && editingEmployee.id === ownEmployeeId"
       @close="closeEditDialog"
       @save="onEditSave"
     />
@@ -519,6 +520,7 @@ import { useServiceStore } from '@/modules/appointments/stores/service.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useEmployeeStore } from '../stores/employee.store';
+import { useOwnEmployee } from '../composables/useOwnEmployee';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useConfirm } from '@/shared/composables/useConfirm';
 import PageHeader from '@/shared/components/PageHeader.vue';
@@ -534,6 +536,7 @@ const authStore = useAuthStore();
 const tenantStore = useTenantStore();
 const notification = useNotification();
 const { confirm } = useConfirm();
+const { ownEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 
 const MAX_CATEGORY_ITEMS = 3;
 const MAX_SERVICE_ITEMS = 3;
@@ -656,8 +659,13 @@ onMounted(async () => {
     categoryStore.fetchCategories(),
     serviceStore.fetchServices(),
   ]);
+  await resolveOwnEmployeeId();
   loading.value = false;
 });
+
+function canEditProfile(member: Employee): boolean {
+  return member.id === ownEmployeeId.value;
+}
 
 function openCreateDialog() {
   form.first_name = '';
@@ -825,12 +833,17 @@ async function onEditSave(data: EmployeeFormData) {
       );
     }
 
+    const profileChanges = canEditProfile(editingEmployee.value)
+      ? {
+          first_name: data.first_name,
+          last_name: data.last_name,
+          email: data.email || undefined,
+          phone: data.phone || undefined,
+          color: data.color,
+        }
+      : {};
     await employeeStore.updateEmployee(editingEmployee.value.id, {
-      first_name: data.first_name,
-      last_name: data.last_name,
-      email: data.email || undefined,
-      phone: data.phone || undefined,
-      color: data.color,
+      ...profileChanges,
       is_active: data.is_active,
     });
     // Categorías asignadas + sincronización de los servicios que ofrece

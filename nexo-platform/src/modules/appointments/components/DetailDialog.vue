@@ -43,13 +43,18 @@
 import { computed } from 'vue';
 import { useDisplay } from 'vuetify';
 
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   title: string;
   meta?: string;
   /** Estado cerrado: la fila se baña en success semitransparente (eco de la columna sellada) */
   sealed?: boolean;
   width?: number | string;
+  /**
+   * Fuerza pantalla completa también en escritorio. En móvil el shell ya es fullscreen
+   * por defecto; este flag se reserva para flujos que necesitan todo el viewport.
+   */
+  forceFullscreen?: boolean;
   /**
    * Altura definida (`calc(100dvh - 48px)`) en vez de `max-height`: obligatorio cuando el
    * panel interno necesita que la cadena `height: 100%` del slot resuelva (footer sticky
@@ -64,7 +69,7 @@ const emit = defineEmits<{
 }>();
 
 const { smAndDown } = useDisplay();
-const fullscreen = computed(() => smAndDown.value);
+const fullscreen = computed(() => props.forceFullscreen || smAndDown.value);
 
 function onUpdate(value: unknown) {
   if (!value) emit('close');
@@ -153,15 +158,18 @@ function onUpdate(value: unknown) {
   border-radius: 8px;
 }
 
-.detail-dialog .v-dialog--fullscreen .v-overlay__content {
+.detail-dialog.v-dialog--fullscreen > .v-overlay__content {
+  width: 100%;
   height: 100%;
   border-radius: 0;
 }
 
-.detail-dialog .v-dialog--fullscreen .detail-dialog__shell {
+.detail-dialog.v-dialog--fullscreen .detail-dialog__shell {
+  width: 100%;
   height: 100%;
   max-height: none;
   border-radius: 0;
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,11 +1,10 @@
 <template>
-  <v-layout :class="{ 'app-layout--immersive': immersive }">
-    <AppSidebar :overlay="immersive" />
-    <AppTopbar v-if="!immersive" />
+  <v-layout :class="['app-layout--rail', { 'app-layout--immersive': immersive }]">
+    <AppSidebar />
     <NotificationDrawer />
     <PushOptInBanner v-if="!immersive" />
     <PwaInstallBanner v-if="!immersive" />
-    <v-main :style="mainStyle" :class="['app-main', { 'app-main--immersive': immersive }]">
+    <v-main :class="['app-main', { 'app-main--immersive': immersive }]">
       <div :class="['main-content', immersive ? 'main-content--immersive' : 'py-6 px-4 px-md-8']">
         <v-alert
           v-if="!immersive && authStore.user?.initial_password_pending"
@@ -41,10 +40,8 @@
 
 <script setup lang="ts">
 import { computed, watch } from 'vue';
-import { useDisplay } from 'vuetify';
 import { useRoute } from 'vue-router';
 import AppSidebar from '@/shared/components/AppSidebar.vue';
-import AppTopbar from '@/shared/components/AppTopbar.vue';
 import NotificationDrawer from '@/modules/notifications/components/NotificationDrawer.vue';
 import PushOptInBanner from '@/shared/components/PushOptInBanner.vue';
 import PwaInstallBanner from '@/shared/components/PwaInstallBanner.vue';
@@ -56,28 +53,30 @@ import { useAuthStore } from '@/shared/stores/auth.store';
 const uiStore = useUiStore();
 const authStore = useAuthStore();
 const route = useRoute();
-const { smAndDown } = useDisplay();
 
-const isDesktop = computed(() => !smAndDown.value);
 const immersive = computed(() => route.meta.immersive === true);
 
 watch(immersive, (active) => {
   if (active) uiStore.sidebar = false;
 });
 
-const mainStyle = computed(() => {
-  if (!isDesktop.value || immersive.value) return {};
-  const secondaryWidth = uiStore.secondarySidebarCollapsed ? 0 : 240;
-  const toggleSpace = 14 + 40; // margin-left 14px + tamaño del botón de colapso (40px)
-  return { paddingLeft: `${60 + secondaryWidth + toggleSpace}px` };
-});
-
 const { visible, title, message, danger: dialogDanger, confirmText: dialogConfirmText, cancelText: dialogCancelText, onConfirm, onCancel } = useConfirm();
 </script>
 
 <style scoped>
+.app-layout--rail {
+  --sb-collapsed-width: 64px;
+}
+
 .app-main {
-  transition: padding-left 0.2s ease;
+  min-height: 0;
+}
+
+/* El rail colapsado reserva su ancho; al expandirse solapa sin mover este main. */
+@media (min-width: 960px) {
+  .app-main {
+    padding-left: var(--sb-collapsed-width) !important;
+  }
 }
 
 .main-content {

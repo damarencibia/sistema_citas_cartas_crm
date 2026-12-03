@@ -14,6 +14,9 @@
             Días festivos o cierres puntuales del trabajador seleccionado en “Turnos de”.
           </template>
         </p>
+        <p v-if="!canEdit && !isDefaultMode && activeEmployeeId" class="ws-section-sub hc__readonly-note">
+          Las gestiona {{ selectedEmployeeName }}. Solo podés consultarlas.
+        </p>
       </div>
 
       <div class="hc__actions">
@@ -21,10 +24,14 @@
           <v-icon size="13" aria-hidden="true">mdi-domain</v-icon>
           Todo el negocio
         </span>
+        <span v-if="!canEdit && !isDefaultMode" class="hc__scope">
+          <v-icon size="13" aria-hidden="true">mdi-lock-outline</v-icon>
+          Solo lectura
+        </span>
         <v-btn
           class="ws-secondary"
           variant="text"
-          :disabled="!activeEmployeeId"
+          :disabled="!activeEmployeeId || !canEdit"
           @click="showForm = true"
         >
           <v-icon start size="16">mdi-plus</v-icon>
@@ -170,31 +177,40 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { useScheduleStore } from '../stores/schedule.store';
+import { useEmployeeStore } from '../stores/employee.store';
+import { useOwnEmployee } from '../composables/useOwnEmployee';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useConfirm } from '@/shared/composables/useConfirm';
 import { useAuthStore } from '@/shared/stores/auth.store';
-import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import TimeRangeField from './TimeRangeField.vue';
 import DetailDialog from './DetailDialog.vue';
 import { DEFAULT_SCHEDULE_ID } from '../types/schedule.types';
 import type { HolidayException } from '../types/schedule.types';
 
 const scheduleStore = useScheduleStore();
+const employeeStore = useEmployeeStore();
 const notification = useNotification();
 const authStore = useAuthStore();
-const workspaceStore = useWorkspaceStore();
 const { confirm } = useConfirm();
+const { ownEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 
 const showForm = ref(false);
 const saving = ref(false);
 
 const activeEmployeeId = computed(() => scheduleStore.activeEmployeeId);
 const isDefaultMode = computed(() => activeEmployeeId.value === DEFAULT_SCHEDULE_ID);
-// Vista "propia": Modo Trabajo o empleado puro — solo sus propias excepciones
-const isEmployeeView = computed(() => workspaceStore.isWorkMode || authStore.userRole === 'employee');
 const loading = computed(() => scheduleStore.loading);
+const canEdit = computed(() => {
+  if (!activeEmployeeId.value) return false;
+  if (isDefaultMode.value) return authStore.userRole !== 'employee';
+  return activeEmployeeId.value === ownEmployeeId.value;
+});
+const selectedEmployeeName = computed(() => {
+  const employee = employeeStore.employees.find((e) => e.id === activeEmployeeId.value);
+  return employee ? `${employee.first_name} ${employee.last_name}` : 'el empleado';
+});
 
 const form = reactive({
   date: '',
@@ -232,9 +248,13 @@ function resolveEmployeeId(id: string | null): string | null {
 }
 
 function canDelete(holiday: HolidayException): boolean {
-  if (isEmployeeView.value && holiday.employee_id === null) return false;
-  return true;
+  if (holiday.employee_id === null) return authStore.userRole !== 'employee';
+  return holiday.employee_id === ownEmployeeId.value;
 }
+
+onMounted(async () => {
+  await resolveOwnEmployeeId();
+});
 
 watch(
   activeEmployeeId,
@@ -249,7 +269,7 @@ watch(
 );
 
 async function onCreate() {
-  if (!form.date) return;
+  if (!canEdit.value || !form.date) return;
   if (!form.is_closed && form.start_time >= form.end_time) {
     notification.error('La hora de fin debe ser posterior al inicio');
     return;
@@ -279,6 +299,7 @@ async function onCreate() {
 }
 
 async function onDelete(holiday: HolidayException) {
+  if (!canDelete(holiday)) return;
   const ok = await confirm(`¿Eliminar la excepción del ${formatDate(holiday.date)}?`, 'Eliminar excepción', {
     danger: true,
     confirmText: 'Eliminar',
@@ -320,7 +341,7 @@ function formatTime12(time: string | null): string {
 <style scoped>
 .hc {
   width: 100%;
-  max-width: 640px;
+  max-width: var(--ws-compact-card-max, 560px);
   margin-inline: auto;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   border-radius: 12px;
@@ -333,11 +354,16 @@ function formatTime12(time: string | null): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  padding: 18px 20px 12px;
+  padding: 14px 16px 10px;
 }
 
 .hc__headings {
   min-width: 0;
+}
+
+.hc__readonly-note {
+  margin-top: 4px;
+  color: rgb(var(--v-theme-on-surface), 0.55);
 }
 
 .hc__actions {
@@ -363,7 +389,7 @@ function formatTime12(time: string | null): string {
 .hc__loading {
   display: flex;
   justify-content: center;
-  padding: 32px 20px;
+  padding: 28px 16px;
 }
 
 .hc__empty {
@@ -371,7 +397,7 @@ function formatTime12(time: string | null): string {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 30px 20px;
+  padding: 24px 16px;
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.1);
   font-size: 12px;
   line-height: 1.5;
@@ -383,7 +409,7 @@ function formatTime12(time: string | null): string {
 }
 
 .hc__group {
-  padding: 10px 20px 6px;
+  padding: 8px 16px 4px;
 }
 
 .hc__group + .hc__group {
@@ -403,8 +429,8 @@ function formatTime12(time: string | null): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 56px;
-  padding: 4px 0;
+  min-height: 52px;
+  padding: 2px 0;
 }
 
 .hc__row + .hc__row {

@@ -366,10 +366,13 @@ function holidaySubtitle(h: HolidayException): string {
 .business-hours {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
 .bh {
+  width: 100%;
+  max-width: var(--ws-compact-card-max, 560px);
+  margin-inline: auto;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   border-radius: 12px;
   background: rgb(var(--v-theme-surface));
@@ -381,7 +384,7 @@ function holidaySubtitle(h: HolidayException): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  padding: 18px 20px 12px;
+  padding: 14px 16px 10px;
 }
 
 .bh__headings {
@@ -391,7 +394,7 @@ function holidaySubtitle(h: HolidayException): string {
 .bh__loading {
   display: flex;
   justify-content: center;
-  padding: 32px 20px;
+  padding: 28px 16px;
 }
 
 .bh__days {
@@ -399,7 +402,7 @@ function holidaySubtitle(h: HolidayException): string {
 }
 
 .bh__day {
-  padding: 8px 16px 10px 20px;
+  padding: 6px 12px 8px 16px;
 }
 
 .bh__day + .bh__day {
@@ -473,8 +476,8 @@ function holidaySubtitle(h: HolidayException): string {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 6px;
-  padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  margin-top: 4px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.1);
 }
 
@@ -502,8 +505,8 @@ function holidaySubtitle(h: HolidayException): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 58px;
-  padding: 6px 12px 6px 20px;
+  min-height: 52px;
+  padding: 4px 8px 4px 16px;
 }
 
 .bh__holiday + .bh__holiday {
@@ -554,7 +557,7 @@ function holidaySubtitle(h: HolidayException): string {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 28px 20px;
+  padding: 24px 16px;
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.1);
   font-size: 12px;
   color: rgb(var(--v-theme-on-surface), 0.5);

@@ -30,20 +30,26 @@ export interface BreadcrumbItem {
 }
 
 const AGENDA_ADMIN_OPTIONS: SidebarOption[] = [
-  { title: 'Mi Día del Equipo', icon: 'mdi-view-column', to: '/appointments/agenda?tab=reservas&vista=equipo', tab: 'reservas', vista: 'equipo' },
-  { title: 'Reservas', icon: 'mdi-clipboard-text-outline', to: '/appointments/agenda?tab=reservas', tab: 'reservas' },
-  { title: 'Espera', icon: 'mdi-account-clock-outline', to: '/appointments/agenda?tab=espera', tab: 'espera' },
+  {
+    title: 'Equipo',
+    icon: 'mdi-view-column',
+    to: '/appointments/agenda?tab=reservas&vista=equipo',
+    tab: 'reservas',
+    vista: 'equipo',
+  },
+  {
+    title: 'Reservas',
+    icon: 'mdi-clipboard-text-outline',
+    to: '/appointments/agenda?tab=reservas',
+    tab: 'reservas',
+  },
+  {
+    title: 'Espera',
+    icon: 'mdi-account-clock-outline',
+    to: '/appointments/agenda?tab=espera',
+    tab: 'espera',
+  },
   { title: 'Horarios', icon: 'mdi-clock-outline', to: '/appointments/schedules' },
-];
-
-const AGENDA_WORK_OPTIONS: SidebarOption[] = [
-  { title: 'Reservas', icon: 'mdi-clipboard-text-outline', to: '/appointments/agenda?tab=reservas', tab: 'reservas' },
-  { title: 'Mi Horario', icon: 'mdi-clock-outline', to: '/appointments/schedules' },
-  { title: 'Espera', icon: 'mdi-account-clock-outline', to: '/appointments/agenda?tab=espera', tab: 'espera' },
-];
-
-const EVENTS_OPTIONS: SidebarOption[] = [
-  { title: 'Mis Eventos', icon: 'mdi-calendar-star', to: '/events' },
 ];
 
 const CRM_OPTIONS: SidebarOption[] = [
@@ -53,10 +59,10 @@ const CRM_OPTIONS: SidebarOption[] = [
 ];
 
 const CONFIG_OPTIONS: SidebarOption[] = [
-  { title: 'Mi Negocio', icon: 'mdi-store-outline', to: '/settings/business' },
+  { title: 'Negocio', icon: 'mdi-store-outline', to: '/settings/business' },
   { title: 'Módulos', icon: 'mdi-puzzle-outline', to: '/settings/modules' },
-  { title: 'Config. Citas', icon: 'mdi-calendar-cursor', to: '/settings/appointments-config' },
-  { title: 'Catálogo y Servicios', icon: 'mdi-book-open-outline', to: '/appointments/catalog' },
+  { title: 'Citas', icon: 'mdi-calendar-cursor', to: '/settings/appointments-config' },
+  { title: 'Catálogo', icon: 'mdi-book-open-outline', to: '/appointments/catalog' },
   { title: 'Empleados', icon: 'mdi-account-group-outline', to: '/appointments/employees' },
   { title: 'Historial', icon: 'mdi-history', to: '/appointments/history' },
 ];
@@ -77,20 +83,52 @@ export function useSidebarModules() {
     if (workMode) {
       if (m.appointments) {
         list.push({
-          key: 'my-agenda',
-          title: 'Mi Agenda',
-          icon: 'mdi-calendar-outline',
+          key: 'reservas',
+          title: 'Reservas',
+          icon: 'mdi-clipboard-text-outline',
           to: '/appointments/agenda?tab=reservas',
-          options: AGENDA_WORK_OPTIONS,
+          options: [],
         });
-        list.push({ key: 'my-services', title: 'Mis Servicios', icon: 'mdi-content-cut', to: '/appointments/my-services', options: [] });
-        list.push({ key: 'my-stats', title: 'Mis Estadísticas', icon: 'mdi-chart-box-outline', to: '/appointments/my-stats', options: [] });
+        list.push({
+          key: 'mi-horario',
+          title: 'Horario',
+          icon: 'mdi-clock-outline',
+          to: '/appointments/schedules',
+          options: [],
+        });
+        list.push({
+          key: 'espera',
+          title: 'Espera',
+          icon: 'mdi-account-clock-outline',
+          to: '/appointments/agenda?tab=espera',
+          options: [],
+        });
+        list.push({
+          key: 'my-services',
+          title: 'Servicios',
+          icon: 'mdi-content-cut',
+          to: '/appointments/my-services',
+          options: [],
+        });
+        list.push({
+          key: 'my-stats',
+          title: 'Estadísticas',
+          icon: 'mdi-chart-box-outline',
+          to: '/appointments/my-stats',
+          options: [],
+        });
       }
       return list;
     }
 
     // ── Espacio de administración (gestión del negocio) ────────────────
-    list.push({ key: 'dashboard', title: 'Dashboard', icon: 'mdi-view-dashboard-outline', to: '/', options: [] });
+    list.push({
+      key: 'dashboard',
+      title: 'Inicio',
+      icon: 'mdi-view-dashboard-outline',
+      to: '/',
+      options: [],
+    });
 
     if (m.events && admin) {
       list.push({
@@ -98,14 +136,14 @@ export function useSidebarModules() {
         title: 'Eventos',
         icon: 'mdi-calendar-star',
         to: '/events',
-        options: EVENTS_OPTIONS,
+        options: [],
       });
     }
 
     if (m.appointments && admin) {
       list.push({
         key: 'agenda',
-        title: 'Agendas del Equipo',
+        title: 'Agenda',
         icon: 'mdi-calendar-outline',
         to: '/appointments/agenda?tab=reservas&vista=equipo',
         options: AGENDA_ADMIN_OPTIONS,
@@ -113,16 +151,34 @@ export function useSidebarModules() {
     }
 
     if (m.crm && admin) {
-      list.push({ key: 'crm', title: 'CRM', icon: 'mdi-account-group-outline', to: '/crm/customers', options: CRM_OPTIONS });
+      list.push({
+        key: 'crm',
+        title: 'CRM',
+        icon: 'mdi-account-group-outline',
+        to: '/crm/customers',
+        options: CRM_OPTIONS,
+      });
     }
 
     if (admin) {
-      list.push({ key: 'config', title: 'Configuración', icon: 'mdi-cog-outline', to: '/settings/business', options: CONFIG_OPTIONS });
+      list.push({
+        key: 'config',
+        title: 'Ajustes',
+        icon: 'mdi-cog-outline',
+        to: '/settings/business',
+        options: CONFIG_OPTIONS,
+      });
     }
 
-    // empleados puros (único caso sin toggle): ven Mis Servicios en su menú propio
+    // empleados puros (único caso sin toggle): ven Servicios en su menú propio
     if (m.appointments && role === 'employee' && !admin) {
-      list.push({ key: 'my-services', title: 'Mis Servicios', icon: 'mdi-content-cut', to: '/appointments/my-services', options: [] });
+      list.push({
+        key: 'my-services',
+        title: 'Servicios',
+        icon: 'mdi-content-cut',
+        to: '/appointments/my-services',
+        options: [],
+      });
     }
 
     return list;
@@ -132,7 +188,9 @@ export function useSidebarModules() {
     const { path } = route;
     if (path === '/') return 'dashboard';
     if (path.startsWith('/appointments/agenda') || path === '/appointments/schedules') {
-      return workspaceStore.isWorkMode ? 'my-agenda' : 'agenda';
+      if (!workspaceStore.isWorkMode) return 'agenda';
+      if (path === '/appointments/schedules') return 'mi-horario';
+      return (route.query.tab as string | undefined) === 'espera' ? 'espera' : 'reservas';
     }
     if (path === '/appointments/my-services') return 'my-services';
     if (path === '/appointments/my-stats') return 'my-stats';

@@ -43,7 +43,10 @@
           @keydown.enter.stop
           @keydown.space.stop
         >
-          <v-menu v-if="isEnabled(day.value) && getShifts(day.value).length > 0" location="bottom end">
+          <v-menu
+            v-if="!readonly && isEnabled(day.value) && getShifts(day.value).length > 0"
+            location="bottom end"
+          >
             <template #activator="{ props: menuProps }">
               <button
                 v-bind="menuProps"
@@ -65,7 +68,7 @@
 
           <v-switch
             :model-value="isEnabled(day.value)"
-            :disabled="!isBusinessDay(day.value) && !isEnabled(day.value)"
+            :disabled="readonly || (!isBusinessDay(day.value) && !isEnabled(day.value))"
             :aria-label="`Activar ${day.label}`"
             color="on-surface"
             density="compact"
@@ -98,6 +101,7 @@
                 :model-value="shift.start_time"
                 :aria-label="`Hora de inicio del turno ${index + 1} de ${day.label}`"
                 :invalid="!!shiftError(day.value, index)"
+                :readonly="readonly"
                 @update:model-value="updateShift(day.value, index, 'start_time', $event)"
               />
               <span class="wsa__range-label">A</span>
@@ -105,10 +109,12 @@
                 :model-value="shift.end_time"
                 :aria-label="`Hora de fin del turno ${index + 1} de ${day.label}`"
                 :invalid="!!shiftError(day.value, index)"
+                :readonly="readonly"
                 @update:model-value="updateShift(day.value, index, 'end_time', $event)"
               />
 
               <button
+                v-if="!readonly"
                 type="button"
                 class="wsa__remove"
                 :aria-label="`Eliminar turno ${index + 1} de ${day.label}`"
@@ -124,7 +130,7 @@
             </p>
           </div>
 
-          <div class="wsa__drawer-footer">
+          <div v-if="!readonly" class="wsa__drawer-footer">
             <button type="button" class="wsa__add" @click="emit('add-shift', day.value)">
               <v-icon size="16" aria-hidden="true">mdi-plus</v-icon>
               Agregar turno
@@ -147,9 +153,11 @@ const props = withDefaults(defineProps<{
   enabled: Map<number, boolean>;
   frames?: Map<number, BusinessDayFrame>;
   revision?: number;
+  readonly?: boolean;
 }>(), {
   frames: () => new Map<number, BusinessDayFrame>(),
   revision: 0,
+  readonly: false,
 });
 
 const emit = defineEmits<{
@@ -300,9 +308,9 @@ function updateShift(day: number, index: number, field: 'start_time' | 'end_time
 .wsa__header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 6px 12px 6px 16px;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 10px 4px 14px;
 }
 
 .wsa__header--clickable {
@@ -386,12 +394,12 @@ function updateShift(day: number, index: number, field: 'start_time' | 'end_time
 }
 
 .wsa__drawer {
-  padding: 0 16px 14px;
+  padding: 0 14px 12px;
   background: rgb(var(--v-theme-on-surface), 0.018);
 }
 
 .wsa__shift {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.09);
 }
 
@@ -439,14 +447,14 @@ function updateShift(day: number, index: number, field: 'start_time' | 'end_time
 }
 
 .wsa__empty {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.09);
   font-size: 12px;
   color: rgb(var(--v-theme-on-surface), 0.55);
 }
 
 .wsa__drawer-footer {
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid rgb(var(--v-theme-on-surface), 0.09);
 }
 

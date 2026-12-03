@@ -52,7 +52,7 @@ Cubre los 5 roles del sistema: Super Administrador, Propietario, Administrador, 
 | Ver logs de auditoría                   |    CRUD     |      R      |   R   |    —     |    —    |
 | Gestionar módulos (activar/desactivar)  |    CRUD     |    CRUD     |   —   |    —     |    —    |
 | Gestionar suscripción y plan            |    CRUD     |    CRUD     |   —   |    —     |    —    |
-| Gestionar empleados                     |    CRUD     |    CRUD     | CRUD  |    —     |    —    |
+| Gestionar empleados                     |    CRUD     |    CRUD     | R + cuenta |    —     |    —    |
 | Ver su propio perfil                    |     RU      |     RU      |  RU   |    RU    |    —    |
 | Gestionar tenants (super admin)         |    CRUD     |      —      |   —   |    —     |    —    |
 | Ver estadísticas globales (super admin) |      R      |      —      |   —   |    —     |    —    |
@@ -62,10 +62,10 @@ Cubre los 5 roles del sistema: Super Administrador, Propietario, Administrador, 
 | Funcionalidad                              | Super Admin | Propietario | Admin |   Empleado    |   Cliente   |
 | ------------------------------------------ | :---------: | :---------: | :---: | :-----------: | :---------: |
 | Gestionar servicios                        |    CRUD     |    CRUD     | CRUD  |       —       |      —      |
-| Gestionar empleados (asignación servicios) |    CRUD     |    CRUD     | CRUD  |       —       |      —      |
+| Gestionar empleados (asignación servicios) |    CRUD     |    CRUD     | CRUD categorías |  CRUD (propios) |      —      |
 | Gestionar horarios generales               |    CRUD     |    CRUD     | CRUD  |       —       |      —      |
-| Gestionar horarios de empleados            |    CRUD     |    CRUD     | CRUD  |  RU (propio)  |      —      |
-| Gestionar días festivos/cierres            |    CRUD     |    CRUD     | CRUD  |       —       |      —      |
+| Gestionar horarios de empleados            |    CRUD     |    CRUD     |   R   |  CRUD (propio) |      —      |
+| Gestionar días festivos/cierres            |    CRUD     |    CRUD     | R + global | CRUD (propios) |      —      |
 | Ver agenda general (todos los empleados)   |      R      |      R      |   R   |       —       |      —      |
 | Ver agenda personal                        |      R      |      R      |   R   |       R       |      —      |
 | Crear reserva (manual)                     |    CRUD     |    CRUD     | CRUD  |     CRUD      |      —      |
@@ -76,6 +76,12 @@ Cubre los 5 roles del sistema: Super Administrador, Propietario, Administrador, 
 | Reprogramar cita                           |      U      |      U      |   U   | U (asignadas) | U (propias) |
 | Ver historial de citas                     |      R      |      R      |   R   | R (asignadas) | R (propias) |
 | Exportar historial a CSV                   |    CRUD     |    CRUD     | CRUD  |       —       |      —      |
+
+> **Autogestión del empleado (Citas):** el propietario/admin puede leer los datos de todo el
+> equipo, pero el perfil, horario, excepciones, servicios y políticas de reserva pertenecen a
+> cada empleado y solo él puede modificarlos. El admin conserva la gestión de cuenta (alta,
+> activación/desactivación, rol, reseteo de contraseña y baja) y la asignación de categorías.
+> La regla se aplica en la UI y en RLS/RPC para que no dependa solo del frontend.
 
 ### Módulo: CRM
 

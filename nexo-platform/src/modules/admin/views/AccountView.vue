@@ -20,9 +20,68 @@
               {{ roleLabel }}
             </v-chip>
             <div class="mt-4 text-caption text-medium-emphasis">
-              El nombre, el email y el rol son gestionados por el administrador
-              de tu negocio desde la pantalla de Empleados.
+              El nombre de la cuenta y el rol se gestionan desde Empleados. Los datos de tu
+              perfil de empleado podés editarlos acá.
             </div>
+          </v-card-text>
+        </v-card>
+
+        <v-card v-if="ownEmployeeId" class="mt-4">
+          <v-card-title class="text-subtitle-1">Perfil de empleado</v-card-title>
+          <v-card-text>
+            <p class="text-caption text-medium-emphasis mb-4">
+              Estos datos los gestionás tú. El administrador solo puede consultarlos.
+            </p>
+            <v-form ref="profileFormRef" @submit.prevent="onSaveProfile">
+              <v-row>
+                <v-col cols="12" sm="6">
+                  <v-text-field
+                    v-model="profileForm.first_name"
+                    label="Nombre *"
+                    :rules="[required]"
+                    density="comfortable"
+                  />
+                </v-col>
+                <v-col cols="12" sm="6">
+                  <v-text-field
+                    v-model="profileForm.last_name"
+                    label="Apellidos *"
+                    :rules="[required]"
+                    density="comfortable"
+                  />
+                </v-col>
+              </v-row>
+              <v-text-field
+                v-model="profileForm.email"
+                label="Correo electrónico"
+                type="email"
+                density="comfortable"
+                class="mb-1"
+              />
+              <v-text-field
+                v-model="profileForm.phone"
+                label="Teléfono (opcional)"
+                density="comfortable"
+                class="mb-1"
+              />
+              <v-text-field
+                v-model="profileForm.color"
+                label="Color en agenda"
+                type="color"
+                density="comfortable"
+                class="mb-1"
+              />
+              <v-btn
+                type="submit"
+                color="primary"
+                variant="flat"
+                class="mt-2"
+                :loading="profileSaving"
+                block
+              >
+                Guardar perfil
+              </v-btn>
+            </v-form>
           </v-card-text>
         </v-card>
       </v-col>
@@ -102,21 +161,76 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { supabase } from '@/shared/api/supabase.client';
 import { useAuthStore } from '@/shared/stores/auth.store';
+import { useEmployeeStore } from '@/modules/appointments/stores/employee.store';
+import { useOwnEmployee } from '@/modules/appointments/composables/useOwnEmployee';
 import { useNotification } from '@/shared/composables/useNotification';
 import PageHeader from '@/shared/components/PageHeader.vue';
 import { generatePassword } from '@/shared/utils/password';
 
 const authStore = useAuthStore();
+const employeeStore = useEmployeeStore();
 const notification = useNotification();
+const { ownEmployee, ownEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 
 const formRef = ref();
 const saving = ref(false);
 const currentError = ref<string | null>(null);
 
 const form = reactive({ current: '', next: '', confirm: '' });
+
+const profileFormRef = ref();
+const profileSaving = ref(false);
+const profileForm = reactive({
+  first_name: '',
+  last_name: '',
+  email: '',
+  phone: '',
+  color: '#FC4C13',
+});
+
+function loadProfileForm() {
+  const employee = ownEmployee.value;
+  if (!employee) return;
+  profileForm.first_name = employee.first_name;
+  profileForm.last_name = employee.last_name;
+  profileForm.email = employee.email ?? '';
+  profileForm.phone = employee.phone ?? '';
+  profileForm.color = employee.color || '#FC4C13';
+}
+
+onMounted(async () => {
+  await employeeStore.fetchEmployeesWithRoles();
+  await resolveOwnEmployeeId(true);
+  loadProfileForm();
+});
+
+watch(ownEmployee, loadProfileForm);
+
+async function onSaveProfile() {
+  const { valid } = await profileFormRef.value.validate();
+  if (!valid || !ownEmployeeId.value) return;
+
+  profileSaving.value = true;
+  try {
+    await employeeStore.updateEmployee(ownEmployeeId.value, {
+      first_name: profileForm.first_name.trim(),
+      last_name: profileForm.last_name.trim(),
+      email: profileForm.email.trim() || undefined,
+      phone: profileForm.phone.trim() || undefined,
+      color: profileForm.color,
+    });
+    await employeeStore.fetchEmployeesWithRoles();
+    await resolveOwnEmployeeId(true);
+    notification.success('Perfil actualizado');
+  } catch {
+    notification.error('Error al guardar el perfil');
+  } finally {
+    profileSaving.value = false;
+  }
+}
 
 // Modo autogenerado: rellena nueva + confirmación; la confirmación
 // queda bloqueada hasta que el usuario edite la contraseña a mano.

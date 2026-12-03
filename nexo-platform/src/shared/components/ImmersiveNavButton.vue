@@ -4,7 +4,7 @@
     type="button"
     class="nav-trigger"
     aria-label="Abrir navegación"
-    aria-controls="app-nav"
+    aria-controls="app-sidebar-sheet"
     :aria-expanded="uiStore.sidebar"
     @click="uiStore.sidebar = true"
   >

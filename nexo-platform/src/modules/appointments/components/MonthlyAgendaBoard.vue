@@ -60,13 +60,15 @@
         <template #activator="{ props: menuProps }">
           <v-btn
             v-bind="menuProps"
-            variant="outlined"
+            variant="tonal"
+            color="primary"
             size="small"
-            rounded="md"
-            class="mab__pick-btn text-none"
+            rounded="lg"
+            aria-label="Elegir fecha"
+            class="mab__pick-btn"
           >
-            <v-icon start size="16">mdi-calendar-blank</v-icon>
-            Elegir fecha
+            <v-icon size="16" class="mab__pick-icon">mdi-calendar-blank</v-icon>
+            <span class="mab__pick-label">Elegir fecha</span>
           </v-btn>
         </template>
         <div class="mab__picker">
@@ -363,8 +365,14 @@ function onPickerPick(value: unknown) {
 
 .mab__pick-btn.v-btn {
   min-height: 44px;
-  color: rgb(var(--v-theme-on-surface));
-  border-color: rgb(var(--v-theme-on-surface), 0.2);
+  color: rgb(var(--v-theme-primary));
+  border-color: rgb(var(--v-theme-primary), 0.24);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.mab__pick-icon {
+  margin-inline-end: 8px;
 }
 
 .mab__weekdays {
@@ -631,13 +639,39 @@ function onPickerPick(value: unknown) {
   }
 
   .mab__pick-btn.v-btn {
-    font-size: 0;
+    position: relative;
+    width: 44px;
+    height: 44px;
     min-width: 44px;
-    padding: 0 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid rgb(var(--v-theme-primary), 0.5) !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
 
-  .mab__pick-btn.v-btn :deep(.v-btn__prepend) {
-    margin-inline-end: 0;
+  .mab__pick-btn.v-btn :deep(.v-btn__content) {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mab__pick-btn.v-btn:hover {
+    border-color: rgb(var(--v-theme-primary), 0.85) !important;
+  }
+
+  .mab__pick-btn.v-btn :deep(.v-btn__overlay),
+  .mab__pick-btn.v-btn :deep(.v-btn__underlay) {
+    background: transparent !important;
+    opacity: 0 !important;
+  }
+
+  .mab__pick-label {
+    display: none;
+  }
+
+  .mab__pick-icon {
+    margin-inline: 0;
   }
 }
 

@@ -8,7 +8,7 @@
   >
     <v-card>
       <v-card-title class="text-h6 d-flex align-center">
-        {{ isEditing ? 'Editar Empleado' : 'Nuevo Empleado' }}
+        {{ isEditing ? (profileEditable ? 'Editar Empleado' : 'Gestionar cuenta') : 'Nuevo Empleado' }}
         <v-spacer />
         <v-btn
           icon="mdi-close"
@@ -18,13 +18,24 @@
         />
       </v-card-title>
       <v-card-text>
+        <v-alert
+          v-if="isEditing && !profileEditable"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          Los datos personales, horario, excepciones, servicios y políticas de reserva los
+          gestiona el propio empleado. Solo puedes administrar su cuenta y sus categorías.
+        </v-alert>
         <v-form ref="formRef" @submit.prevent="onSubmit">
           <v-row>
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="localForm.first_name"
                 label="Nombre *"
-                :rules="[(v) => !!v || 'Requerido']"
+                :rules="profileEditable ? [(v) => !!v || 'Requerido'] : []"
+                :disabled="!profileEditable"
                 density="comfortable"
               />
             </v-col>
@@ -32,7 +43,8 @@
               <v-text-field
                 v-model="localForm.last_name"
                 label="Apellidos *"
-                :rules="[(v) => !!v || 'Requerido']"
+                :rules="profileEditable ? [(v) => !!v || 'Requerido'] : []"
+                :disabled="!profileEditable"
                 density="comfortable"
               />
             </v-col>
@@ -41,12 +53,14 @@
             v-model="localForm.email"
             label="Correo electrónico"
             type="email"
+            :disabled="!profileEditable"
             density="comfortable"
             class="mb-1"
           />
           <v-text-field
             v-model="localForm.phone"
             label="Teléfono (opcional)"
+            :disabled="!profileEditable"
             density="comfortable"
             class="mb-1"
           />
@@ -54,6 +68,7 @@
             v-model="localForm.color"
             label="Color en agenda"
             type="color"
+            :disabled="!profileEditable"
             density="comfortable"
             class="mb-1"
           />
@@ -128,11 +143,15 @@ export interface EmployeeFormData {
   is_active: boolean;
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   visible: boolean;
   employee?: Employee | null;
   categoryOptions: { value: string; text: string }[];
-}>();
+  profileEditable?: boolean;
+}>(), {
+  employee: null,
+  profileEditable: true,
+});
 
 const emit = defineEmits<{
   close: [];

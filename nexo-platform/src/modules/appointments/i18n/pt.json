@@ -83,20 +83,6 @@
       "reschedule": "Reagendar"
     },
     "empty": "Nenhum agendamento para esta data",
-    "approval": {
-      "title": "Pendente de Aprovação",
-      "subtitle": "Agendamentos que requerem aprovação manual",
-      "approve": "Aprovar",
-      "reject": "Rejeitar",
-      "approved": "Agendamento aprovado",
-      "rejected": "Agendamento rejeitado",
-      "rejectReason": "Motivo da rejeição",
-      "rejectReasonRequired": "O motivo é obrigatório",
-      "empty": "Nenhum agendamento pendente de aprovação",
-      "confirmApprove": "Aprovar este agendamento?",
-      "confirmReject": "Rejeitar este agendamento?",
-      "pendingCount": "{count} pendente(s)"
-    },
     "statusLabels": {
       "confirmed": "Confirmado",
       "in_progress": "Em Andamento",

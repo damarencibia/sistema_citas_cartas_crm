@@ -8,6 +8,11 @@
   box-sizing: border-box;
 }
 
+:root {
+  // Espacio que ocupa el dock inferior en móvil (altura + margen + safe-area).
+  --sb-dock-clearance: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
 html {
   font-family: $font-family;
   font-size: $font-size-base;

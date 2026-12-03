@@ -1,89 +1,33 @@
 <template>
   <div class="agenda">
     <div class="agenda__body">
-      <AgendaWorkspacePanel
-        v-if="showWorkspacePanel"
-        class="agenda__panel"
-        :selected-date="filters.date"
-        :bookings="monthBookings"
-        :closed-dates="monthClosedDates"
-        :blocked-slots="dayBlocks"
-        :employee-names="employeeNamesById"
-        :can-close="!!filters.employee_id"
-        @open-booking="onPanelBooking"
-        @open-block="onReleaseBlock"
-        @open-closure="onPanelClosure"
-        @go-approval="onPanelApproval"
-      />
-
       <div class="agenda__main">
-        <div class="agenda__toolbar">
-          <div class="agenda__toolbar-left">
-            <ImmersiveNavButton />
-            <h1 class="agenda__title">{{ submoduleTitle }}</h1>
+        <div class="agenda__context">
+          <h1 class="d-sr-only">{{ submoduleTitle }}</h1>
 
-            <v-select
-              v-if="tabKey === 'reservas' && !workspaceStore.isWorkMode && !teamView"
+          <template v-if="tabKey === 'reservas' && !workspaceStore.isWorkMode">
+            <span class="agenda__mode-switch">
+              <BinarySwitch
+                :model-value="teamView"
+                left-label="Equipo"
+                right-label="Individual"
+                :switch-label="
+                  teamView
+                    ? 'Vista Equipo activa. Cambiar a Individual'
+                    : 'Vista Individual activa. Cambiar a Equipo'
+                "
+                @update:model-value="setLayoutMode($event ? 'equipo' : 'individual')"
+              />
+            </span>
+
+            <AgendaEmployeePicker
               v-model="filters.employee_id"
-              :items="employeeOptions"
-              item-title="text"
-              item-value="value"
-              label="Empleado"
-              density="compact"
-              hide-details
-              variant="outlined"
-              class="agenda__employee"
+              :employees="employeeStore.activeEmployees"
+              :loading="employeeStore.loading"
+              :disabled="teamView"
+              class="agenda__employee-picker"
             />
-
-            <v-btn-toggle
-              v-if="tabKey === 'reservas' && !workspaceStore.isWorkMode"
-              :model-value="teamView ? 'equipo' : 'individual'"
-              density="compact"
-              mandatory
-              rounded="lg"
-              class="agenda__mode"
-              @update:model-value="setLayoutMode($event as 'equipo' | 'individual')"
-            >
-              <v-btn value="equipo" size="small" class="text-none">Equipo</v-btn>
-              <v-btn value="individual" size="small" class="text-none">Individual</v-btn>
-            </v-btn-toggle>
-          </div>
-
-          <div class="agenda__toolbar-right">
-            <v-tabs
-              v-if="tabKey === 'reservas' && !showTeamBoard"
-              v-model="reservasTab"
-              density="compact"
-              color="on-surface"
-              class="agenda__tabs"
-            >
-              <v-tab value="all" class="text-none">Todas</v-tab>
-              <v-tab value="approval" class="text-none">
-                Pendientes
-                <span
-                  v-if="bookingStore.pendingApprovalBookings.length > 0"
-                  class="agenda__tab-count"
-                >
-                  {{ bookingStore.pendingApprovalBookings.length }}
-                </span>
-              </v-tab>
-            </v-tabs>
-
-            <NotificationCenter class="agenda__utility" />
-
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              aria-label="Cambiar tema"
-              class="agenda__utility"
-              @click="uiStore.toggleTheme()"
-            >
-              <v-icon size="19">{{ uiStore.theme === 'light' ? 'mdi-weather-night' : 'mdi-weather-sunny' }}</v-icon>
-            </v-btn>
-
-            <AccountMenu />
-          </div>
+          </template>
         </div>
 
         <div class="agenda__content">
@@ -114,39 +58,39 @@
           </template>
 
           <template v-else>
-            <v-tabs-window v-model="reservasTab" class="agenda__window">
-              <v-tabs-window-item value="all" class="agenda__window-item">
-                <MonthlyAgendaBoard
-                  :month-anchor="monthAnchor"
-                  :dates="monthDates"
-                  :bookings="monthBookings"
-                  :closed-dates="monthClosedDates"
-                  :selected-date="filters.date"
-                  :loading="monthLoading"
-                  @select-date="onSelectUnifiedDay"
-                  @prev-month="shiftMonth(-1)"
-                  @next-month="shiftMonth(1)"
-                  @prev-year="shiftYear(-1)"
-                  @next-year="shiftYear(1)"
-                  @today="goToTodayMonth"
-                />
-              </v-tabs-window-item>
-
-              <v-tabs-window-item value="approval" class="agenda__window-item">
-                <div class="agenda__scroll">
-                  <div class="agenda__card">
-                    <BookingApprovalList
-                      :bookings="bookingStore.pendingApprovalBookings"
-                      @approve="onApproveBooking"
-                      @reject="onRejectBooking"
-                    />
-                  </div>
-                </div>
-              </v-tabs-window-item>
-            </v-tabs-window>
+            <div class="agenda__board">
+              <MonthlyAgendaBoard
+                :month-anchor="monthAnchor"
+                :dates="monthDates"
+                :bookings="monthBookings"
+                :closed-dates="monthClosedDates"
+                :selected-date="filters.date"
+                :loading="monthLoading"
+                @select-date="onSelectUnifiedDay"
+                @prev-month="shiftMonth(-1)"
+                @next-month="shiftMonth(1)"
+                @prev-year="shiftYear(-1)"
+                @next-year="shiftYear(1)"
+                @today="goToTodayMonth"
+              />
+            </div>
           </template>
         </div>
       </div>
+
+      <AgendaWorkspacePanel
+        v-if="showWorkspacePanel"
+        class="agenda__panel"
+        :selected-date="filters.date"
+        :bookings="monthBookings"
+        :closed-dates="monthClosedDates"
+        :blocked-slots="dayBlocks"
+        :employee-names="employeeNamesById"
+        :can-close="!!filters.employee_id"
+        @open-booking="onPanelBooking"
+        @open-block="onReleaseBlock"
+        @open-closure="onPanelClosure"
+      />
     </div>
 
     <!-- Panel del día en móvil: hoja inferior -->
@@ -163,16 +107,15 @@
           @open-booking="onPanelBooking"
           @open-block="onReleaseBlock"
           @open-closure="onPanelClosure"
-          @go-approval="onPanelApproval"
           @close="daySheet = false"
         />
       </div>
     </v-bottom-sheet>
 
-    <BookingDetailDrawer
+    <BookingDetailDialog
       :visible="showDetail"
       :booking="selectedBooking"
-      :waitlist-entries="selectedBooking ? waitlistBySlot[selectedBooking.id] ?? [] : []"
+      :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
       :tenant-name="tenantStore.tenant?.name"
       show-actions
       @close="showDetail = false"
@@ -180,17 +123,18 @@
       @waitlist-remove="onWaitlistCancel"
     />
 
-    <!-- Cierre del Día: modal centrado (fullscreen en móvil), shell editorial compartido -->
+    <!-- Cierre del día: pantalla completa, shell editorial compartido -->
     <DetailDialog
       :visible="showClosure"
-      title="Cierre del Día"
+      title="Cierre del día"
       :meta="closureMeta"
       :sealed="dayClosed"
       :width="920"
       stretch
+      force-fullscreen
       @close="showClosure = false"
     >
-      <DailyClosurePanel
+      <DailyClosureDialog
         ref="closurePanelRef"
         :visible="showClosure"
         :employee-id="filters.employee_id"
@@ -216,10 +160,11 @@ import { formatDate } from '@/shared/utils/format';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useBookingStore } from '../stores/booking.store';
 import { useEmployeeStore } from '../stores/employee.store';
-import BookingDetailDrawer from '../components/BookingDetailDrawer.vue';
-import BookingApprovalList from '../components/BookingApprovalList.vue';
+import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
-import DailyClosurePanel from '../components/DailyClosurePanel.vue';
+import DailyClosureDialog from '../components/DailyClosureDialog.vue';
+import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
+import BinarySwitch from '@/shared/components/BinarySwitch.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import MonthlyAgendaBoard from '../components/MonthlyAgendaBoard.vue';
 import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
@@ -231,11 +176,9 @@ import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useUiStore } from '@/shared/stores/ui.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
+import { useOwnEmployee } from '../composables/useOwnEmployee';
 import type { Booking, WaitlistEntry, DailyExtra, BlockedSlot } from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
-import ImmersiveNavButton from '@/shared/components/ImmersiveNavButton.vue';
-import AccountMenu from '@/shared/components/AccountMenu.vue';
-import NotificationCenter from '@/modules/notifications/components/NotificationCenter.vue';
 
 const bookingStore = useBookingStore();
 const employeeStore = useEmployeeStore();
@@ -247,7 +190,6 @@ const route = useRoute();
 const router = useRouter();
 const { smAndDown } = useDisplay();
 
-const reservasTab = ref<'all' | 'approval'>('all');
 const monthAnchor = ref(new Date().toISOString().split('T')[0]);
 const monthLoading = ref(false);
 /** Reservas del mes visible (para la grilla y el panel del día) */
@@ -260,10 +202,11 @@ const showDetail = ref(false);
 const showClosure = ref(false);
 const dayClosed = ref(false);
 const selectedBooking = ref<Booking | null>(null);
-const closurePanelRef = ref<InstanceType<typeof DailyClosurePanel> | null>(null);
+const closurePanelRef = ref<InstanceType<typeof DailyClosureDialog> | null>(null);
 const isEmployeeView = computed(() => authStore.userRole === 'employee');
-const myEmployeeId = ref<string | null>(null);
+const { ownEmployeeId: myEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 const workspaceStore = useWorkspaceStore();
+let adminEmployeeId: string | null = null;
 const teamView = ref(route.query.vista === 'equipo');
 const showTeamBoard = computed(() => !workspaceStore.isWorkMode && teamView.value);
 /** Panel de día solo en la vista individual de reservas del mes */
@@ -289,6 +232,25 @@ const filters = reactive({
   employee_id: null as string | null,
 });
 
+/**
+ * El modo Trabajo pertenece siempre al empleado vinculado a la cuenta.
+ * Al volver a Admin restauramos la última selección administrativa para
+ * no perder el contexto de gestión.
+ */
+async function syncEmployeeForWorkspaceMode() {
+  if (workspaceStore.isWorkMode || isEmployeeView.value) {
+    adminEmployeeId = filters.employee_id;
+    myEmployeeId.value = await resolveOwnEmployeeId();
+    filters.employee_id = myEmployeeId.value;
+    return;
+  }
+
+  filters.employee_id = employeeStore.activeEmployees.some((e) => e.id === adminEmployeeId)
+    ? adminEmployeeId
+    : employeeStore.activeEmployees[0]?.id ?? null;
+  adminEmployeeId = filters.employee_id;
+}
+
 const tabKey = computed<'reservas' | 'espera'>(() => {
   const t = route.query.tab;
   return t === 'espera' ? 'espera' : 'reservas';
@@ -296,21 +258,18 @@ const tabKey = computed<'reservas' | 'espera'>(() => {
 
 const submoduleTitle = computed(() => {
   switch (tabKey.value) {
-    case 'espera': return 'Espera';
-    default: return workspaceStore.isWorkMode
-      ? 'Mi Agenda'
-      : teamView.value ? 'Mi Día del Equipo' : 'Reservas';
+    case 'espera':
+      return 'Espera';
+    default:
+      return workspaceStore.isWorkMode
+        ? 'Mi Agenda'
+        : teamView.value
+          ? 'Mi Día del Equipo'
+          : 'Reservas';
   }
 });
 
 const tenantId = computed(() => tenantStore.tenant?.id ?? '');
-
-const employeeOptions = computed(() =>
-  employeeStore.activeEmployees.map((e) => ({
-    value: e.id,
-    text: `${e.first_name} ${e.last_name}`,
-  })),
-);
 
 /** Mapa id → nombre para la meta de los bloques de la vista unificada */
 const employeeNamesById = computed<Record<string, string>>(() => {
@@ -485,10 +444,13 @@ function toIsoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-watch(() => filters.employee_id, () => {
-  loadMonthData();
-  loadMonthClosedDates();
-});
+watch(
+  () => filters.employee_id,
+  () => {
+    loadMonthData();
+    loadMonthClosedDates();
+  },
+);
 
 watch(() => [filters.employee_id, filters.date], loadDayClosed, { immediate: true });
 
@@ -501,46 +463,54 @@ watch(monthAnchor, () => {
 
 onMounted(async () => {
   await employeeStore.fetchEmployees();
-  // Modo trabajo: fijamos la agenda al perfil del propio usuario (cualquier rol)
-  if (workspaceStore.isWorkMode || isEmployeeView.value) {
-    await employeeStore.fetchEmployeesWithRoles();
-    const userId = authStore.user?.id;
-    const match = employeeStore.employees.find(
-      (e) => e.user_id === userId || e.supabase_user_id === userId,
-    );
-    myEmployeeId.value = match?.id ?? null;
-    filters.employee_id = myEmployeeId.value;
-  } else {
-    const firstEmployeeId = employeeStore.activeEmployees[0]?.id ?? null;
-    filters.employee_id = firstEmployeeId;
-  }
+  await syncEmployeeForWorkspaceMode();
   await loadForTab(tabKey.value);
   await bookingStore.fetchWaitlist();
 });
 
-watch(() => route.query.tab, (tab) => {
-  daySheet.value = false;
-  loadForTab((tab as string) ?? 'reservas');
-});
+watch(
+  () => workspaceStore.isWorkMode,
+  async () => {
+    await syncEmployeeForWorkspaceMode();
+  },
+);
 
-watch(() => route.query.vista, (vista) => {
-  daySheet.value = false;
-  teamView.value = vista === 'equipo';
-});
+watch(
+  () => route.query.tab,
+  (tab) => {
+    daySheet.value = false;
+    loadForTab((tab as string) ?? 'reservas');
+  },
+);
 
-watch(filters, () => {
-  bookingStore.setFilters({
-    date: filters.date ?? undefined,
-    employee_id: filters.employee_id,
-  });
-  if (tabKey.value === 'reservas') bookingStore.fetchBookings();
-}, { deep: true });
+watch(
+  () => route.query.vista,
+  (vista) => {
+    daySheet.value = false;
+    teamView.value = vista === 'equipo';
+  },
+);
 
-watch(() => uiStore.sidebar, (open) => {
-  if (open && showDetail.value) {
-    showDetail.value = false;
-  }
-});
+watch(
+  filters,
+  () => {
+    bookingStore.setFilters({
+      date: filters.date ?? undefined,
+      employee_id: filters.employee_id,
+    });
+    if (tabKey.value === 'reservas') bookingStore.fetchBookings();
+  },
+  { deep: true },
+);
+
+watch(
+  () => uiStore.sidebar,
+  (open) => {
+    if (open && showDetail.value) {
+      showDetail.value = false;
+    }
+  },
+);
 
 async function loadForTab(tab: string) {
   if (tab === 'reservas') {
@@ -580,11 +550,6 @@ function onPanelClosure() {
   openClosure();
 }
 
-function onPanelApproval() {
-  daySheet.value = false;
-  reservasTab.value = 'approval';
-}
-
 async function refreshBookings() {
   await bookingStore.fetchBookings();
 }
@@ -593,12 +558,7 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
   const booking = selectedBooking.value;
   if (!booking) return;
   try {
-    await bookingStore.updateStatus(
-      booking.id,
-      'cancelled',
-      data.reason || undefined,
-      'employee',
-    );
+    await bookingStore.updateStatus(booking.id, 'cancelled', data.reason || undefined, 'employee');
     if (data.keepBlocked && booking.employee_id) {
       await blockedSlotsRepository.create({
         tenant_id: booking.tenant_id,
@@ -629,26 +589,6 @@ async function onReleaseBlock(block: BlockedSlot) {
     await loadDayBlocks();
   } catch {
     notification.error('Error al liberar el bloqueo');
-  }
-}
-
-async function onApproveBooking(booking: Booking) {
-  try {
-    await bookingStore.approveBooking(booking.id);
-    notification.success('Reserva aprobada');
-    await refreshBookings();
-  } catch {
-    notification.error('Error al aprobar reserva');
-  }
-}
-
-async function onRejectBooking(booking: Booking, reason: string) {
-  try {
-    await bookingStore.rejectBooking(booking.id, reason || undefined);
-    notification.success('Reserva rechazada');
-    await refreshBookings();
-  } catch {
-    notification.error('Error al rechazar reserva');
   }
 }
 
@@ -742,7 +682,7 @@ async function onRemoveExtra(extra: DailyExtra) {
   flex: 0 0 340px;
   width: 340px;
   min-height: 0;
-  border-right: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+  border-left: 1px solid rgb(var(--v-theme-on-surface), 0.12);
 }
 
 .agenda__main {
@@ -754,123 +694,26 @@ async function onRemoveExtra(extra: DailyExtra) {
   background: rgb(var(--v-theme-background));
 }
 
-/* ═══ Barra contextual ═══ */
-.agenda__toolbar {
+/* ═══ Controles contextuales (sin barra global) ═══ */
+.agenda__context {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 56px;
-  padding: 6px 28px;
-  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
-  background: rgb(var(--v-theme-surface));
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 28px 0;
 }
 
-.agenda__toolbar-left {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.agenda__employee-picker {
+  flex: 0 1 260px;
+  min-width: 220px;
+  max-width: 280px;
 }
 
-.agenda__title {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.3;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: rgb(var(--v-theme-on-surface));
-  white-space: nowrap;
-}
-
-.agenda__employee {
-  flex: 0 1 200px;
-  max-width: 200px;
-}
-
-.agenda__employee :deep(.v-field) {
-  min-height: 44px;
-}
-
-.agenda__employee :deep(.v-field--focused .v-field__outline) {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-/* Toggle Equipo/Individual: herramienta monocroma */
-.agenda__mode :deep(.v-btn) {
-  text-transform: none;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: rgb(var(--v-theme-on-surface), 0.65);
-  min-height: 44px;
-}
-
-.agenda__mode :deep(.v-btn--active) {
-  background: rgb(var(--v-theme-on-surface)) !important;
-  color: rgb(var(--v-theme-surface)) !important;
-}
-
-.agenda__toolbar-right {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.agenda__tabs {
-  flex: 0 1 auto;
-}
-
-.agenda__tabs :deep(.v-tab) {
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: rgb(var(--v-theme-on-surface), 0.6);
-}
-
-.agenda__tabs :deep(.v-tab--selected) {
-  color: rgb(var(--v-theme-on-surface));
-  font-weight: 600;
-}
-
-.agenda__tabs :deep(.v-tab__slider) {
-  background: currentColor;
-  opacity: 1;
-}
-
-.agenda__tab-count {
+/* Switch Equipo/Individual: misma pieza que el switch TRABAJO/ADMIN, sin card */
+.agenda__mode-switch {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgb(var(--v-theme-on-surface), 0.1);
-  color: rgb(var(--v-theme-on-surface));
-  font-size: 10px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.agenda__utility {
-  color: rgb(var(--v-theme-on-surface), 0.72);
-}
-
-.agenda__utility.v-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  flex: 0 0 auto;
 }
 
 /* ═══ Contenido ═══ */
@@ -878,25 +721,21 @@ async function onRemoveExtra(extra: DailyExtra) {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  padding: 18px 28px 24px;
+  padding: 10px 28px 24px;
   overflow: hidden;
 }
 
-.agenda__window {
+.agenda__board {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
-}
-
-.agenda__window :deep(.v-window__container) {
   height: 100%;
+  display: flex;
 }
 
-.agenda__window-item {
-  height: 100%;
-  min-height: 0;
-}
-
-.agenda__window-item :deep(.mab) {
+.agenda__board :deep(.mab) {
+  flex: 1 1 auto;
+  min-width: 0;
   height: 100%;
 }
 
@@ -947,12 +786,12 @@ async function onRemoveExtra(extra: DailyExtra) {
     width: 320px;
   }
 
-  .agenda__toolbar {
-    padding: 6px 18px;
+  .agenda__context {
+    padding: 10px 18px 0;
   }
 
   .agenda__content {
-    padding: 14px 18px 18px;
+    padding: 8px 18px 18px;
   }
 }
 
@@ -960,35 +799,46 @@ async function onRemoveExtra(extra: DailyExtra) {
   .agenda__panel {
     display: none;
   }
+
+  .agenda__content {
+    padding-bottom: var(--sb-dock-clearance, calc(84px + env(safe-area-inset-bottom, 0px)));
+  }
 }
 
 @media (max-width: 899px) {
-  .agenda__toolbar {
-    min-height: 56px;
-    padding: 6px 14px 8px;
-    flex-wrap: wrap;
-    row-gap: 6px;
+  .agenda__context {
+    gap: 6px;
+    flex-wrap: nowrap;
+    padding: 8px 10px 0;
   }
 
-  .agenda__toolbar-left {
-    gap: 8px;
+  .agenda__mode-switch {
+    order: 1;
   }
 
-  .agenda__title {
-    font-size: 15px;
+  .agenda__mode-switch :deep(.binary-switch) {
+    gap: 6px;
+    padding: 0 4px;
   }
 
-  .agenda__employee {
-    flex: 1 1 140px;
-    max-width: 170px;
+  .agenda__mode-switch :deep(.binary-switch__label) {
+    max-width: 72px;
+    font-size: 9px;
+  }
+
+  .agenda__employee-picker {
+    order: 2;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
   }
 
   .agenda__content {
-    padding: 10px;
+    padding: 8px 10px var(--sb-dock-clearance, calc(84px + env(safe-area-inset-bottom, 0px)));
     overflow-y: auto;
   }
 
-  .agenda__window-item {
+  .agenda__board {
     min-height: 480px;
   }
 
@@ -998,30 +848,8 @@ async function onRemoveExtra(extra: DailyExtra) {
 }
 
 @media (max-width: 599px) {
-  .agenda__toolbar {
-    padding: 6px 10px 8px;
-  }
-
-  .agenda__mode :deep(.v-btn) {
-    padding: 0 8px;
-    font-size: 11px;
-  }
-
-  .agenda__tabs :deep(.v-tab) {
-    padding: 0 8px;
-    font-size: 11px;
-  }
-
-  .agenda__window-item {
+  .agenda__board {
     min-height: 430px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agenda__mode :deep(.v-btn),
-  .agenda__tabs :deep(.v-tab),
-  .agenda__utility.v-btn {
-    transition: none !important;
   }
 }
 </style>

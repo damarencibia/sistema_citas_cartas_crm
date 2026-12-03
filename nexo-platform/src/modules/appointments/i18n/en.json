@@ -83,20 +83,6 @@
       "reschedule": "Reschedule"
     },
     "empty": "No bookings for this date",
-    "approval": {
-      "title": "Pending Approval",
-      "subtitle": "Bookings that require manual approval",
-      "approve": "Approve",
-      "reject": "Reject",
-      "approved": "Booking approved",
-      "rejected": "Booking rejected",
-      "rejectReason": "Rejection reason",
-      "rejectReasonRequired": "Reason is required",
-      "empty": "No pending approval bookings",
-      "confirmApprove": "Approve this booking?",
-      "confirmReject": "Reject this booking?",
-      "pendingCount": "{count} pending"
-    },
     "statusLabels": {
       "confirmed": "Confirmed",
       "in_progress": "In Progress",
