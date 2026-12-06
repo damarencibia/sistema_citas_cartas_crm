@@ -1,4 +1,4 @@
-import { uuid } from '../../../shared/utils/helpers';
+import { uuid } from '../../../shared/utils/helpers.js';
 
 export interface BookingEventParams {
   summary: string;

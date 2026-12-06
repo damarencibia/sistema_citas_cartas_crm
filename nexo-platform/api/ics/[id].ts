@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { buildBookingIcsFromRow, type BookingIcsRow } from '../../src/modules/appointments/utils/ics';
+import { buildBookingIcsFromRow, type BookingIcsRow } from '../../src/modules/appointments/utils/ics.js';
 
 export default async function handler(req: { query: Record<string, string | string[] | undefined> }, res: {
   status: (code: number) => { end: (body?: string) => void; send: (body: string) => void };
