@@ -84,6 +84,24 @@
                   {{ formatTime(b.start_time) }} – {{ formatTime(b.end_time) }}
                 </div>
               </div>
+              <v-btn
+                v-if="canShowQr(b)"
+                class="mt-4"
+                color="primary"
+                variant="tonal"
+                prepend-icon="mdi-qrcode"
+                block
+                @click="openQr(b)"
+              >
+                Mostrar mi QR
+              </v-btn>
+              <p
+                v-else-if="b.status === 'pending_approval' && b.qr_token"
+                class="text-body-2 text-medium-emphasis mt-3 mb-0"
+              >
+                <v-icon start size="16">mdi-qrcode</v-icon>
+                Tu código QR estará disponible cuando el negocio confirme la cita.
+              </p>
             </v-card-text>
           </v-card>
         </div>
@@ -108,6 +126,18 @@
           </v-btn>
         </div>
       </template>
+
+      <BookingQrDialog
+        v-model="qrDialogOpen"
+        :token="selectedQrBooking?.qr_token ?? null"
+        :service-name="selectedQrBooking?.service_name"
+        :date-label="selectedQrBooking ? formatDate(selectedQrBooking.date) : ''"
+        :time-label="
+          selectedQrBooking
+            ? `${formatTime(selectedQrBooking.start_time)} – ${formatTime(selectedQrBooking.end_time)}`
+            : ''
+        "
+      />
     </v-container>
   </div>
 </template>
@@ -118,6 +148,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useBookingStore } from '../stores/booking.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
 import type { CustomerBookingSummary, BookingStatus } from '../types/booking.types';
+import BookingQrDialog from '../components/BookingQrDialog.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -129,6 +160,17 @@ const refreshing = ref(false);
 const actionError = ref<string | null>(null);
 const error = ref<string | null>(null);
 const bookings = ref<CustomerBookingSummary[]>([]);
+const qrDialogOpen = ref(false);
+const selectedQrBooking = ref<CustomerBookingSummary | null>(null);
+
+function canShowQr(b: CustomerBookingSummary): boolean {
+  return !!b.qr_token && (b.status === 'confirmed' || b.status === 'in_progress');
+}
+
+function openQr(b: CustomerBookingSummary) {
+  selectedQrBooking.value = b;
+  qrDialogOpen.value = true;
+}
 
 const tenant = computed(() => tenantStore.tenant);
 

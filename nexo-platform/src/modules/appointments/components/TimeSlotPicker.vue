@@ -24,7 +24,7 @@
           :variant="chipVariant(slot)"
           :class="chipClass(slot)"
           size="small"
-          class="ma-1"
+          class="ma-1 time-slot-chip"
           :disabled="slot.status === 'past' || (waitlistMode && slot.status === 'available')"
           @click="onSlotClick(slot)"
         >
@@ -43,7 +43,7 @@
     <div v-else-if="hasWindows" class="flexible-slots">
       <div v-for="(win, idx) in filteredWindows" :key="`win-${idx}`" class="mb-3">
         <v-chip
-          color="orange"
+          color="warning"
           variant="tonal"
           prepend-icon="mdi-clock-outline"
           size="small"
@@ -232,32 +232,61 @@ function onSelect(slot: AvailableSlot) {
 .slots-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
+}
+
+.time-slot-chip {
+  min-height: 40px;
+  padding-inline: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.time-slot-chip:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.slot-selected {
+  box-shadow: 0 8px 18px rgb(var(--v-theme-primary), 0.35);
 }
 
 .slot-occupied {
-  opacity: 0.65;
-  border-color: rgba(244, 67, 54, 0.5) !important;
+  opacity: 0.55;
+  border-color: rgb(var(--v-theme-error), 0.45) !important;
+  text-decoration: line-through;
 }
 
 .slot-past {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default !important;
 }
 
 .slot-dimmed {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default !important;
 }
 
 .slot-waitlist-selectable {
   opacity: 1;
-  border-color: rgba(244, 67, 54, 0.7) !important;
-  box-shadow: 0 0 6px rgba(244, 67, 54, 0.35);
+  border-color: rgb(var(--v-theme-error), 0.65) !important;
 }
 
 .slot-waitlist-selected {
   opacity: 1;
-  box-shadow: 0 0 10px rgba(244, 67, 54, 0.55);
+  box-shadow: 0 8px 18px rgb(var(--v-theme-error), 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-slot-chip {
+    transition: none;
+  }
+
+  .time-slot-chip:not(:disabled):hover {
+    transform: none;
+  }
 }
 </style>

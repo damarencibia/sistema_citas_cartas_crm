@@ -80,32 +80,43 @@
       </div>
 
       <div class="awp__actions">
-        <button
-          v-if="day.pendingClosure && canClose"
-          type="button"
-          class="awp__cta"
-          @click="emit('open-closure')"
-        >
-          <lord-icon
-            class="awp__cta-icon"
-            src="/animations/clipboard-text-reveal.json"
-            state="in-reveal"
-            trigger="loop(1500)"
-            speed="1.5"
-            loading="lazy"
-            current-color
-            @ready="onIconReady"
-          />
-          <span>Cerrar el día</span>
-        </button>
-        <button
-          v-else-if="day.isClosed"
-          type="button"
-          class="awp__secondary"
-          @click="emit('open-closure')"
-        >
-          Ver el cierre
-        </button>
+        <div class="awp__actions-row">
+          <button
+            type="button"
+            class="awp__scan"
+            aria-label="Escanear QR del cliente"
+            title="Escanear QR del cliente"
+            @click="emit('scan-qr')"
+          >
+            <v-icon size="20" aria-hidden="true">mdi-qrcode-scan</v-icon>
+          </button>
+          <button
+            v-if="day.pendingClosure && canClose"
+            type="button"
+            class="awp__cta"
+            @click="emit('open-closure')"
+          >
+            <lord-icon
+              class="awp__cta-icon"
+              src="/animations/clipboard-text-reveal.json"
+              state="in-reveal"
+              trigger="loop(1500)"
+              speed="1.5"
+              loading="lazy"
+              current-color
+              @ready="onIconReady"
+            />
+            <span>Cerrar el día</span>
+          </button>
+          <button
+            v-else-if="day.isClosed"
+            type="button"
+            class="awp__secondary"
+            @click="emit('open-closure')"
+          >
+            Ver el cierre
+          </button>
+        </div>
 
         <p v-if="day.pendingClosure && !canClose" class="awp__hint">
           Seleccioná un empleado para operar el cierre.
@@ -156,6 +167,7 @@ const emit = defineEmits<{
   'open-booking': [booking: Booking];
   'open-block': [block: BlockedSlot];
   'open-closure': [];
+  'scan-qr': [];
   close: [];
 }>();
 
@@ -617,6 +629,47 @@ function onIconReady(event: Event) {
   gap: 12px;
   padding-top: 18px;
   border-top: 1px solid var(--panel-hairline);
+}
+
+/* Fila de acciones: escaneo QR (outlined) + cierre del día */
+.awp__actions-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.awp__actions-row .awp__cta,
+.awp__actions-row .awp__secondary {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.awp__scan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    transform 0.15s ease;
+}
+
+.awp__scan:active {
+  background: var(--panel-hover);
+  transform: scale(0.985);
 }
 
 .awp__cta {

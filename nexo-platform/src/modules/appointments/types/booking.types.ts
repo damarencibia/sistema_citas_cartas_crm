@@ -25,6 +25,9 @@ export interface Booking extends BaseEntity {
   cancelled_by: CancelledBy | null;
   cancelled_at: string | null;
   no_show_at: string | null;
+  qr_token: string | null;
+  completed_at: string | null;
+  completed_by: string | null;
   late_minutes: number | null;
   customer_name: string | null;
   customer_email: string | null;
@@ -88,6 +91,20 @@ export interface CustomerBookingSummary {
   service_name: string;
   employee_name: string;
   cancelled_at: string | null;
+  qr_token: string | null;
+}
+
+/** Respuesta de la RPC complete_booking_by_qr (cierre por QR). */
+export interface QrCloseResult {
+  booking_id: string;
+  status: string;
+  already_completed: boolean;
+  customer_name: string;
+  service_name: string;
+  employee_name: string;
+  date: string;
+  start_time: string;
+  end_time: string;
 }
 
 export interface UpdateBookingDTO {

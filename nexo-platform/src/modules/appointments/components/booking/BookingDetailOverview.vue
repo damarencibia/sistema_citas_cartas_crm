@@ -111,7 +111,10 @@
           </div>
         </section>
 
-        <div v-if="hasWhatsapp || hasPhone || booking.customer_email" class="bdo__contacts">
+        <div
+          v-if="hasWhatsapp || hasPhone || booking.customer_email || canShowQr"
+          class="bdo__contacts"
+        >
           <a
             v-if="hasWhatsapp"
             :href="whatsappUrl"
@@ -134,6 +137,15 @@
             <v-icon size="18" aria-hidden="true">mdi-email-outline</v-icon>
             Correo
           </a>
+          <button
+            v-if="canShowQr"
+            type="button"
+            class="bdo__contact"
+            @click="qrOpen = true"
+          >
+            <v-icon size="18" aria-hidden="true">mdi-qrcode</v-icon>
+            Ver QR del cliente
+          </button>
         </div>
 
         <div v-if="canCancel" class="bdo__danger">
@@ -161,6 +173,15 @@
         </div>
       </aside>
     </div>
+
+    <BookingQrDialog
+      v-model="qrOpen"
+      :token="booking.qr_token"
+      :customer-name="booking.customer_name ?? ''"
+      :service-name="booking.service?.name"
+      :date-label="dateLine"
+      :time-label="timeRange"
+    />
   </section>
 </template>
 
@@ -169,6 +190,7 @@ import { computed, nextTick, ref } from 'vue';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { formatCurrency, formatDate, formatTime } from '@/shared/utils/format';
 import BookingCancelPanel from './BookingCancelPanel.vue';
+import BookingQrDialog from '../BookingQrDialog.vue';
 import type { Booking } from '../../types/booking.types';
 
 const props = defineProps<{
@@ -186,6 +208,16 @@ const cancelPanelEl = ref<HTMLElement | null>(null);
 
 const canUpdate = computed(() =>
   ['owner', 'admin', 'employee', 'super_admin'].includes(authStore.userRole ?? ''),
+);
+
+const qrOpen = ref(false);
+
+const canShowQr = computed(
+  () =>
+    !!props.showActions &&
+    canUpdate.value &&
+    !!props.booking.qr_token &&
+    (props.booking.status === 'confirmed' || props.booking.status === 'in_progress'),
 );
 
 const canCancel = computed(
@@ -654,6 +686,12 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
 
 .bdo__contact:active {
   background: rgb(var(--v-theme-on-surface), 0.07);
+}
+
+button.bdo__contact {
+  font-family: inherit;
+  background: transparent;
+  cursor: pointer;
 }
 
 .bdo__contact:focus-visible {

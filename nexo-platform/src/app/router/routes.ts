@@ -138,7 +138,9 @@ export const routes: RouteRecordRaw[] = [
           },
           {
             path: 'portal',
-            redirect: '/settings/business',
+            name: 'portal-settings',
+            component: () => import('@/modules/admin/views/PortalSettingsView.vue'),
+            meta: { title: 'Página pública', workspace: 'admin' },
           },
           {
             path: 'appointments-config',

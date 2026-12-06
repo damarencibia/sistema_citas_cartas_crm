@@ -133,6 +133,7 @@
         @cancel-reopen="confirmingReopen = false"
         @confirm-reopen="reopenDay"
         @review-pending="reviewPending"
+        @scan-qr="emit('scanQr')"
       />
     </template>
   </div>
@@ -169,6 +170,7 @@ const emit = defineEmits<{
   removeExtra: [extra: DailyExtra];
   closureChanged: [closed: boolean];
   closeDialog: [];
+  scanQr: [];
 }>();
 
 const bookingStore = useBookingStore();

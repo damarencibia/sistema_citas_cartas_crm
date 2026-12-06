@@ -16,6 +16,7 @@ import type {
   CreateRecurringDTO,
   RecurringInstance,
   CustomerBookingSummary,
+  QrCloseResult,
 } from '../types/booking.types';
 
 interface BookingStoreState {
@@ -129,7 +130,13 @@ export const useBookingStore = defineStore('appointments/bookings', {
       const booking = this.bookings.find((b) => b.id === id) ?? this.currentBooking;
       const oldStatus = booking?.status ?? null;
 
-      const updated = await bookingRepository.updateStatus(id, status, reason, cancelledBy);
+      const updated = await bookingRepository.updateStatus(
+        id,
+        status,
+        reason,
+        cancelledBy,
+        authStore.user?.id ?? null,
+      );
       const index = this.bookings.findIndex((b) => b.id === id);
       if (index !== -1) this.bookings[index] = updated;
       if (this.currentBooking?.id === id) this.currentBooking = updated;
@@ -149,6 +156,31 @@ export const useBookingStore = defineStore('appointments/bookings', {
       }
 
       return updated;
+    },
+
+    /**
+     * Cierra una cita escaneando el QR del cliente. La RPC registra el
+     * cambio en booking_status_log, así que aquí solo se sincroniza el
+     * estado local y se devuelve el resumen para el cartel de cierre.
+     */
+    async completeBookingByQr(qrToken: string): Promise<QrCloseResult> {
+      const result = await bookingRepository.completeByQr(qrToken);
+      const index = this.bookings.findIndex((b) => b.id === result.booking_id);
+      if (index !== -1) {
+        this.bookings[index] = {
+          ...this.bookings[index],
+          status: 'completed',
+          completed_at: this.bookings[index].completed_at ?? new Date().toISOString(),
+        };
+      }
+      if (this.currentBooking?.id === result.booking_id) {
+        this.currentBooking = {
+          ...this.currentBooking,
+          status: 'completed',
+          completed_at: this.currentBooking.completed_at ?? new Date().toISOString(),
+        };
+      }
+      return result;
     },
 
     async hardDeleteBooking(id: string): Promise<void> {

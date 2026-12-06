@@ -322,6 +322,8 @@ export type Database = {
           cancellation_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
+          completed_at: string | null
+          completed_by: string | null
           created_at: string
           custom_duration_minutes: number | null
           customer_email: string | null
@@ -337,6 +339,7 @@ export type Database = {
           no_show_at: string | null
           notes: string | null
           participant_count: number
+          qr_token: string | null
           requires_approval: boolean | null
           resource_id: string | null
           service_id: string
@@ -351,6 +354,8 @@ export type Database = {
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           created_at?: string
           custom_duration_minutes?: number | null
           customer_email?: string | null
@@ -366,6 +371,7 @@ export type Database = {
           no_show_at?: string | null
           notes?: string | null
           participant_count?: number
+          qr_token?: string | null
           requires_approval?: boolean | null
           resource_id?: string | null
           service_id: string
@@ -380,6 +386,8 @@ export type Database = {
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           created_at?: string
           custom_duration_minutes?: number | null
           customer_email?: string | null
@@ -395,6 +403,7 @@ export type Database = {
           no_show_at?: string | null
           notes?: string | null
           participant_count?: number
+          qr_token?: string | null
           requires_approval?: boolean | null
           resource_id?: string | null
           service_id?: string
@@ -2218,6 +2227,20 @@ export type Database = {
           start_time: string
         }[]
       }
+      complete_booking_by_qr: {
+        Args: { p_qr_token: string }
+        Returns: {
+          already_completed: boolean
+          booking_id: string
+          customer_name: string
+          date: string
+          employee_name: string
+          end_time: string
+          service_name: string
+          start_time: string
+          status: string
+        }[]
+      }
       get_customer_bookings_by_token: {
         Args: { p_token: string }
         Returns: {
@@ -2226,6 +2249,7 @@ export type Database = {
           date: string
           employee_name: string
           end_time: string
+          qr_token: string | null
           service_name: string
           start_time: string
           status: string

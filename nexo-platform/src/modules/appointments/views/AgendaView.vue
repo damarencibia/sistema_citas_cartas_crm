@@ -91,6 +91,7 @@
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
+        @scan-qr="showQrScanner = true"
       />
     </div>
 
@@ -138,6 +139,7 @@
           @remove-extra="onRemoveExtra"
           @closure-changed="onClosureChanged"
           @close-dialog="closeClosure()"
+          @scan-qr="showQrScanner = true"
         />
       </DetailDialog>
 
@@ -154,6 +156,7 @@
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
+        @scan-qr="showQrScanner = true"
         @close="dayDialogOpen = false"
       />
     </v-dialog>
@@ -194,9 +197,13 @@
           @remove-extra="onRemoveExtra"
           @closure-changed="onClosureChanged"
           @close-dialog="closeClosure()"
+          @scan-qr="showQrScanner = true"
         />
       </DetailDialog>
     </template>
+
+    <FloatingScanButton @tap="showQrScanner = true" />
+    <QrCloseDialog v-model="showQrScanner" @closed="onQrClosed" />
   </div>
 </template>
 
@@ -211,6 +218,8 @@ import { useEmployeeStore } from '../stores/employee.store';
 import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
 import DailyClosureDialog from '../components/DailyClosureDialog.vue';
+import QrCloseDialog from '../components/QrCloseDialog.vue';
+import FloatingScanButton from '../components/FloatingScanButton.vue';
 import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
 import BinarySwitch from '@/shared/components/BinarySwitch.vue';
 import DetailDialog from '../components/DetailDialog.vue';
@@ -225,7 +234,13 @@ import { useAuthStore } from '@/shared/stores/auth.store';
 import { useUiStore } from '@/shared/stores/ui.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useOwnEmployee } from '../composables/useOwnEmployee';
-import type { Booking, WaitlistEntry, DailyExtra, BlockedSlot } from '../types/booking.types';
+import type {
+  Booking,
+  WaitlistEntry,
+  DailyExtra,
+  BlockedSlot,
+  QrCloseResult,
+} from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
 
 const bookingStore = useBookingStore();
@@ -248,6 +263,7 @@ const dayBlocks = ref<BlockedSlot[]>([]);
 const dayDialogOpen = ref(false);
 const showDetail = ref(false);
 const showClosure = ref(false);
+const showQrScanner = ref(false);
 const dayClosed = ref(false);
 const selectedBooking = ref<Booking | null>(null);
 const closurePanelRef = ref<InstanceType<typeof DailyClosureDialog> | null>(null);
@@ -703,6 +719,19 @@ async function onWaitlistCancel(entry: WaitlistEntry) {
     notification.success('Entrada de waitlist cancelada');
   } catch {
     notification.error('Error al cancelar waitlist');
+  }
+}
+
+// Cierre por QR: la RPC ya cerró la cita y registró el log; aquí solo
+// se refrescan agenda, mes y panel de cierre.
+async function onQrClosed(result: QrCloseResult) {
+  await refreshBookings();
+  await loadMonthData();
+  closurePanelRef.value?.loadExtras();
+  if (result.already_completed) {
+    notification.info(`La cita de ${result.customer_name} ya estaba cerrada`);
+  } else {
+    notification.success(`Cita de ${result.customer_name} cerrada por QR`);
   }
 }
 

@@ -1,173 +1,109 @@
 <template>
-  <div>
-    <div v-if="loading" class="py-16 text-center">
+  <div
+    class="portal-landing"
+    :class="[
+      `portal-font-${config.fontPair}`,
+      { 'portal-landing--preview': isPreview },
+    ]"
+  >
+    <div v-if="!isPreview && loading" class="py-16 text-center">
       <v-progress-circular indeterminate color="primary" />
     </div>
 
-    <div v-else-if="notFound" class="py-16 text-center">
+    <div v-else-if="!isPreview && notFound" class="py-16 text-center">
       <h1 class="text-h5 font-weight-bold mb-2">Negocio no encontrado</h1>
       <p class="text-body-1 text-medium-emphasis">Verifica la dirección o contacta al negocio.</p>
     </div>
 
-    <div v-else>
-      <section id="inicio" class="public-hero">
-        <div
-          class="public-blob"
-          style="width: 420px; height: 420px; top: -140px; left: -120px; background: rgb(var(--v-theme-primary)); opacity: 0.25"
-        />
-        <div
-          class="public-blob"
-          style="width: 360px; height: 360px; bottom: -120px; right: -100px; background: rgb(var(--v-theme-secondary)); opacity: 0.22"
-        />
-        <v-container class="relative" max-width="1100">
-          <div class="text-center pt-16 pb-14 px-4">
-            <div class="reveal">
-              <v-avatar
-                v-if="tenant?.logo_url"
-                :image="tenant.logo_url"
-                size="96"
-                class="elevation-6"
-              />
-              <v-avatar
-                v-else
-                color="primary"
-                size="96"
-                class="elevation-6"
-              >
-                <span class="text-white text-h4 font-weight-bold">{{ (tenant?.name || 'N')[0] }}</span>
-              </v-avatar>
-            </div>
+    <template v-else-if="data">
+      <PublicHero
+        :tenant="tenant"
+        :config="config"
+        :whatsapp-link="data.whatsappLink"
+        :services-count="data.services.length"
+        :employees-count="data.employees.length"
+        :min-price-label="minPriceLabel"
+      />
 
-            <h1 class="text-h3 text-md-h2 font-weight-bold mt-6 reveal reveal-delay-1">
-              {{ tenant?.name }}
-            </h1>
-
-            <div class="d-flex justify-center flex-wrap ga-2 mt-6 reveal reveal-delay-3">
-              <v-chip
-                v-if="tenant?.address"
-                variant="tonal"
-                size="small"
-                prepend-icon="mdi-map-marker"
-              >
-                {{ tenant.address }}
-              </v-chip>
-              <v-chip
-                v-if="tenant?.phone"
-                variant="tonal"
-                size="small"
-                prepend-icon="mdi-phone"
-              >
-                {{ tenant.phone }}
-              </v-chip>
-              <v-chip
-                v-if="whatsappLink"
-                variant="tonal"
-                size="small"
-                prepend-icon="mdi-whatsapp"
-              >
-                WhatsApp
-              </v-chip>
-            </div>
-
-            <div class="d-flex justify-center flex-wrap ga-3 mt-8 reveal reveal-delay-4">
-              <v-btn
-                v-if="tenant?.modules?.appointments"
-                color="primary"
-                size="x-large"
-                rounded="lg"
-                elevation="4"
-                :to="`/${slug}/booking`"
-              >
-                <v-icon start>mdi-calendar-check</v-icon>
-                Reservar Cita
-              </v-btn>
-              <v-btn
-                v-if="tenant?.modules?.crm"
-                variant="outlined"
-                size="x-large"
-                rounded="lg"
-                :to="`/${slug}/portal`"
-              >
-                <v-icon start>mdi-account-heart</v-icon>
-                Mi Portal
-              </v-btn>
-            </div>
-          </div>
-        </v-container>
-      </section>
-
-      <section v-if="tenant?.description" id="sobre" class="py-16">
-        <v-container max-width="1100">
-          <div class="about-card rounded-2xl reveal">
-            <div class="about-blob" />
-            <v-row align="center">
-              <v-col cols="12" md="7" class="pa-4 pa-md-6">
-                <div class="about-badge reveal reveal-delay-1">
-                  <v-icon size="16">mdi-heart</v-icon>
-                  Sobre Nosotros
-                </div>
-                <p class="about-statement mt-5 reveal reveal-delay-2">
-                  <span class="public-text-gradient about-lead">{{ aboutLead }}</span>
-                  <template v-if="aboutRest">{{ aboutRest }}</template>
-                </p>
-                <div class="d-flex align-center ga-3 mt-6 reveal reveal-delay-3">
-                  <span class="about-hairline" />
-                  <span class="about-signature">{{ tenant.name }}</span>
-                </div>
-              </v-col>
-              <v-col cols="12" md="5" class="pa-4 pa-md-6">
-                <div class="d-flex flex-column align-center">
-                  <div class="about-logo-wrap public-gradient mb-6 reveal reveal-delay-3">
-                    <v-avatar
-                      v-if="tenant?.logo_url"
-                      :image="tenant.logo_url"
-                      size="112"
-                    />
-                    <v-avatar v-else color="primary" size="112">
-                      <span class="text-white text-h4 font-weight-bold">{{ (tenant?.name || 'N')[0] }}</span>
-                    </v-avatar>
+      <template v-for="sec in orderedSections" :key="sec.id">
+        <!-- Sobre nosotros -->
+        <section
+          v-if="sec.id === 'sobre' && tenant.description"
+          id="sobre"
+          class="py-16"
+        >
+          <v-container max-width="1100">
+            <div class="about-card rounded-2xl reveal">
+              <v-row align="center">
+                <v-col cols="12" md="7" class="pa-4 pa-md-6">
+                  <div class="about-badge reveal reveal-delay-1">
+                    <v-icon size="16">mdi-heart</v-icon>
+                    Sobre Nosotros
                   </div>
-                  <div
-                    v-if="stats.length"
-                    class="about-stats w-100 reveal reveal-delay-4"
-                    style="max-width: 320px"
-                  >
+                  <p class="about-statement mt-5 reveal reveal-delay-2">
+                    <span class="about-lead">{{ aboutLead }}</span>
+                    <template v-if="aboutRest">{{ aboutRest }}</template>
+                  </p>
+                  <div class="d-flex align-center ga-3 mt-6 reveal reveal-delay-3">
+                    <span class="about-hairline" />
+                    <span class="about-signature">{{ tenant.name }}</span>
+                  </div>
+                </v-col>
+                <v-col cols="12" md="5" class="pa-4 pa-md-6">
+                  <div class="d-flex flex-column align-center">
+                    <div class="about-logo-wrap mb-6 reveal reveal-delay-3">
+                      <v-avatar
+                        v-if="tenant?.logo_url"
+                        :image="tenant.logo_url"
+                        size="112"
+                      />
+                      <v-avatar v-else color="primary" size="112">
+                        <span class="text-white text-h4 font-weight-bold">{{ (tenant?.name || 'N')[0] }}</span>
+                      </v-avatar>
+                    </div>
                     <div
-                      v-for="stat in stats"
-                      :key="stat.label"
-                      class="about-stat d-flex align-center justify-space-between ga-3 py-3"
+                      v-if="stats.length"
+                      class="about-stats w-100 reveal reveal-delay-4"
+                      style="max-width: 320px"
                     >
-                      <span class="text-body-2 text-medium-emphasis">{{ stat.label }}</span>
-                      <span class="text-subtitle-1 font-weight-bold">
-                        <span class="public-text-gradient">
-                          {{ stat.count != null ? (counts[stat.label] ?? 0) : stat.value }}
+                      <div
+                        v-for="stat in stats"
+                        :key="stat.label"
+                        class="about-stat d-flex align-center justify-space-between ga-3 py-3"
+                      >
+                        <span class="text-body-2 text-medium-emphasis">{{ stat.label }}</span>
+                        <span class="text-subtitle-1 font-weight-bold">
+                          <span>
+                            {{ stat.count != null ? (counts[stat.label] ?? 0) : stat.value }}
+                          </span>
+                          <span v-if="stat.unit" class="about-stat-unit text-medium-emphasis">{{ stat.unit }}</span>
                         </span>
-                        <span v-if="stat.unit" class="about-stat-unit text-medium-emphasis">{{ stat.unit }}</span>
-                      </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </v-col>
-            </v-row>
-          </div>
-        </v-container>
-      </section>
+                </v-col>
+              </v-row>
+            </div>
+          </v-container>
+        </section>
 
-      <v-container v-if="hasBooking" max-width="1100" class="py-16">
-        <div class="text-center mb-12 reveal">
-          <h2 class="text-h4 text-md-h3 font-weight-bold">¿Cómo funciona?</h2>
-          <p class="text-body-1 text-medium-emphasis mt-2">Reserva tu cita en menos de un minuto.</p>
-        </div>
-        <v-row>
-          <v-col
-            v-for="(step, i) in steps"
-            :key="step.title"
-            cols="12"
-            md="4"
-            class="reveal"
-            :class="`reveal-delay-${i + 1}`"
-          >
-            <v-card class="soft-shadow h-100 hover-lift pa-6 text-center rounded-xl">
+        <!-- Cómo funciona -->
+        <v-container
+          v-else-if="sec.id === 'como-funciona' && hasBooking"
+          max-width="1100"
+          class="py-16 portal-section"
+        >
+          <div class="text-center mb-12 reveal">
+            <h2 class="text-h4 text-md-h3 font-weight-bold portal-display">¿Cómo funciona?</h2>
+            <p class="text-body-1 text-medium-emphasis mt-2">Reserva tu cita en menos de un minuto.</p>
+          </div>
+          <div class="portal-steps__grid">
+            <v-card
+              v-for="(step, i) in steps"
+              :key="step.title"
+              class="soft-shadow h-100 hover-lift pa-6 text-center rounded-xl reveal"
+              :class="`reveal-delay-${i + 1}`"
+            >
               <v-avatar :color="`rgba(var(--v-theme-primary), 0.12)`" size="64" class="mx-auto mb-4">
                 <v-icon size="28" color="primary">{{ step.icon }}</v-icon>
               </v-avatar>
@@ -177,186 +113,69 @@
               <h3 class="text-h6 font-weight-bold mb-1">{{ step.title }}</h3>
               <p class="text-body-2 text-medium-emphasis mb-0">{{ step.text }}</p>
             </v-card>
-          </v-col>
-        </v-row>
-      </v-container>
-
-      <section
-        v-if="hasBooking && groupedServices.length"
-        id="servicios"
-        class="py-16"
-        style="background: rgba(var(--v-theme-primary), 0.05)"
-      >
-        <v-container max-width="1100">
-          <div class="text-center mb-10 reveal">
-            <h2 class="text-h4 text-md-h3 font-weight-bold">Nuestros Servicios</h2>
-            <p class="text-body-1 text-medium-emphasis mt-2">
-              Elige una categoría y encuentra el servicio perfecto.
-            </p>
           </div>
+        </v-container>
 
-          <div v-if="!selectedCategory">
-            <v-row>
-              <v-col
-                v-for="(group, i) in groupedServices"
-                :key="group.name"
-                cols="12"
-                sm="6"
-                lg="4"
-                class="reveal"
-                :class="`reveal-delay-${(i % 3) + 1}`"
-              >
-                <v-card
-                  class="soft-shadow hover-lift h-100 rounded-xl category-card"
-                  @click="selectCategory(group.name)"
-                >
-                  <v-card-text class="pa-6">
-                    <div class="d-flex align-center justify-space-between mb-4">
-                      <v-avatar :color="`rgba(var(--v-theme-primary), 0.12)`" size="56">
-                        <v-icon size="26" color="primary">{{ group.icon }}</v-icon>
-                      </v-avatar>
-                      <v-icon size="22" class="text-medium-emphasis">mdi-arrow-right</v-icon>
-                    </div>
-                    <div class="text-h6 font-weight-bold">{{ group.name }}</div>
-                    <p v-if="group.description" class="text-body-2 text-medium-emphasis mt-1 mb-0">
-                      {{ group.description }}
-                    </p>
-                    <div class="d-flex align-center ga-1 mt-3">
-                      <v-icon size="16" class="text-medium-emphasis">mdi-spa-outline</v-icon>
-                      <span class="text-caption text-medium-emphasis">
-                        {{ group.services.length }}
-                        {{ group.services.length === 1 ? 'servicio' : 'servicios' }}
-                      </span>
-                    </div>
-                  </v-card-text>
-                </v-card>
-              </v-col>
-            </v-row>
-          </div>
+        <!-- Servicios -->
+        <PublicServicesSection
+          v-else-if="sec.id === 'servicios' && hasBooking && data.groups.length"
+          :groups="data.groups"
+          :slug="slug"
+        />
 
-          <div v-else :key="selectedCategory" class="fade-in">
-            <div class="d-flex align-center ga-2 mb-4">
-              <v-btn
-                icon
-                variant="tonal"
-                aria-label="Volver a categorías"
-                @click="clearCategory"
-              >
-                <v-icon>mdi-arrow-left</v-icon>
-              </v-btn>
-              <v-icon color="primary">{{ selectedGroup?.icon }}</v-icon>
-              <span class="text-h6 font-weight-bold">{{ selectedGroup?.name }}</span>
+        <!-- Galería -->
+        <PublicGallerySection
+          v-else-if="sec.id === 'galeria' && hasBooking && galleryServices.length >= 2"
+          :services="galleryServices"
+          :slug="slug"
+        />
+
+        <!-- Equipo -->
+        <PublicTeamSection
+          v-else-if="sec.id === 'equipo' && hasBooking && data.employees.length"
+          :employees="data.employees"
+          :slug="slug"
+        />
+
+        <!-- Contacto -->
+        <section
+          v-else-if="sec.id === 'contacto' && contactItems.length"
+          id="contacto"
+          class="py-16 portal-panel"
+          style="background: rgba(var(--v-theme-primary), 0.05)"
+        >
+          <v-container max-width="1100">
+            <div class="text-center mb-10 reveal">
+              <h2 class="text-h4 text-md-h3 font-weight-bold portal-display">Contacto</h2>
+              <p class="text-body-1 text-medium-emphasis mt-2">
+                Escríbenos o visítanos — te esperamos.
+              </p>
             </div>
-
-            <v-text-field
-              v-model="searchQuery"
-              prepend-inner-icon="mdi-magnify"
-              label="Buscar servicio..."
-              variant="outlined"
-              density="comfortable"
-              clearable
-              hide-details
-              class="mb-6 category-search"
-            />
-
-            <v-row v-if="filteredServices.length">
-              <v-col
-                v-for="svc in filteredServices"
-                :key="svc.id"
-                cols="12"
-                sm="6"
-                lg="4"
+            <div class="portal-contact__grid">
+              <component
+                :is="item.href ? 'a' : 'div'"
+                v-for="item in contactItems"
+                :key="item.label"
+                class="portal-contact__card reveal"
+                :href="item.href"
+                :target="item.href ? '_blank' : undefined"
+                :rel="item.href ? 'noopener' : undefined"
               >
-                <v-card
-                  class="soft-shadow hover-lift h-100 rounded-xl overflow-hidden"
-                  :to="`/${slug}/booking`"
-                >
-                  <div
-                    v-if="svc.image_url"
-                    class="service-image"
-                    :style="{ backgroundImage: `url(${svc.image_url})` }"
-                  />
-                  <div
-                    v-else
-                    class="service-cover"
-                    :style="{
-                      backgroundImage: `linear-gradient(135deg, ${svc.color}, ${svc.color}99)`,
-                    }"
-                  >
-                    <v-icon size="44" color="white" class="opacity-75">mdi-spa</v-icon>
-                  </div>
-                  <v-card-text class="pa-5">
-                    <div class="text-h6 font-weight-bold">{{ svc.name }}</div>
-                    <p v-if="svc.description" class="text-body-2 text-medium-emphasis mt-1 mb-0">
-                      {{ svc.description }}
-                    </p>
-                    <div class="d-flex align-center justify-space-between mt-4">
-                      <div class="d-flex align-center ga-1 text-body-2 text-medium-emphasis">
-                        <v-icon size="16">mdi-clock-outline</v-icon>
-                        {{ svc.duration_minutes }} min
-                      </div>
-                      <div class="text-subtitle-1 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
-                    </div>
-                  </v-card-text>
-                </v-card>
-              </v-col>
-            </v-row>
-            <v-empty
-              v-else
-              icon="mdi-magnify-close"
-              text="No hay servicios que coincidan con tu búsqueda."
-            />
-          </div>
-        </v-container>
-      </section>
-
-      <section v-if="hasBooking && activeEmployees.length" id="equipo" class="py-16">
-        <v-container max-width="1100">
-          <div class="text-center mb-12 reveal">
-            <h2 class="text-h4 text-md-h3 font-weight-bold">Nuestro Equipo</h2>
-            <p class="text-body-1 text-medium-emphasis mt-2">
-              Profesionales listos para atenderte.
-            </p>
-          </div>
-          <v-row>
-            <v-col
-              v-for="(emp, i) in activeEmployees"
-              :key="emp.id"
-              cols="6"
-              md="3"
-              class="reveal"
-              :class="`reveal-delay-${(i % 4) + 1}`"
-            >
-              <v-card class="soft-shadow hover-lift pa-5 text-center rounded-xl h-100">
-                <v-avatar :color="emp.color" size="72" class="mx-auto mb-3">
-                  <span class="text-white text-h6 font-weight-bold">{{ initials(emp) }}</span>
+                <v-avatar color="primary" variant="tonal" size="44">
+                  <v-icon>{{ item.icon }}</v-icon>
                 </v-avatar>
-                <div class="text-subtitle-1 font-weight-bold">
-                  {{ emp.first_name }} {{ emp.last_name }}
-                </div>
-                <div class="text-caption text-medium-emphasis mt-1">{{ emp.role || 'Especialista' }}</div>
-                <div v-if="emp.email" class="text-caption text-medium-emphasis mt-1">{{ emp.email }}</div>
-                <v-btn
-                  variant="tonal"
-                  color="primary"
-                  size="small"
-                  rounded="pill"
-                  class="mt-3"
-                  :to="`/${slug}/booking?employee_id=${emp.id}`"
-                >
-                  <v-icon start size="16">mdi-calendar-check</v-icon>
-                  Reservar con {{ emp.first_name }}
-                </v-btn>
-              </v-card>
-            </v-col>
-          </v-row>
-        </v-container>
-      </section>
+                <span class="portal-contact__label">{{ item.label }}</span>
+                <span class="portal-contact__value">{{ item.value }}</span>
+              </component>
+            </div>
+          </v-container>
+        </section>
+      </template>
 
       <section v-if="hasBooking" class="pb-16 px-4">
         <v-container max-width="900">
           <v-card class="public-gradient rounded-2xl pa-8 text-center reveal">
-            <h2 class="text-h4 font-weight-bold text-white">¿Listo para reservar?</h2>
+            <h2 class="text-h4 font-weight-bold text-white portal-display">¿Listo para reservar?</h2>
             <p class="text-white opacity-80 mt-2 mb-0">
               Agenda tu cita ahora y ocúpate de lo que realmente importa.
             </p>
@@ -375,7 +194,7 @@
         </v-container>
       </section>
 
-      <div v-if="hasBooking" class="d-sm-none" style="height: 84px" />
+      <div v-if="hasBooking && !isPreview" class="d-sm-none" style="height: 84px" />
 
       <footer class="py-10" style="border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity))">
         <v-container max-width="1100">
@@ -400,8 +219,8 @@
                 <v-icon size="16">mdi-phone</v-icon>{{ tenant.phone }}
               </a>
               <a
-                v-if="whatsappLink"
-                :href="whatsappLink"
+                v-if="data.whatsappLink"
+                :href="data.whatsappLink"
                 target="_blank"
                 rel="noopener"
                 class="d-flex align-center ga-1 text-decoration-none"
@@ -414,7 +233,7 @@
       </footer>
 
       <v-btn
-        v-if="hasBooking"
+        v-if="hasBooking && !isPreview"
         class="booking-fab d-none d-sm-flex"
         :class="{ 'is-visible': scrolled }"
         color="primary"
@@ -429,7 +248,7 @@
       </v-btn>
 
       <div
-        v-if="hasBooking"
+        v-if="hasBooking && !isPreview"
         class="booking-bottom-bar d-flex d-sm-none"
         :class="{ 'is-visible': scrolled }"
       >
@@ -445,42 +264,66 @@
           Reservar Cita
         </v-btn>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
-import { useTenantStore } from '@/shared/stores/tenant.store';
-import { useServiceStore } from '../stores/service.store';
-import { useEmployeeStore } from '../stores/employee.store';
-import { useServiceCategoryStore } from '../stores/service-category.store';
 import { useReveal } from '@/shared/composables/useReveal';
-import type { Employee } from '../types/employee.types';
+import type { Tenant } from '@/shared/types/tenant.types';
+import {
+  resolvePortalConfig,
+  orderedPortalSections,
+} from '@/shared/types/portal.types';
+import {
+  usePublicPortalData,
+  type PublicPortalData,
+} from '../composables/usePublicPortalData';
+import PublicHero from '../components/public/PublicHero.vue';
+import PublicServicesSection from '../components/public/PublicServicesSection.vue';
+import PublicTeamSection from '../components/public/PublicTeamSection.vue';
+import PublicGallerySection from '../components/public/PublicGallerySection.vue';
+
+const props = defineProps<{
+  /** Datos precargados para la vista previa del editor (sin fetch ni chrome flotante). */
+  previewData?: PublicPortalData | null;
+}>();
 
 const route = useRoute();
-const tenantStore = useTenantStore();
-const serviceStore = useServiceStore();
-const employeeStore = useEmployeeStore();
-const categoryStore = useServiceCategoryStore();
 const { observeReveal } = useReveal();
+const portal = usePublicPortalData();
 
-const slug = computed(() => route.params.slug as string);
-const tenant = computed(() => tenantStore.tenant);
+const isPreview = computed(() => !!props.previewData);
+const data = computed(() => props.previewData ?? portal.data.value);
+// Dentro del template solo se renderiza contenido cuando `data` existe.
+const tenant = computed(() => data.value?.tenant as Tenant);
+const slug = computed(() => tenant.value?.slug ?? (route.params.slug as string));
+const loading = portal.loading;
+const notFound = portal.notFound;
 
-const loading = ref(false);
-const notFound = ref(false);
+const config = computed(() => resolvePortalConfig(tenant.value?.config?.portal));
+const orderedSections = computed(() => orderedPortalSections(config.value));
+
+const minPriceLabel = computed(() => {
+  const services = data.value?.services ?? [];
+  if (!services.length) return null;
+  const min = Math.min(...services.map((s) => s.price));
+  const currency = services.find((s) => s.price === min)?.currency ?? 'CUP';
+  return `$${(min / 100).toFixed(2)} ${currency}`;
+});
+
+const hasBooking = computed(() => !!tenant.value?.modules?.appointments);
+const galleryServices = computed(() =>
+  (data.value?.services ?? []).filter((s) => !!s.image_url),
+);
 
 const scrolled = ref(false);
 
 function onScroll() {
   scrolled.value = window.scrollY > 480;
 }
-
-const hasBooking = computed(() => !!tenant.value?.modules?.appointments);
-const activeServices = computed(() => serviceStore.services.filter((s) => s.is_active));
-const activeEmployees = computed(() => employeeStore.activeEmployees);
 
 const aboutWords = computed(() => (tenant.value?.description ?? '').trim().split(/\s+/));
 const aboutLead = computed(() => aboutWords.value.slice(0, 4).join(' '));
@@ -489,38 +332,73 @@ const aboutRest = computed(() => {
   return rest ? ` ${rest}` : '';
 });
 
-const whatsappLink = computed(() => {
-  const digits = (tenant.value?.phone || '').replace(/\D/g, '');
-  return digits ? `https://wa.me/${digits}` : '';
-});
-
 const steps = [
   { icon: 'mdi-spa-outline', title: 'Elige tu servicio', text: 'Explora el catálogo y encuentra lo que necesitas.' },
   { icon: 'mdi-calendar-check-outline', title: 'Elige fecha y hora', text: 'Selecciona el momento que mejor te acomode.' },
   { icon: 'mdi-check-decagram', title: 'Confirma en segundos', text: 'Recibe tu confirmación y listo, ¡nos vemos!' },
 ];
 
+interface ContactItem {
+  icon: string;
+  label: string;
+  value: string;
+  href?: string;
+}
+
+function socialHref(raw: string, domain: string): string {
+  const value = raw.trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${domain}/${value.replace(/^@/, '').replace(/^\//, '')}`;
+}
+
+const contactItems = computed<ContactItem[]>(() => {
+  const t = tenant.value;
+  if (!t) return [];
+  const items: ContactItem[] = [];
+  if (t.address) {
+    items.push({
+      icon: 'mdi-map-marker-outline',
+      label: 'Dirección',
+      value: t.address,
+      href: config.value.social.mapsUrl.trim() || undefined,
+    });
+  }
+  if (t.phone) {
+    items.push({ icon: 'mdi-phone-outline', label: 'Teléfono', value: t.phone, href: `tel:${t.phone}` });
+  }
+  if (data.value?.whatsappLink) {
+    items.push({ icon: 'mdi-whatsapp', label: 'WhatsApp', value: t.phone ?? '', href: data.value.whatsappLink });
+  }
+  if (t.email) {
+    items.push({ icon: 'mdi-email-outline', label: 'Email', value: t.email, href: `mailto:${t.email}` });
+  }
+  const instagram = socialHref(config.value.social.instagram, 'instagram.com');
+  if (instagram) {
+    items.push({ icon: 'mdi-instagram', label: 'Instagram', value: config.value.social.instagram, href: instagram });
+  }
+  const facebook = socialHref(config.value.social.facebook, 'facebook.com');
+  if (facebook) {
+    items.push({ icon: 'mdi-facebook', label: 'Facebook', value: config.value.social.facebook, href: facebook });
+  }
+  return items;
+});
+
 const counts = reactive<Record<string, number>>({});
 let countersStarted = false;
 
 const stats = computed(() => {
+  const services = data.value?.services ?? [];
+  const employees = data.value?.employees ?? [];
   const list: { label: string; value: string; count?: number; unit?: string }[] = [];
-  if (activeServices.value.length) {
-    list.push({
-      label: 'Servicios',
-      value: String(activeServices.value.length),
-      count: activeServices.value.length,
-    });
+  if (services.length) {
+    list.push({ label: 'Servicios', value: String(services.length), count: services.length });
   }
-  if (activeEmployees.value.length) {
-    list.push({
-      label: 'Especialistas',
-      value: String(activeEmployees.value.length),
-      count: activeEmployees.value.length,
-    });
+  if (employees.length) {
+    list.push({ label: 'Especialistas', value: String(employees.length), count: employees.length });
   }
-  if (activeServices.value.length) {
-    const minutes = activeServices.value.map((s) => s.duration_minutes);
+  if (services.length) {
+    const minutes = services.map((s) => s.duration_minutes);
     const min = Math.min(...minutes);
     const max = Math.max(...minutes);
     list.push({ label: 'Duración', value: min === max ? `${min}` : `${min}–${max}`, unit: 'min' });
@@ -555,7 +433,7 @@ function observeCounters() {
   }
   const io = new IntersectionObserver(
     (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
+      if (entries.some((e) => e.intersectionRatio !== undefined && e.isIntersecting)) {
         io.disconnect();
         startCounters();
       }
@@ -565,87 +443,13 @@ function observeCounters() {
   io.observe(el);
 }
 
-const selectedCategory = ref<string | null>(null);
-const searchQuery = ref('');
-
-const groupedServices = computed(() => {
-  const groups = new Map<
-    string,
-    {
-      name: string;
-      icon: string;
-      description: string | null;
-      services: typeof activeServices.value;
-    }
-  >();
-  for (const svc of activeServices.value) {
-    const name = svc.category_name || 'General';
-    if (!groups.has(name)) {
-      const cat = categoryStore.categories.find((c) => c.id === svc.category_id);
-      groups.set(name, {
-        name,
-        icon: cat?.icon ?? 'mdi-tag-outline',
-        description: cat?.description ?? null,
-        services: [],
-      });
-    }
-    groups.get(name)!.services.push(svc);
+onMounted(async () => {
+  if (!props.previewData) {
+    await portal.fetch(route.params.slug as string);
   }
-  return Array.from(groups.values());
-});
-
-const selectedGroup = computed(
-  () => groupedServices.value.find((g) => g.name === selectedCategory.value) ?? null,
-);
-
-const filteredServices = computed(() => {
-  const base = selectedGroup.value?.services ?? [];
-  const q = searchQuery.value.trim().toLowerCase();
-  if (!q) return base;
-  return base.filter(
-    (s) =>
-      s.name.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q),
-  );
-});
-
-function selectCategory(name: string) {
-  selectedCategory.value = name;
-  searchQuery.value = '';
-}
-
-async function clearCategory() {
-  selectedCategory.value = null;
-  searchQuery.value = '';
   await nextTick();
   observeReveal();
-}
-
-function formatPrice(centavos: number, currency = 'CUP'): string {
-  return `$${(centavos / 100).toFixed(2)} ${currency}`;
-}
-
-function initials(emp: Employee): string {
-  return `${(emp.first_name || '')[0] ?? ''}${(emp.last_name || '')[0] ?? ''}`;
-}
-
-onMounted(async () => {
-  loading.value = true;
-  try {
-    const t = await tenantStore.fetchTenantBySlug(slug.value);
-    notFound.value = !t;
-    if (t) {
-      await Promise.all([
-        serviceStore.fetchServices(),
-        employeeStore.fetchEmployees(),
-        categoryStore.fetchCategories(),
-      ]);
-    }
-  } finally {
-    loading.value = false;
-    await nextTick();
-    observeReveal();
-    observeCounters();
-  }
+  observeCounters();
 });
 
 onMounted(() => {
@@ -662,8 +466,56 @@ onUnmounted(() => {
 #inicio,
 #sobre,
 #servicios,
-#equipo {
+#galeria,
+#equipo,
+#contacto {
   scroll-margin-top: 72px;
+}
+
+/* En la vista previa todo es visible de inmediato (sin animaciones de entrada) */
+.portal-landing--preview :global(.reveal) {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.portal-steps__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+
+.portal-contact__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+
+.portal-contact__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border-radius: 16px;
+  border: 1px solid rgb(var(--v-border));
+  background: rgb(var(--v-theme-surface));
+  text-align: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.portal-contact__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+.portal-contact__value {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .booking-fab,
@@ -697,29 +549,9 @@ onUnmounted(() => {
 .about-card {
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(90% 120% at 8% 0%, rgba(var(--v-theme-primary), 0.12), transparent 55%),
-    rgba(var(--v-theme-primary), 0.04);
-  border: 1px solid rgba(var(--v-theme-primary), 0.15);
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgb(var(--v-border));
   padding: clamp(24px, 4vw, 48px);
-}
-
-.about-blob {
-  position: absolute;
-  width: 280px;
-  height: 280px;
-  border-radius: 50%;
-  filter: blur(70px);
-  background: rgb(var(--v-theme-secondary));
-  opacity: 0.18;
-  bottom: -110px;
-  right: -70px;
-  pointer-events: none;
-}
-
-.about-main {
-  position: relative;
-  z-index: 1;
 }
 
 .about-badge {
@@ -765,9 +597,6 @@ onUnmounted(() => {
 
 .about-logo-wrap {
   position: relative;
-  padding: 12px;
-  border-radius: 50%;
-  box-shadow: 0 18px 50px rgba(var(--v-theme-primary), 0.35);
   line-height: 0;
 }
 
@@ -783,46 +612,5 @@ onUnmounted(() => {
   margin-left: 3px;
   font-size: 0.78em;
   font-weight: 600;
-}
-
-.service-cover {
-  height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.service-image {
-  height: 140px;
-  background-size: cover;
-  background-position: center;
-}
-
-.relative {
-  position: relative;
-}
-
-.category-card {
-  cursor: pointer;
-}
-
-.category-search {
-  max-width: 420px;
-}
-
-.fade-in {
-  animation: fadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 </style>

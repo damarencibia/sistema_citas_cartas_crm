@@ -1,7 +1,7 @@
 <!-- eslint-disable vue/valid-v-slot -->
 <template>
   <div class="public-layout">
-    <v-container class="py-8" max-width="800">
+    <v-container class="py-8" max-width="1180">
       <div class="text-center mb-6">
         <div v-if="tenant" class="d-flex align-center justify-center ga-2 mb-3">
           <v-avatar v-if="tenant.logo_url" :image="tenant.logo_url" size="40" />
@@ -10,8 +10,10 @@
           </v-avatar>
           <span class="font-weight-bold text-body-1">{{ tenant.name }}</span>
         </div>
-        <h1 class="text-h4 font-weight-bold">Reserva tu Cita</h1>
-        <p class="text-body-1 text-medium-emphasis">En pocos pasos, sin complicaciones.</p>
+        <h1 class="text-h4 font-weight-bold portal-display">Reserva tu Cita</h1>
+        <p class="text-body-1 text-medium-emphasis">
+          {{ portalTagline || 'En pocos pasos, sin complicaciones.' }}
+        </p>
         <div v-if="!confirmed" class="booking-stepper-track mx-auto mt-4">
           <div class="booking-stepper-line">
             <div class="booking-stepper-fill" :style="{ width: `${progressFraction * 100}%` }" />
@@ -36,360 +38,605 @@
         </div>
       </div>
 
-      <v-alert
-        v-if="pendingEmployeeName"
-        type="info"
-        variant="tonal"
-        class="mb-4"
-        closable
-        @click:close="pendingEmployeeId = null"
+      <div
+        v-if="!confirmed && (selectedService || selectedTime)"
+        class="booking-summary-bar"
+        aria-label="Resumen de tu reserva"
       >
-        Reservando con <strong>{{ pendingEmployeeName }}</strong>.
-      </v-alert>
+        <span v-if="selectedService" class="booking-summary-bar__chip">
+          <v-icon size="14">mdi-spa-outline</v-icon>
+          {{ selectedService.name }} ·
+          {{ formatPrice(selectedService.price, selectedService.currency) }}
+        </span>
+        <span class="booking-summary-bar__chip">
+          <v-icon size="14">mdi-calendar</v-icon>
+          {{ formatDate(selectedDate) }}
+        </span>
+        <span v-if="selectedTime" class="booking-summary-bar__chip">
+          <v-icon size="14">mdi-clock-outline</v-icon>
+          {{ selectedTime.slice(0, 5) }}
+        </span>
+      </div>
 
-      <v-alert
-        v-if="bookingError"
-        type="error"
-        variant="tonal"
-        class="mb-4"
-        closable
-        @click:close="bookingError = null"
-      >
-        {{ bookingError }}
-      </v-alert>
+      <div class="booking-layout">
+        <div class="booking-layout__main">
+          <v-alert
+            v-if="pendingEmployeeName"
+            type="info"
+            variant="tonal"
+            class="mb-4"
+            closable
+            @click:close="pendingEmployeeId = null"
+          >
+            Reservando con <strong>{{ pendingEmployeeName }}</strong>.
+          </v-alert>
 
-      <v-stepper
-        v-if="!confirmed"
-        v-model="step"
-        :items="steps"
-        alt-labels
-        non-linear
-      >
-        <template #item.1>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una categoría</h3>
-            <div v-if="loading" class="text-center pa-4">
-              <v-progress-circular indeterminate color="primary" />
-            </div>
-            <v-row v-else>
-              <v-col
-                v-for="cat in categoryOptions"
-                :key="cat.id"
-                cols="12"
-                sm="6"
-                md="4"
-              >
+          <v-alert
+            v-if="bookingError"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+            closable
+            @click:close="bookingError = null"
+          >
+            {{ bookingError }}
+          </v-alert>
+
+          <v-stepper
+            v-if="!confirmed"
+            v-model="step"
+            :items="steps"
+            alt-labels
+            non-linear
+          >
+            <template #item.1>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una categoría</h3>
+                <div v-if="loading" class="text-center pa-4">
+                  <v-progress-circular indeterminate color="primary" />
+                </div>
+                <v-row v-else>
+                  <v-col
+                    v-for="cat in categoryOptions"
+                    :key="cat.id"
+                    cols="12"
+                    sm="6"
+                    md="4"
+                  >
+                    <v-card
+                      class="mb-3 rounded-xl service-select-card position-relative h-100"
+                      :class="{
+                        'hover-lift': selectedCategory !== cat.id,
+                        'is-selected': selectedCategory === cat.id,
+                      }"
+                      :variant="selectedCategory === cat.id ? 'flat' : 'outlined'"
+                      :color="selectedCategory === cat.id ? 'primary' : undefined"
+                      @click="selectCategory(cat.id)"
+                    >
+                      <v-card-text class="text-center pa-5">
+                        <span v-if="selectedCategory === cat.id" class="select-check" aria-hidden="true">
+                          <v-icon size="15">mdi-check</v-icon>
+                        </span>
+                        <v-avatar
+                          :color="`rgba(var(--v-theme-primary), 0.12)`"
+                          size="56"
+                          class="mx-auto mb-3"
+                        >
+                          <v-icon size="26" color="primary">{{ cat.icon }}</v-icon>
+                        </v-avatar>
+                        <div class="text-subtitle-1 font-weight-medium">{{ cat.name }}</div>
+                        <v-chip
+                          size="x-small"
+                          variant="tonal"
+                          label
+                          class="mt-2"
+                        >
+                          {{ cat.serviceCount }} {{ cat.serviceCount === 1 ? 'servicio' : 'servicios' }}
+                        </v-chip>
+                      </v-card-text>
+                    </v-card>
+                  </v-col>
+                </v-row>
+              </div>
+            </template>
+
+            <template #item.2>
+              <div class="pa-4">
+                <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
+                  <h3 class="text-subtitle-1 font-weight-medium mb-0">
+                    Servicios de {{ selectedCategoryName }}
+                  </h3>
+                  <v-btn
+                    variant="text"
+                    size="small"
+                    color="primary"
+                    @click="step = 1"
+                  >
+                    <v-icon start size="16">mdi-swap-horizontal</v-icon>
+                    Cambiar categoría
+                  </v-btn>
+                </div>
                 <v-card
-                  class="mb-3 rounded-xl service-select-card h-100"
+                  v-for="svc in servicesInCategory"
+                  :key="svc.id"
+                  class="mb-3 rounded-xl service-select-card position-relative"
                   :class="{
-                    'hover-lift': selectedCategory !== cat.id,
-                    'is-selected': selectedCategory === cat.id,
+                    'hover-lift': selectedService?.id !== svc.id,
+                    'is-selected': selectedService?.id === svc.id,
                   }"
-                  :variant="selectedCategory === cat.id ? 'flat' : 'outlined'"
-                  :color="selectedCategory === cat.id ? 'primary' : undefined"
-                  @click="selectCategory(cat.id)"
+                  :variant="selectedService?.id === svc.id ? 'flat' : 'outlined'"
+                  :color="selectedService?.id === svc.id ? 'primary' : undefined"
+                  @click="selectService(svc)"
                 >
-                  <v-card-text class="text-center pa-5">
-                    <v-avatar
-                      :color="`rgba(var(--v-theme-primary), 0.12)`"
-                      size="56"
-                      class="mx-auto mb-3"
-                    >
-                      <v-icon size="26" color="primary">{{ cat.icon }}</v-icon>
-                    </v-avatar>
-                    <div class="text-subtitle-1 font-weight-medium">{{ cat.name }}</div>
-                    <div class="text-caption text-medium-emphasis mt-1">
-                      {{ cat.serviceCount }}
-                      {{ cat.serviceCount === 1 ? 'servicio' : 'servicios' }}
+                  <v-card-text class="d-flex align-center ga-3">
+                    <span v-if="selectedService?.id === svc.id" class="select-check" aria-hidden="true">
+                      <v-icon size="15">mdi-check</v-icon>
+                    </span>
+                    <span class="service-tile" :style="{ backgroundColor: svc.color }">
+                      <img
+                        v-if="svc.image_url"
+                        :src="svc.image_url"
+                        alt=""
+                        class="service-tile__img"
+                      >
+                      <v-icon v-else size="22" color="white">mdi-spa</v-icon>
+                    </span>
+                    <div class="flex-grow-1">
+                      <div class="text-subtitle-1 font-weight-medium">{{ svc.name }}</div>
+                      <div v-if="svc.description" class="text-caption text-medium-emphasis">
+                        {{ svc.description }}
+                      </div>
+                      <div class="text-caption text-medium-emphasis">
+                        {{ svc.duration_minutes }} min
+                      </div>
                     </div>
-                    <v-icon
-                      v-if="selectedCategory === cat.id"
-                      size="20"
-                      color="primary"
-                      class="mt-1"
-                    >
-                      mdi-check-circle
-                    </v-icon>
+                    <div class="text-end">
+                      <div class="text-subtitle-2 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
+                      <v-icon v-if="selectedService?.id === svc.id" size="20" class="mt-1">
+                        mdi-check-circle
+                      </v-icon>
+                    </div>
                   </v-card-text>
                 </v-card>
-              </v-col>
-            </v-row>
-          </div>
-        </template>
+                <v-empty
+                  v-if="!servicesInCategory.length"
+                  icon="mdi-spa-off-outline"
+                  text="No hay servicios disponibles en esta categoría."
+                />
+              </div>
+            </template>
 
-        <template #item.2>
-          <div class="pa-4">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
-              <h3 class="text-subtitle-1 font-weight-medium mb-0">
-                Servicios de {{ selectedCategoryName }}
-              </h3>
-              <v-btn
-                variant="text"
-                size="small"
-                color="primary"
-                @click="step = 1"
-              >
-                <v-icon start size="16">mdi-swap-horizontal</v-icon>
-                Cambiar categoría
-              </v-btn>
-            </div>
-            <v-card
-              v-for="svc in servicesInCategory"
-              :key="svc.id"
-              class="mb-3 rounded-xl service-select-card"
-              :class="{
-                'hover-lift': selectedService?.id !== svc.id,
-                'is-selected': selectedService?.id === svc.id,
-              }"
-              :variant="selectedService?.id === svc.id ? 'flat' : 'outlined'"
-              :color="selectedService?.id === svc.id ? 'primary' : undefined"
-              @click="selectService(svc)"
-            >
-              <v-card-text class="d-flex align-center ga-3">
-                <div class="color-dot" :style="{ backgroundColor: svc.color }" />
-                <div class="flex-grow-1">
-                  <div class="text-subtitle-1 font-weight-medium">{{ svc.name }}</div>
-                  <div v-if="svc.description" class="text-caption text-medium-emphasis">
-                    {{ svc.description }}
-                  </div>
-                  <div class="text-caption text-medium-emphasis">
-                    {{ svc.duration_minutes }} min
-                  </div>
-                </div>
-                <div class="text-end">
-                  <div class="text-subtitle-2 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
-                  <v-icon v-if="selectedService?.id === svc.id" size="20" class="mt-1">
-                    mdi-check-circle
-                  </v-icon>
-                </div>
-              </v-card-text>
-            </v-card>
-            <v-empty
-              v-if="!servicesInCategory.length"
-              icon="mdi-spa-off-outline"
-              text="No hay servicios disponibles en esta categoría."
-            />
-          </div>
-        </template>
-
-        <template #item.3>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona un empleado</h3>
-            <v-alert
-              color="info"
-              variant="tonal"
-              class="mb-4"
-              icon="mdi-account-check-outline"
-            >
-              El sistema puede asignar cualquier empleado disponible para este servicio
-            </v-alert>
-            <v-card
-              v-for="employee in employeesForService"
-              :key="employee.id"
-              class="mb-3 rounded-xl service-select-card"
-              :class="{
-                'hover-lift': selectedEmployee?.id !== employee.id,
-                'is-selected': selectedEmployee?.id === employee.id,
-              }"
-              :variant="selectedEmployee?.id === employee.id ? 'flat' : 'outlined'"
-              :color="selectedEmployee?.id === employee.id ? 'primary' : undefined"
-              @click="selectEmployee(employee)"
-            >
-              <v-card-text class="d-flex align-center ga-3">
-                <v-avatar :color="employee.color" size="40">
-                  <span class="text-white text-body-2">
-                    {{ (employee.first_name || '')[0] }}{{ (employee.last_name || '')[0] }}
-                  </span>
-                </v-avatar>
-                <div class="flex-grow-1 font-weight-medium">
-                  {{ employee.first_name }} {{ employee.last_name }}
-                </div>
-                <v-icon v-if="selectedEmployee?.id === employee.id" size="20">
-                  mdi-check-circle
-                </v-icon>
-              </v-card-text>
-            </v-card>
-          </div>
-        </template>
-
-        <template #item.4>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una fecha</h3>
-            <v-date-picker v-model="selectedDate" :min="minDate" show-current />
-          </div>
-        </template>
-
-        <template #item.5>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una hora</h3>
-            <div v-if="slotsLoading" class="text-center pa-4">
-              <v-progress-circular indeterminate color="primary" />
-            </div>
-            <TimeSlotPicker
-              v-else
-              v-model="selectedTime"
-              v-model:waitlist-times="waitlistTimes"
-              :slots="availability.slots.value"
-              :date="selectedDate"
-              label="Horarios disponibles"
-            />
-          </div>
-        </template>
-
-        <template #item.6>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Tus datos</h3>
-            <v-form ref="formRef">
-              <v-text-field
-                v-model="customerName"
-                label="Nombre completo *"
-                :rules="[rules.required]"
-              />
-              <v-text-field
-                v-model="customerEmail"
-                label="Email *"
-                type="email"
-                :rules="[rules.required, rules.email]"
-              />
-              <v-text-field
-                v-model="customerPhone"
-                label="Teléfono *"
-                :rules="[rules.required, rules.phone]"
-              />
-              <v-textarea v-model="customerNotes" label="Notas (opcional)" rows="2" />
-              <v-checkbox
-                v-if="!joiningWaitlist"
-                v-model="whatsappConsent"
-                color="primary"
-                density="compact"
-                hide-details
-                class="mt-1"
-              >
-                <template #label>
-                  <span class="text-caption">
-                    Quiero recibir confirmaciones y recordatorios por WhatsApp
-                  </span>
-                </template>
-              </v-checkbox>
-            </v-form>
-          </div>
-        </template>
-
-        <template #item.7>
-          <div class="pa-4">
-            <h3 class="text-subtitle-1 font-weight-medium mb-4">Confirma tu reserva</h3>
-            <v-alert
-              v-if="joiningWaitlist"
-              type="info"
-              variant="tonal"
-              density="compact"
-              class="mb-4"
-              icon="mdi-clock-outline"
-            >
-              Te unirás a la lista de espera para:
-              <strong>{{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}</strong>. Te avisaremos cuando alguno se libere.
-            </v-alert>
-            <v-card variant="outlined" class="rounded-xl overflow-hidden mb-4">
-              <div class="d-flex flex-column">
-                <div
-                  class="pa-4 d-flex align-center ga-3"
-                  style="background: rgba(var(--v-theme-primary), 0.06)"
+            <template #item.3>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona un empleado</h3>
+                <v-alert
+                  color="info"
+                  variant="tonal"
+                  class="mb-4"
+                  icon="mdi-account-check-outline"
                 >
-                  <div class="color-dot" :style="{ backgroundColor: selectedService?.color }" />
-                  <div class="flex-grow-1">
-                    <div class="text-subtitle-1 font-weight-bold">{{ selectedService?.name }}</div>
-                    <div class="text-caption text-medium-emphasis">
-                      {{ selectedEmployee?.first_name }} {{ selectedEmployee?.last_name }}
+                  El sistema puede asignar cualquier empleado disponible para este servicio
+                </v-alert>
+
+                <v-card
+                  v-if="employeesForService.length"
+                  class="mb-3 rounded-xl service-select-card position-relative"
+                  :class="{ 'is-selected': autoAssign, 'hover-lift': !autoAssign }"
+                  :variant="autoAssign ? 'flat' : 'outlined'"
+                  :color="autoAssign ? 'primary' : undefined"
+                  @click="selectAutoAssign"
+                >
+                  <v-card-text class="d-flex align-center ga-3">
+                    <span v-if="autoAssign" class="select-check" aria-hidden="true">
+                      <v-icon size="15">mdi-check</v-icon>
+                    </span>
+                    <v-avatar
+                      color="primary"
+                      variant="tonal"
+                      size="48"
+                      class="employee-avatar"
+                    >
+                      <v-icon size="24">mdi-account-switch-outline</v-icon>
+                    </v-avatar>
+                    <div class="flex-grow-1 min-width-0">
+                      <div class="font-weight-medium">Primer especialista disponible</div>
+                      <div class="text-caption text-medium-emphasis">
+                        Te asignamos según la disponibilidad del horario que elijas.
+                      </div>
                     </div>
-                  </div>
-                  <div class="text-subtitle-1 font-weight-bold">
-                    {{ formatPrice(selectedService?.price ?? 0, selectedService?.currency ?? 'CUP') }}
-                  </div>
-                </div>
-                <v-divider />
-                <div class="pa-4 d-flex flex-column ga-3">
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-calendar</v-icon>Fecha
+                  </v-card-text>
+                </v-card>
+
+                <v-empty
+                  v-if="!employeesForService.length"
+                  icon="mdi-account-off-outline"
+                  text="Ningún especialista ofrece este servicio aún. Elige otro servicio."
+                />
+                <v-card
+                  v-for="employee in employeesForService"
+                  :key="employee.id"
+                  class="mb-3 rounded-xl service-select-card position-relative"
+                  :class="{
+                    'hover-lift': selectedEmployee?.id !== employee.id,
+                    'is-selected': selectedEmployee?.id === employee.id,
+                  }"
+                  :variant="selectedEmployee?.id === employee.id ? 'flat' : 'outlined'"
+                  :color="selectedEmployee?.id === employee.id ? 'primary' : undefined"
+                  @click="selectEmployee(employee)"
+                >
+                  <v-card-text class="d-flex align-center ga-3">
+                    <span v-if="selectedEmployee?.id === employee.id" class="select-check" aria-hidden="true">
+                      <v-icon size="15">mdi-check</v-icon>
                     </span>
-                    <span class="text-body-2 font-weight-medium">{{
-                      formatDate(selectedDate)
-                    }}</span>
-                  </div>
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-clock-outline</v-icon>Hora
-                    </span>
-                    <span v-if="!joiningWaitlist" class="text-body-2 font-weight-medium">{{
-                      selectedTime?.slice(0, 5)
-                    }}</span>
-                    <span v-else class="text-body-2 font-weight-medium text-end">
-                      {{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}
-                    </span>
-                  </div>
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-timer-outline</v-icon>Duración
-                    </span>
-                    <span class="text-body-2 font-weight-medium">{{ selectedService?.duration_minutes }} min</span>
-                  </div>
-                  <v-divider />
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-account</v-icon>Nombre
-                    </span>
-                    <span class="text-body-2 font-weight-medium text-end">{{ customerName }}</span>
-                  </div>
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-email-outline</v-icon>Email
-                    </span>
-                    <span class="text-body-2 font-weight-medium text-end">{{ customerEmail }}</span>
-                  </div>
-                  <div class="d-flex justify-space-between">
-                    <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1">
-                      <v-icon size="16">mdi-phone-outline</v-icon>Teléfono
-                    </span>
-                    <span class="text-body-2 font-weight-medium text-end">{{ customerPhone }}</span>
-                  </div>
+                    <v-avatar :color="employee.color" size="48" class="employee-avatar">
+                      <span class="text-white text-body-2">
+                        {{ (employee.first_name || '')[0] }}{{ (employee.last_name || '')[0] }}
+                      </span>
+                    </v-avatar>
+                    <div class="flex-grow-1 min-width-0">
+                      <div class="font-weight-medium">{{ employee.first_name }} {{ employee.last_name }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ employee.role || 'Especialista' }}</div>
+                    </div>
+                  </v-card-text>
+                </v-card>
+              </div>
+            </template>
+
+            <template #item.4>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una fecha</h3>
+                <v-date-picker
+                  v-model="selectedDate"
+                  :min="minDate"
+                  show-current
+                  max="2035-12-31"
+                  class="booking-date-picker"
+                />
+                <div class="booking-date-selected">
+                  <span class="booking-date-selected__chip">
+                    <v-icon size="16">mdi-calendar-check</v-icon>
+                    {{ selectedDateLabel }}
+                  </span>
                 </div>
               </div>
-            </v-card>
-          </div>
-        </template>
+            </template>
 
-        <template #actions>
-          <div class="booking-actions pa-4">
-            <v-btn v-if="step > 1" variant="text" @click="goBack">
-              <v-icon start>mdi-arrow-left</v-icon>
-              Atrás
-            </v-btn>
-            <v-spacer />
-            <v-btn
-              v-if="step < 7"
-              color="primary"
-              variant="flat"
-              :disabled="!canProceed"
-              @click="step++"
-            >
-              Siguiente
-              <v-icon end>mdi-arrow-right</v-icon>
-            </v-btn>
-            <v-btn
+            <template #item.5>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una hora</h3>
+                <div v-if="slotsLoading" class="text-center pa-4">
+                  <v-progress-circular indeterminate color="primary" />
+                </div>
+                <v-alert
+                  v-if="showNoSlotsHelp"
+                  type="info"
+                  variant="tonal"
+                  class="mb-4"
+                  icon="mdi-calendar-search"
+                >
+                  No hay horarios para este día.
+                  <v-btn
+                    variant="text"
+                    size="small"
+                    color="primary"
+                    class="ml-2"
+                    @click="findNextAvailableDay"
+                  >
+                    Buscar siguiente día disponible
+                  </v-btn>
+                </v-alert>
+
+                <TimeSlotPicker
+                  v-else
+                  v-model="selectedTime"
+                  v-model:waitlist-times="waitlistTimes"
+                  :slots="availability.slots.value"
+                  :date="selectedDate"
+                  label="Horarios disponibles"
+                />
+              </div>
+            </template>
+
+            <template #item.6>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Tus datos</h3>
+                <v-form ref="formRef">
+                  <v-text-field
+                    v-model="customerName"
+                    label="Nombre completo *"
+                    prepend-inner-icon="mdi-account-outline"
+                    :rules="[rules.required]"
+                  />
+                  <div class="booking-form-grid">
+                    <v-text-field
+                      v-model="customerEmail"
+                      label="Email *"
+                      prepend-inner-icon="mdi-email-outline"
+                      type="email"
+                      :rules="[rules.required, rules.email]"
+                    />
+                    <v-text-field
+                      v-model="customerPhone"
+                      label="Teléfono *"
+                      prepend-inner-icon="mdi-phone-outline"
+                      :rules="[rules.required, rules.phone]"
+                    />
+                  </div>
+                  <v-textarea v-model="customerNotes" label="Notas (opcional)" rows="2" />
+                  <v-checkbox
+                    v-if="!joiningWaitlist"
+                    v-model="whatsappConsent"
+                    color="primary"
+                    density="compact"
+                    hide-details
+                    class="mt-1"
+                  >
+                    <template #label>
+                      <span class="text-caption">
+                        Quiero recibir confirmaciones y recordatorios por WhatsApp
+                      </span>
+                    </template>
+                  </v-checkbox>
+                </v-form>
+
+                <p v-if="!canProceed" class="text-caption text-medium-emphasis mt-2">
+                  Completa nombre, email y teléfono válidos para continuar.
+                </p>
+              </div>
+            </template>
+
+            <template #item.7>
+              <div class="pa-4">
+                <h3 class="text-subtitle-1 font-weight-medium mb-4">Confirma tu reserva</h3>
+                <v-alert
+                  v-if="joiningWaitlist"
+                  type="info"
+                  variant="tonal"
+                  density="compact"
+                  class="mb-4"
+                  icon="mdi-clock-outline"
+                >
+                  Te unirás a la lista de espera para:
+                  <strong>{{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}</strong>. Te avisaremos cuando alguno se libere.
+                </v-alert>
+                <v-card variant="outlined" class="rounded-xl overflow-hidden mb-4">
+                  <div class="d-flex flex-column">
+                    <div
+                      class="confirm-band pa-5 d-flex align-center ga-4"
+                      :class="{ 'public-gradient': !selectedService?.color }"
+                      :style="selectedService?.color ? { backgroundImage: `linear-gradient(135deg, ${selectedService.color}, ${selectedService.color}b3)` } : undefined"
+                    >
+                      <v-avatar size="52" class="confirm-band__avatar">
+                        <v-icon size="26" color="white">mdi-spa</v-icon>
+                      </v-avatar>
+                      <div class="flex-grow-1 min-width-0">
+                        <div class="confirm-band__name portal-display">{{ selectedService?.name }}</div>
+                        <div class="confirm-band__sub">
+                          {{ confirmEmployeeName }}
+                        </div>
+                      </div>
+                      <div class="confirm-band__price portal-display">
+                        {{ formatPrice(selectedService?.price ?? 0, selectedService?.currency ?? 'CUP') }}
+                      </div>
+                    </div>
+                    <v-divider />
+                    <div class="pa-4 d-flex flex-column ga-3">
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-calendar</v-icon>Fecha
+                        </span>
+                        <span class="text-body-2 font-weight-medium">{{
+                          formatDate(selectedDate)
+                        }}</span>
+                      </div>
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-clock-outline</v-icon>Hora
+                        </span>
+                        <span v-if="!joiningWaitlist" class="text-body-2 font-weight-medium">{{
+                          selectedTime?.slice(0, 5)
+                        }}</span>
+                        <span v-else class="text-body-2 font-weight-medium text-end">
+                          {{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}
+                        </span>
+                      </div>
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-timer-outline</v-icon>Duración
+                        </span>
+                        <span class="text-body-2 font-weight-medium">{{ selectedService?.duration_minutes }} min</span>
+                      </div>
+                      <v-divider />
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-account</v-icon>Nombre
+                        </span>
+                        <span class="text-body-2 font-weight-medium text-end">{{ customerName }}</span>
+                      </div>
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-email-outline</v-icon>Email
+                        </span>
+                        <span class="text-body-2 font-weight-medium text-end">{{ customerEmail }}</span>
+                      </div>
+                      <div class="d-flex justify-space-between">
+                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
+                          <v-icon size="16">mdi-phone-outline</v-icon>Teléfono
+                        </span>
+                        <span class="text-body-2 font-weight-medium text-end">{{ customerPhone }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </v-card>
+              </div>
+            </template>
+
+            <template #actions>
+              <div class="booking-actions pa-4">
+                <v-btn
+                  v-if="step > 1"
+                  variant="text"
+                  size="large"
+                  rounded="pill"
+                  @click="goBack"
+                >
+                  <v-icon start>mdi-arrow-left</v-icon>
+                  Atrás
+                </v-btn>
+                <v-spacer />
+                <v-btn
+                  v-if="step < 7"
+                  color="primary"
+                  variant="flat"
+                  size="large"
+                  rounded="pill"
+                  class="booking-actions__next"
+                  :disabled="!canProceed"
+                  @click="step++"
+                >
+                  Siguiente
+                  <v-icon end>mdi-arrow-right</v-icon>
+                </v-btn>
+                <v-btn
+                  v-else
+                  color="success"
+                  variant="flat"
+                  size="large"
+                  rounded="pill"
+                  class="booking-actions__next"
+                  :loading="submitting"
+                  :disabled="submitting"
+                  @click="onConfirm"
+                >
+                  <v-icon start>mdi-check</v-icon>
+                  {{ joiningWaitlist ? 'Unirse a Lista de Espera' : 'Confirmar Reserva' }}
+                </v-btn>
+              </div>
+            </template>
+          </v-stepper>
+        </div>
+
+        <aside v-if="!confirmed" class="booking-summary" aria-label="Resumen de tu reserva">
+          <div class="booking-summary__cover" :style="summaryCoverStyle">
+            <v-avatar
+              v-if="tenant?.logo_url"
+              :image="tenant.logo_url"
+              size="44"
+              class="booking-summary__avatar"
+            />
+            <v-avatar
               v-else
-              color="success"
-              variant="flat"
-              size="large"
-              :loading="submitting"
-              :disabled="submitting"
-              @click="onConfirm"
+              color="primary"
+              size="44"
+              class="booking-summary__avatar"
             >
-              <v-icon start>mdi-check</v-icon>
-              {{ joiningWaitlist ? 'Unirse a Lista de Espera' : 'Confirmar Reserva' }}
-            </v-btn>
+              <span class="text-white font-weight-bold">{{ (tenant?.name || 'N')[0] }}</span>
+            </v-avatar>
+            <span class="booking-summary__brand">{{ tenant?.name }}</span>
           </div>
-        </template>
-      </v-stepper>
+
+          <div class="pa-5">
+            <div class="booking-summary__title-row">
+              <h2 class="booking-summary__title portal-display">Tu reserva</h2>
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                color="primary"
+                label
+              >
+                Paso {{ step }} de 7
+              </v-chip>
+            </div>
+            <div class="booking-summary__progress" aria-hidden="true">
+              <span :style="{ width: `${progressFraction * 100}%` }" />
+            </div>
+
+            <div class="booking-summary__rows">
+              <div
+                class="booking-summary__row"
+                :class="{ 'is-done': !!selectedService, 'is-clickable': !!selectedService }"
+                @click="goToStep(2, !!selectedService)"
+              >
+                <v-icon size="19" class="booking-summary__row-icon">
+                  {{ selectedService ? 'mdi-check-circle' : 'mdi-spa-outline' }}
+                </v-icon>
+                <span class="booking-summary__row-copy">
+                  <span class="booking-summary__row-label">Servicio</span>
+                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedService }">
+                    {{ selectedService?.name || 'Por elegir' }}
+                  </span>
+                </span>
+              </div>
+
+              <div
+                class="booking-summary__row"
+                :class="{ 'is-done': !!selectedEmployee || autoAssign, 'is-clickable': !!selectedEmployee || autoAssign }"
+                @click="goToStep(3, !!selectedEmployee || autoAssign)"
+              >
+                <v-icon size="19" class="booking-summary__row-icon">
+                  {{ selectedEmployee || autoAssign ? 'mdi-check-circle' : 'mdi-account-outline' }}
+                </v-icon>
+                <span class="booking-summary__row-copy">
+                  <span class="booking-summary__row-label">Especialista</span>
+                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedEmployee && !autoAssign }">
+                    {{ selectedEmployee ? `${selectedEmployee.first_name} ${selectedEmployee.last_name}` : autoAssign ? 'Primer disponible' : 'Por elegir' }}
+                  </span>
+                </span>
+              </div>
+
+              <div
+                class="booking-summary__row"
+                :class="{ 'is-done': step > 4, 'is-clickable': step > 4 }"
+                @click="goToStep(4, step > 4)"
+              >
+                <v-icon size="19" class="booking-summary__row-icon">
+                  {{ step > 4 ? 'mdi-check-circle' : 'mdi-calendar-outline' }}
+                </v-icon>
+                <span class="booking-summary__row-copy">
+                  <span class="booking-summary__row-label">Fecha</span>
+                  <span class="booking-summary__row-value" :class="{ 'is-empty': step < 4 }">
+                    {{ step >= 4 ? formatDate(selectedDate) : 'Por elegir' }}
+                  </span>
+                </span>
+              </div>
+
+              <div
+                class="booking-summary__row"
+                :class="{ 'is-done': step > 5 || !!selectedTime, 'is-clickable': !!selectedTime }"
+                @click="goToStep(5, !!selectedTime)"
+              >
+                <v-icon size="19" class="booking-summary__row-icon">
+                  {{ selectedTime || step > 5 ? 'mdi-check-circle' : 'mdi-clock-outline' }}
+                </v-icon>
+                <span class="booking-summary__row-copy">
+                  <span class="booking-summary__row-label">Hora</span>
+                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedTime && !waitlistTimes.length }">
+                    {{ selectedTime ? selectedTime.slice(0, 5) : waitlistTimes.length ? waitlistTimes.map((t) => t.slice(0, 5)).join(', ') : 'Por elegir' }}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <template v-if="selectedService">
+              <v-divider class="my-4" />
+              <div class="booking-summary__total">
+                <span class="booking-summary__total-label">
+                  Total
+                  <small>{{ selectedService.duration_minutes }} min</small>
+                </span>
+                <span class="booking-summary__total-value portal-display">
+                  {{ formatPrice(selectedService.price, selectedService.currency) }}
+                </span>
+              </div>
+            </template>
+
+            <p class="booking-summary__secure">
+              <v-icon size="15">mdi-lock-outline</v-icon>
+              Tus datos están seguros
+            </p>
+          </div>
+        </aside>
+      </div>
 
       <v-card v-if="confirmed" class="mt-4 pa-8 text-center rounded-xl confirmation-card">
         <div class="success-badge">
@@ -499,6 +746,33 @@
         </v-card>
 
         <div
+          v-if="
+            !waitlistJoined &&
+              createdQrToken &&
+              (createdBookingStatus === 'confirmed' || createdBookingStatus === 'in_progress')
+          "
+          class="mt-8 d-flex justify-center conf-step"
+          style="animation-delay: 1s"
+        >
+          <BookingQrCard
+            :token="createdQrToken"
+            :customer-name="customerName"
+            :service-name="selectedService?.name"
+            :date-label="formatDate(selectedDate)"
+            :time-label="selectedTime.slice(0, 5)"
+          />
+        </div>
+        <p
+          v-else-if="!waitlistJoined && createdQrToken && createdBookingStatus === 'pending_approval'"
+          class="text-body-2 text-medium-emphasis mt-6 mb-0 conf-step"
+          style="animation-delay: 1s"
+        >
+          <v-icon start size="18">mdi-qrcode</v-icon>
+          Cuando el negocio confirme tu cita, aquí estará tu código QR de llegada. También podrás
+          verlo luego en «Mis reservas».
+        </p>
+
+        <div
           class="d-flex flex-column align-center mt-6 ga-3 conf-step"
           style="animation-delay: 1.05s"
         >
@@ -564,8 +838,10 @@ import { useEmployeeStore } from '../stores/employee.store';
 import { useServiceCategoryStore } from '../stores/service-category.store';
 import { useBookingStore } from '../stores/booking.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
+import { resolvePortalConfig } from '@/shared/types/portal.types';
 import { useAvailability } from '../composables/useAvailability';
 import TimeSlotPicker from '../components/TimeSlotPicker.vue';
+import BookingQrCard from '../components/BookingQrCard.vue';
 import { useUiStore } from '@/shared/stores/ui.store';
 import {
   buildBookingIcs,
@@ -576,6 +852,8 @@ import {
 } from '../utils/ics';
 import type { Service } from '../types/service.types';
 import type { Employee } from '../types/employee.types';
+import type { AvailableSlot } from '../types/booking.types';
+import { bookingRepository } from '../repositories/booking.repository';
 
 const route = useRoute();
 const serviceStore = useServiceStore();
@@ -593,13 +871,17 @@ const confirmed = ref(false);
 const calendarBusy = ref(false);
 const bookingError = ref<string | null>(null);
 const createdBookingId = ref<string | null>(null);
+const createdQrToken = ref<string | null>(null);
+const createdBookingStatus = ref<string | null>(null);
 const customerAccessToken = ref<string | null>(null);
 const formRef = ref();
 
 const selectedCategory = ref<string | null>(null);
 const selectedService = ref<Service | null>(null);
 const selectedEmployee = ref<Employee | null>(null);
-const selectedDate = ref(new Date().toISOString().split('T')[0]);
+const autoAssign = ref(false);
+const autoSlotMap = ref<Record<string, string>>({});
+const selectedDate = ref(todayLocalIso());
 const selectedTime = ref('');
 const waitlistTimes = ref<string[]>([]);
 const waitlistJoined = ref(false);
@@ -611,6 +893,49 @@ const customerNotes = ref('');
 const whatsappConsent = ref(false);
 
 const tenant = computed(() => tenantStore.tenant);
+
+const portalConfig = computed(() =>
+  resolvePortalConfig(
+    (tenantStore.tenant as { config?: Record<string, unknown> } | null)?.config?.portal,
+  ),
+);
+
+const portalTagline = computed(() => portalConfig.value.hero.tagline.trim() || '');
+
+const confirmEmployeeName = computed(() =>
+  selectedEmployee.value
+    ? `${selectedEmployee.value.first_name} ${selectedEmployee.value.last_name}`.trim()
+    : autoAssign.value
+      ? 'Primer especialista disponible'
+      : '',
+);
+
+const showNoSlotsHelp = computed(
+  () => step.value === 5 && !slotsLoading.value && availability.slots.value.length === 0,
+);
+
+const selectedDateLabel = computed(() => {
+  const label = new Date(`${selectedDate.value}T12:00:00`).toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+});
+
+const summaryCoverStyle = computed(() => {
+  const cover = portalConfig.value.hero.coverUrl;
+  return cover
+    ? { backgroundImage: `url(${cover})` }
+    : {
+        backgroundImage:
+          'linear-gradient(135deg, rgb(var(--v-theme-primary)), rgb(var(--v-theme-secondary)))',
+      };
+});
+
+function goToStep(target: number, enabled: boolean) {
+  if (enabled) step.value = target;
+}
 
 const isIOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -736,7 +1061,12 @@ const progressFraction = computed(() => {
   return (step.value - 1) / (steps.length - 1);
 });
 
-const minDate = new Date().toISOString().split('T')[0];
+const minDate = todayLocalIso();
+
+function todayLocalIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 const activeServices = computed(() => serviceStore.services.filter((s) => s.is_active));
 
@@ -790,7 +1120,7 @@ const rules = {
 const canProceed = computed(() => {
   if (step.value === 1) return !!selectedCategory.value;
   if (step.value === 2) return !!selectedService.value;
-  if (step.value === 3) return !!selectedEmployee.value;
+  if (step.value === 3) return !!selectedEmployee.value || autoAssign.value;
   if (step.value === 4) return !!selectedDate.value;
   if (step.value === 5) return !!selectedTime.value || waitlistTimes.value.length > 0;
   if (step.value === 6) {
@@ -818,20 +1148,163 @@ onMounted(async () => {
     const emp = employeeStore.activeEmployees.find((e) => e.id === qEmpId);
     if (emp) pendingEmployeeId.value = emp.id;
   }
+  const qServiceId = route.query.service_id;
+  if (typeof qServiceId === 'string') {
+    const svc = activeServices.value.find((s) => s.id === qServiceId);
+    if (svc) {
+      selectedCategory.value = categoryOptions.value.some((c) => c.id === svc.category_id)
+        ? svc.category_id
+        : '__general__';
+      await selectService(svc);
+    }
+  }
   loading.value = false;
 });
 
-watch(selectedDate, async () => {
+let slotRequest = 0;
+const lastSlotsKey = ref('');
+
+async function fetchSlotsForDate(date: string): Promise<AvailableSlot[]> {
+  if (!tenantStore.tenant || !selectedService.value) return [];
+  const tenantId = tenantStore.tenant.id;
+  const duration = selectedService.value.duration_minutes;
+  const serviceId = selectedService.value.id;
+
+  if (autoAssign.value) {
+    const perEmployee = await Promise.all(
+      employeesForService.value.map(async (emp) => {
+        try {
+          const slots = await bookingRepository.getFullSlotGrid(
+            tenantId,
+            emp.id,
+            date,
+            duration,
+            serviceId,
+          );
+          return { employee: emp, slots };
+        } catch {
+          return { employee: emp, slots: [] as AvailableSlot[] };
+        }
+      }),
+    );
+    const byStart = new Map<string, AvailableSlot>();
+    const assignment = new Map<string, string>();
+    for (const { employee, slots } of perEmployee) {
+      for (const slot of slots) {
+        const key = `${slot.start_time}-${slot.end_time}`;
+        const existing = byStart.get(key);
+        if (!existing) {
+          byStart.set(key, { ...slot });
+          if (slot.status === 'available') assignment.set(slot.start_time, employee.id);
+          continue;
+        }
+        if (slot.status === 'available') {
+          existing.status = 'available';
+          existing.capacity_remaining =
+            existing.capacity_remaining >= 999 || slot.capacity_remaining >= 999
+              ? 999
+              : existing.capacity_remaining + slot.capacity_remaining;
+          if (!assignment.has(slot.start_time)) assignment.set(slot.start_time, employee.id);
+        } else if (existing.status !== 'available' && slot.status === 'past') {
+          existing.status = 'past';
+        }
+        existing.waitlist_count = Math.max(
+          existing.waitlist_count ?? 0,
+          slot.waitlist_count ?? 0,
+        );
+      }
+    }
+    autoSlotMap.value = Object.fromEntries(assignment);
+    return Array.from(byStart.values()).sort((a, b) =>
+      (a.start_time ?? '').localeCompare(b.start_time ?? ''),
+    );
+  }
+
+  if (!selectedEmployee.value) return [];
+  return bookingRepository.getFullSlotGrid(
+    tenantId,
+    selectedEmployee.value.id,
+    date,
+    duration,
+    serviceId,
+  );
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function loadSlots() {
+  if (!selectedService.value || !selectedDate.value || !tenantStore.tenant) return;
+  if (!autoAssign.value && !selectedEmployee.value) return;
+  const key = `${autoAssign.value ? 'auto' : selectedEmployee.value!.id}|${selectedService.value.id}|${selectedDate.value}`;
+  if (key === lastSlotsKey.value) return;
+  lastSlotsKey.value = key;
+  const request = ++slotRequest;
+  try {
+    let slots = await fetchSlotsForDate(selectedDate.value);
+    if (request !== slotRequest) return;
+    // Día sin parrilla (cerrado): avanzar al siguiente con disponibilidad (máx. 14 días)
+    let candidate = selectedDate.value;
+    let tries = 0;
+    while (slots.length === 0 && tries < 14) {
+      candidate = addDaysIso(candidate, 1);
+      tries++;
+      slots = await fetchSlotsForDate(candidate);
+      if (request !== slotRequest) return;
+    }
+    if (candidate !== selectedDate.value && slots.length > 0) {
+      selectedDate.value = candidate;
+    }
+    availability.slots.value = slots;
+  } catch {
+    if (request === slotRequest) availability.slots.value = [];
+  }
+}
+
+async function findNextAvailableDay() {
+  if (!selectedService.value) return;
+  let candidate = selectedDate.value;
+  for (let i = 0; i < 14; i++) {
+    candidate = addDaysIso(candidate, 1);
+    const slots = await fetchSlotsForDate(candidate).catch(() => [] as AvailableSlot[]);
+    if (slots.some((s) => s.status === 'available')) {
+      selectedDate.value = candidate;
+      return;
+    }
+  }
+  uiStore.showNotification(
+    'No encontramos disponibilidad en los próximos 14 días. Prueba otra fecha.',
+    'info',
+  );
+}
+
+watch(selectedDate, () => {
   selectedTime.value = '';
   waitlistTimes.value = [];
-  if (selectedService.value && selectedEmployee.value && selectedDate.value && tenantStore.tenant) {
-    await availability.fetchSlots(
-      tenantStore.tenant.id,
-      selectedEmployee.value.id,
-      selectedDate.value,
-      selectedService.value.duration_minutes,
-      selectedService.value.id,
-    );
+});
+
+watch([selectedDate, selectedEmployee, autoAssign], () => {
+  void loadSlots();
+});
+
+watch(
+  () => selectedService.value?.id,
+  () => {
+    lastSlotsKey.value = '';
+  },
+);
+
+watch(step, (value) => {
+  if (value === 5) void loadSlots();
+});
+
+watch(selectedTime, (time) => {
+  if (autoAssign.value && time && autoSlotMap.value[time]) {
+    const emp = employeesForService.value.find((e) => e.id === autoSlotMap.value[time]);
+    if (emp) selectedEmployee.value = emp;
   }
 });
 
@@ -842,6 +1315,9 @@ function selectCategory(categoryId: string) {
   selectedEmployee.value = null;
   selectedTime.value = '';
   waitlistTimes.value = [];
+  autoAssign.value = false;
+  employeesForService.value = [];
+  step.value = 2;
 }
 
 async function selectService(service: Service) {
@@ -849,6 +1325,7 @@ async function selectService(service: Service) {
   selectedEmployee.value = null;
   selectedTime.value = '';
   waitlistTimes.value = [];
+  autoAssign.value = false;
   employeesForService.value = await employeeStore.getEmployeesByService(service.id);
   if (pendingEmployeeId.value) {
     const pending = employeesForService.value.find((e) => e.id === pendingEmployeeId.value);
@@ -864,29 +1341,40 @@ async function selectService(service: Service) {
 
 function selectEmployee(employee: Employee) {
   selectedEmployee.value = employee;
+  autoAssign.value = false;
+  selectedTime.value = '';
+  waitlistTimes.value = [];
+  step.value = 4;
+}
+
+function selectAutoAssign() {
+  selectedEmployee.value = null;
+  autoAssign.value = true;
   selectedTime.value = '';
   waitlistTimes.value = [];
   step.value = 4;
 }
 
 function goBack() {
-  if (step.value === 5) {
-    selectedTime.value = '';
-    waitlistTimes.value = [];
-  }
-  if (step.value === 6) {
-    customerName.value = '';
-    customerEmail.value = '';
-    customerPhone.value = '';
-    customerNotes.value = '';
-    whatsappConsent.value = false;
-  }
   step.value--;
 }
 
 async function onConfirm() {
   submitting.value = true;
   bookingError.value = null;
+  if (autoAssign.value && !selectedEmployee.value) {
+    const resolvedId =
+      (selectedTime.value ? autoSlotMap.value[selectedTime.value] : undefined) ??
+      (joiningWaitlist.value ? employeesForService.value[0]?.id : undefined);
+    const resolved = resolvedId
+      ? employeesForService.value.find((e) => e.id === resolvedId)
+      : undefined;
+    if (resolved) selectedEmployee.value = resolved;
+  }
+  if (!selectedEmployee.value || !selectedService.value) {
+    bookingError.value = 'Selecciona un especialista para continuar.';
+    return;
+  }
   try {
     if (joiningWaitlist.value) {
       await bookingStore.joinWaitlist({
@@ -917,6 +1405,8 @@ async function onConfirm() {
       whatsapp_consent: whatsappConsent.value,
     });
     createdBookingId.value = created?.booking?.id ?? null;
+    createdQrToken.value = created?.booking?.qr_token ?? null;
+    createdBookingStatus.value = created?.booking?.status ?? null;
     if (created?.accessToken) {
       customerAccessToken.value = created.accessToken;
       localStorage.setItem(`customerAccessToken:${route.params.slug}`, created.accessToken);
@@ -973,6 +1463,8 @@ function resetForm() {
   confirmed.value = false;
   waitlistJoined.value = false;
   createdBookingId.value = null;
+  createdQrToken.value = null;
+  createdBookingStatus.value = null;
   bookingError.value = null;
   selectedCategory.value = null;
   selectedService.value = null;
@@ -1031,6 +1523,7 @@ function formatDate(dateStr: string): string {
   background: rgb(var(--v-theme-primary));
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
 
 .booking-stepper-steps {
   display: flex;
@@ -1139,6 +1632,7 @@ function formatDate(dateStr: string): string {
 
 .service-select-card.is-selected {
   border: 2px solid rgb(var(--v-theme-primary)) !important;
+  box-shadow: 0 10px 24px rgb(var(--v-theme-primary), 0.2);
   background-color: rgba(var(--v-theme-primary), 0.08) !important;
 }
 
@@ -1149,12 +1643,298 @@ function formatDate(dateStr: string): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgb(var(--v-theme-surface));
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
+  backdrop-filter: blur(10px);
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.booking-actions__next {
+  min-height: 52px;
+  padding-inline: 28px;
+  font-weight: 600;
+}
+
+/* ─── Layout en dos columnas: wizard + resumen persistente ─── */
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+  width: 100%;
+}
+
+.booking-layout__main {
+  min-width: 0;
+}
+
+.booking-layout__main :deep(.v-stepper) {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgb(var(--v-border));
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(29, 29, 29, 0.08);
+}
+
+.booking-layout__main :deep(.v-stepper-window-item--active) {
+  animation: booking-step-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.booking-layout__main :deep(h3) {
+  font-family: var(--portal-display-font, 'Inter', sans-serif);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@keyframes booking-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.service-select-card.is-selected :deep(.v-icon) {
+  animation: booking-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes booking-pop {
+  0% {
+    transform: scale(0.4);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.booking-date-picker {
+  margin-inline: auto;
+  border: 1px solid rgb(var(--v-border));
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* Resumen lateral (escritorio) */
+.booking-summary {
+  position: sticky;
+  top: 72px;
+  border: 1px solid rgb(var(--v-border));
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 18px 48px rgba(29, 29, 29, 0.08);
+}
+
+.booking-summary__cover {
+  height: 104px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.booking-summary__cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgba(10, 10, 12, 0.45));
+  pointer-events: none;
+}
+
+.booking-summary__avatar {
+  position: relative;
+  z-index: 1;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+.booking-summary__brand {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+.booking-summary__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.booking-summary__title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.booking-summary__progress {
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(var(--v-theme-on-surface), 0.08);
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.booking-summary__progress span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: rgb(var(--v-theme-primary));
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.booking-summary__rows {
+  margin-top: 8px;
+}
+
+.booking-summary__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 2px;
+  border-bottom: 1px solid rgb(var(--v-border));
+  border-radius: 8px;
+}
+
+.booking-summary__row.is-clickable {
+  cursor: pointer;
+}
+
+.booking-summary__row.is-clickable:hover {
+  background: rgb(var(--v-theme-on-surface), 0.04);
+}
+
+.booking-summary__row-icon {
+  color: rgb(var(--v-theme-on-surface), 0.45);
+  flex-shrink: 0;
+}
+
+.booking-summary__row.is-done .booking-summary__row-icon {
+  color: rgb(var(--v-theme-success));
+}
+
+.booking-summary__row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.booking-summary__row-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-on-surface), 0.5);
+}
+
+.booking-summary__row-value {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.booking-summary__row-value.is-empty {
+  color: rgb(var(--v-theme-on-surface), 0.45);
+  font-weight: 400;
+}
+
+.booking-summary__total {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.booking-summary__total-label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+.booking-summary__total-label small {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.booking-summary__total-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-summary__secure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+/* Barra resumen compacta (móvil/tablet) */
+.booking-summary-bar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .booking-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .booking-summary {
+    display: none;
+  }
+
+  .booking-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .booking-summary-bar__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgb(var(--v-border));
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface));
+    font-size: 12px;
+    font-weight: 600;
+  }
 }
 
 .confirmation-card {
   overflow: hidden;
+  max-width: 720px;
+  margin-inline: auto;
 }
 
 .my-bookings-link {
@@ -1302,6 +2082,112 @@ function formatDate(dateStr: string): string {
   }
 }
 
+
+/* ─── Componentes de selección (pasos 1-3) ─── */
+.select-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: rgb(var(--v-theme-primary));
+  box-shadow: 0 4px 12px rgba(29, 29, 29, 0.18);
+  animation: booking-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.service-tile {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.service-tile__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.employee-avatar {
+  flex-shrink: 0;
+}
+
+.booking-date-selected {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.booking-date-selected__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.booking-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 600px) {
+  .booking-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── Confirmación (paso 7) ─── */
+.confirm-band {
+  color: #fff;
+}
+
+.confirm-band__avatar {
+  background: rgba(255, 255, 255, 0.16) !important;
+  flex-shrink: 0;
+}
+
+.confirm-band__name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.confirm-band__sub {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.confirm-band__price {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.confirm-label {
+  font-size: 10px !important;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .success-badge,
   .s-circle,
@@ -1311,6 +2197,11 @@ function formatDate(dateStr: string): string {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .booking-stepper-fill,
+  .booking-summary__progress span {
+    animation: none !important;
   }
 }
 </style>

@@ -19,6 +19,7 @@ import type {
   RecurringInstance,
   BookingStatus,
   BookingStatusLog,
+  QrCloseResult,
 } from '../types/booking.types';
 
 const TABLE = 'bookings' as const;
@@ -257,6 +258,7 @@ export const bookingRepository = {
     status: BookingStatus,
     reason?: string,
     cancelledBy: 'customer' | 'employee' | 'system' = 'employee',
+    completedBy?: string | null,
   ): Promise<Booking> {
     const { data: current, error: fetchError } = await supabase
       .from(TABLE)
@@ -293,6 +295,14 @@ export const bookingRepository = {
     if (currentStatus === 'no_show' && status !== 'no_show') {
       updatePayload.no_show_at = null;
     }
+    if (status === 'completed') {
+      updatePayload.completed_at = new Date().toISOString();
+      updatePayload.completed_by = completedBy ?? null;
+    }
+    if (currentStatus === 'completed' && status !== 'completed') {
+      updatePayload.completed_at = null;
+      updatePayload.completed_by = null;
+    }
     const { data, error } = await supabase
       .from(TABLE)
       .update(updatePayload)
@@ -301,6 +311,34 @@ export const bookingRepository = {
       .single();
     if (error) throw error;
     return data as Booking;
+  },
+
+  /**
+   * Cierra una cita desde el QR del cliente.
+   * La validación de negocio/permisos/estado/fecha vive en la RPC
+   * `complete_booking_by_qr` (SECURITY DEFINER); el log de estado
+   * también lo escribe la RPC, por lo que aquí no se registra otro.
+   */
+  async completeByQr(qrToken: string): Promise<QrCloseResult> {
+    const { data, error } = await supabase.rpc('complete_booking_by_qr', {
+      p_qr_token: qrToken,
+    });
+    if (error) throw error;
+    const row = data?.[0];
+    if (!row) {
+      throw new Error('Código QR no válido');
+    }
+    return {
+      booking_id: row.booking_id,
+      status: row.status,
+      already_completed: row.already_completed,
+      customer_name: row.customer_name,
+      service_name: row.service_name,
+      employee_name: row.employee_name,
+      date: row.date,
+      start_time: row.start_time,
+      end_time: row.end_time,
+    } satisfies QrCloseResult;
   },
 
   async logStatusChange(

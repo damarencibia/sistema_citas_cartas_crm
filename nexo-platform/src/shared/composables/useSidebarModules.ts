@@ -53,6 +53,7 @@ const CRM_OPTIONS: SidebarOption[] = [
 
 const CONFIG_OPTIONS: SidebarOption[] = [
   { title: 'Negocio', icon: 'mdi-store-outline', to: '/settings/business' },
+  { title: 'Página pública', icon: 'mdi-web', to: '/settings/portal' },
   { title: 'Módulos', icon: 'mdi-puzzle-outline', to: '/settings/modules' },
   { title: 'Citas', icon: 'mdi-calendar-cursor', to: '/settings/appointments-config' },
   { title: 'Catálogo', icon: 'mdi-book-open-outline', to: '/appointments/catalog' },

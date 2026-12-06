@@ -1,6 +1,30 @@
 // Public portal design tokens (landing + booking)
 // Colors resolve through Vuetify theme CSS variables so they follow the tenant brand.
 
+// ─── Tipografías del portal (elección del tenant en Ajustes → Página pública) ───
+.portal-font-inter {
+  --portal-display-font: 'Inter', sans-serif;
+  --portal-body-font: 'Inter', sans-serif;
+}
+
+.portal-font-editorial {
+  --portal-display-font: 'Fraunces', Georgia, serif;
+  --portal-body-font: 'Inter', sans-serif;
+}
+
+.portal-font-moderna {
+  --portal-display-font: 'Sora', 'Inter', sans-serif;
+  --portal-body-font: 'Inter', sans-serif;
+}
+
+.portal-display {
+  font-family: var(--portal-display-font, 'Inter', sans-serif);
+}
+
+.portal-body {
+  font-family: var(--portal-body-font, 'Inter', sans-serif);
+}
+
 .public-gradient {
   background-image: linear-gradient(
     135deg,
@@ -70,3 +94,16 @@
 .reveal-delay-3 { transition-delay: 0.15s; }
 .reveal-delay-4 { transition-delay: 0.2s; }
 .reveal-delay-5 { transition-delay: 0.25s; }
+
+// ─── Movimiento del portal público ────────────────────────────────────
+// Paneles flotantes con esquinas amplias: rompen la lectura en secciones rectas.
+.portal-section {
+  border-top: 1px solid rgb(var(--v-border));
+}
+
+.portal-panel {
+  border-radius: 20px;
+  margin-inline: clamp(6px, 1.5vw, 24px);
+}
+
+// Línea animada bajo los títulos de sección (se dibuja al entrar en pantalla).
