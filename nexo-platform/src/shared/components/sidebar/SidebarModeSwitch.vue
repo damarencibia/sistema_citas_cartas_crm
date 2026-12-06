@@ -1,8 +1,6 @@
 <template>
   <div v-if="workspaceStore.canSwitch" class="sb-mode">
-    <span class="sb-mode__caption" aria-hidden="true">Espacio de trabajo</span>
-
-    <div class="sb-mode__control" role="group" aria-label="Espacio de trabajo">
+    <div class="sb-mode__control" role="group" aria-label="Cambiar de modo">
       <span
         class="sb-mode__thumb"
         :class="{ 'sb-mode__thumb--admin': isAdmin }"
@@ -16,7 +14,7 @@
         :aria-pressed="!isAdmin"
         @click="select('work')"
       >
-        <v-icon class="sb-mode__icon" size="15" aria-hidden="true">mdi-briefcase-outline</v-icon>
+        <v-icon class="sb-mode__icon" aria-hidden="true">mdi-briefcase-outline</v-icon>
         <span class="sb-mode__text">Trabajo</span>
       </button>
 
@@ -27,7 +25,7 @@
         :aria-pressed="isAdmin"
         @click="select('admin')"
       >
-        <v-icon class="sb-mode__icon" size="15" aria-hidden="true">mdi-shield-account-outline</v-icon>
+        <v-icon class="sb-mode__icon" aria-hidden="true">mdi-shield-account-outline</v-icon>
         <span class="sb-mode__text">Admin</span>
       </button>
     </div>
@@ -61,19 +59,6 @@ function select(mode: WorkspaceMode) {
   gap: 7px;
   width: 100%;
   max-width: 224px;
-}
-
-.sb-mode__caption {
-  overflow: hidden;
-  font-size: 9px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgb(var(--v-theme-on-surface), 0.38);
-  user-select: none;
 }
 
 .sb-mode__control {
@@ -159,6 +144,7 @@ function select(mode: WorkspaceMode) {
 
 .sb-mode__icon {
   flex: 0 0 auto;
+  font-size: 15px;
   opacity: 0.85;
   transition:
     color 0.18s ease,

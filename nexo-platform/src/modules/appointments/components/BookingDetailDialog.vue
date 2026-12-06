@@ -1,6 +1,7 @@
 <template>
   <DetailDialog
     :visible="visible"
+    :inline="inline"
     title="Detalle de la cita"
     :meta="detailMeta"
     :width="760"
@@ -72,6 +73,8 @@ const props = defineProps<{
   showActions?: boolean;
   waitlistEntries?: WaitlistEntry[];
   tenantName?: string;
+  /** Renderiza el detalle dentro de un diálogo padre en lugar de abrir overlay propio. */
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{

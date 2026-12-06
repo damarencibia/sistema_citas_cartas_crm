@@ -1,15 +1,18 @@
 <template>
-  <v-dialog
-    :model-value="visible"
-    :fullscreen="fullscreen"
-    :max-width="fullscreen ? undefined : width"
-    :scrim="fullscreen ? false : true"
+  <component
+    :is="inline ? 'div' : VDialog"
     class="detail-dialog"
+    :class="{ 'detail-dialog--inline': inline }"
+    v-bind="inline ? {} : dialogProps"
     @update:model-value="onUpdate"
   >
     <div
       class="detail-dialog__shell"
-      :class="{ 'detail-dialog__shell--sealed': sealed, 'detail-dialog__shell--stretch': stretch }"
+      :class="{
+        'detail-dialog__shell--sealed': sealed,
+        'detail-dialog__shell--stretch': stretch,
+        'detail-dialog__shell--inline': inline,
+      }"
     >
       <!-- Header editorial: micro-título + meta -->
       <header class="detail-dialog__head">
@@ -36,12 +39,13 @@
         <slot />
       </div>
     </div>
-  </v-dialog>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useDisplay } from 'vuetify';
+import { VDialog } from 'vuetify/components';
 
 const props = defineProps<{
   visible: boolean;
@@ -62,6 +66,11 @@ const props = defineProps<{
    * no aplican. Fullscreen la ignora (ya es 100%).
    */
   stretch?: boolean;
+  /**
+   * Renderiza el shell sin `<v-dialog>` para incrustarlo dentro de otro
+   * diálogo (por ejemplo, la agenda móvil de un solo overlay).
+   */
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -70,6 +79,13 @@ const emit = defineEmits<{
 
 const { smAndDown } = useDisplay();
 const fullscreen = computed(() => props.forceFullscreen || smAndDown.value);
+
+const dialogProps = computed(() => ({
+  modelValue: props.visible,
+  fullscreen: fullscreen.value,
+  maxWidth: fullscreen.value ? undefined : props.width,
+  scrim: fullscreen.value ? false : true,
+}));
 
 function onUpdate(value: unknown) {
   if (!value) emit('close');
@@ -92,13 +108,35 @@ function onUpdate(value: unknown) {
 
 /* Día cerrado: wash success sin tapar el contenido (inset-shadow separa capas) */
 .detail-dialog__shell--sealed {
-  box-shadow: inset 0 0 0 9999px rgb(var(--v-theme-success), 0.04),
+  box-shadow:
+    inset 0 0 0 9999px rgb(var(--v-theme-success), 0.04),
     0 24px 64px var(--overlay-shadow-strong);
 }
 
 /* Modo stretch: altura definida para que el slot resuelva `height: 100%` */
 .detail-dialog__shell--stretch {
   height: calc(100dvh - 48px);
+}
+
+/* Modo inline: ocupa el contenedor del diálogo padre, sin chrome de overlay */
+.detail-dialog--inline {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.detail-dialog__shell--inline {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.detail-dialog__shell--inline.detail-dialog__shell--sealed {
+  box-shadow: inset 0 0 0 9999px rgb(var(--v-theme-success), 0.04);
 }
 
 .detail-dialog__head {

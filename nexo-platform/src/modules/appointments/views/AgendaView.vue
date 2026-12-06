@@ -86,6 +86,7 @@
         :closed-dates="monthClosedDates"
         :blocked-slots="dayBlocks"
         :employee-names="employeeNamesById"
+        :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
@@ -93,62 +94,109 @@
       />
     </div>
 
-    <!-- Panel del día en móvil: hoja inferior -->
-    <v-bottom-sheet v-model="daySheet" class="agenda-sheet" :scrim="true">
-      <div class="agenda-sheet__inner">
-        <AgendaWorkspacePanel
-          variant="sheet"
-          :selected-date="filters.date"
-          :bookings="monthBookings"
-          :closed-dates="monthClosedDates"
-          :blocked-slots="dayBlocks"
-          :employee-names="employeeNamesById"
-          :can-close="!!filters.employee_id"
-          @open-booking="onPanelBooking"
-          @open-block="onReleaseBlock"
-          @open-closure="onPanelClosure"
-          @close="daySheet = false"
-        />
-      </div>
-    </v-bottom-sheet>
-
-    <BookingDetailDialog
-      :visible="showDetail"
-      :booking="selectedBooking"
-      :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
-      :tenant-name="tenantStore.tenant?.name"
-      show-actions
-      @close="showDetail = false"
-      @cancel-turn="onCancelTurn"
-      @waitlist-remove="onWaitlistCancel"
-    />
-
-    <!-- Cierre del día: pantalla completa, shell editorial compartido -->
-    <DetailDialog
-      :visible="showClosure"
-      title="Cierre del día"
-      :meta="closureMeta"
-      :sealed="dayClosed"
-      :width="920"
-      stretch
-      force-fullscreen
-      @close="showClosure = false"
+    <!-- Panel del día en móvil: un solo overlay para agenda, detalle y cierre -->
+    <v-dialog
+      :model-value="dayDialogOpen"
+      fullscreen
+      :scrim="false"
+      transition="dialog-bottom-transition"
+      class="agenda-day-dialog"
+      @update:model-value="onDayDialogUpdate"
     >
-      <DailyClosureDialog
-        ref="closurePanelRef"
-        :visible="showClosure"
-        :employee-id="filters.employee_id"
-        :date="filters.date ?? ''"
-        :tenant-id="tenantId"
-        @mark-attended="onMarkAttended"
-        @mark-no-show="onMarkNoShow"
-        @cancel-selection="onCancelSelection"
-        @mark-all-attended="onMarkAllAttended"
-        @remove-extra="onRemoveExtra"
-        @closure-changed="onClosureChanged"
-        @close-dialog="showClosure = false"
+      <BookingDetailDialog
+        v-if="showDetail"
+        :visible="showDetail"
+        inline
+        :booking="selectedBooking"
+        :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
+        :tenant-name="tenantStore.tenant?.name"
+        show-actions
+        @close="closeDetail()"
+        @cancel-turn="onCancelTurn"
+        @waitlist-remove="onWaitlistCancel"
       />
-    </DetailDialog>
+
+      <DetailDialog
+        v-else-if="showClosure"
+        :visible="showClosure"
+        inline
+        title="Cierre del día"
+        :meta="closureMeta"
+        :sealed="dayClosed"
+        @close="closeClosure()"
+      >
+        <DailyClosureDialog
+          ref="closurePanelRef"
+          :visible="showClosure"
+          :employee-id="filters.employee_id"
+          :date="filters.date ?? ''"
+          :tenant-id="tenantId"
+          @mark-attended="onMarkAttended"
+          @mark-no-show="onMarkNoShow"
+          @cancel-selection="onCancelSelection"
+          @mark-all-attended="onMarkAllAttended"
+          @remove-extra="onRemoveExtra"
+          @closure-changed="onClosureChanged"
+          @close-dialog="closeClosure()"
+        />
+      </DetailDialog>
+
+      <AgendaWorkspacePanel
+        v-else
+        variant="dialog"
+        :selected-date="filters.date"
+        :bookings="monthBookings"
+        :closed-dates="monthClosedDates"
+        :blocked-slots="dayBlocks"
+        :employee-names="employeeNamesById"
+        :employee-name="selectedEmployeeName"
+        :can-close="!!filters.employee_id"
+        @open-booking="onPanelBooking"
+        @open-block="onReleaseBlock"
+        @open-closure="onPanelClosure"
+        @close="dayDialogOpen = false"
+      />
+    </v-dialog>
+
+    <template v-if="!dayDialogOpen">
+      <BookingDetailDialog
+        :visible="showDetail"
+        :booking="selectedBooking"
+        :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
+        :tenant-name="tenantStore.tenant?.name"
+        show-actions
+        @close="closeDetail()"
+        @cancel-turn="onCancelTurn"
+        @waitlist-remove="onWaitlistCancel"
+      />
+
+      <!-- Cierre del día: pantalla completa, shell editorial compartido -->
+      <DetailDialog
+        :visible="showClosure"
+        title="Cierre del día"
+        :meta="closureMeta"
+        :sealed="dayClosed"
+        :width="920"
+        stretch
+        force-fullscreen
+        @close="closeClosure()"
+      >
+        <DailyClosureDialog
+          ref="closurePanelRef"
+          :visible="showClosure"
+          :employee-id="filters.employee_id"
+          :date="filters.date ?? ''"
+          :tenant-id="tenantId"
+          @mark-attended="onMarkAttended"
+          @mark-no-show="onMarkNoShow"
+          @cancel-selection="onCancelSelection"
+          @mark-all-attended="onMarkAllAttended"
+          @remove-extra="onRemoveExtra"
+          @closure-changed="onClosureChanged"
+          @close-dialog="closeClosure()"
+        />
+      </DetailDialog>
+    </template>
   </div>
 </template>
 
@@ -197,7 +245,7 @@ const monthBookings = ref<Booking[]>([]);
 /** Fechas del mes visible con cierre vigente */
 const monthClosedDates = ref<string[]>([]);
 const dayBlocks = ref<BlockedSlot[]>([]);
-const daySheet = ref(false);
+const dayDialogOpen = ref(false);
 const showDetail = ref(false);
 const showClosure = ref(false);
 const dayClosed = ref(false);
@@ -213,7 +261,7 @@ const showTeamBoard = computed(() => !workspaceStore.isWorkMode && teamView.valu
 const showWorkspacePanel = computed(() => tabKey.value === 'reservas' && !showTeamBoard.value);
 
 function setLayoutMode(mode: 'equipo' | 'individual') {
-  daySheet.value = false;
+  dayDialogOpen.value = false;
   router.replace({
     query: {
       tab: 'reservas',
@@ -247,7 +295,7 @@ async function syncEmployeeForWorkspaceMode() {
 
   filters.employee_id = employeeStore.activeEmployees.some((e) => e.id === adminEmployeeId)
     ? adminEmployeeId
-    : employeeStore.activeEmployees[0]?.id ?? null;
+    : (employeeStore.activeEmployees[0]?.id ?? null);
   adminEmployeeId = filters.employee_id;
 }
 
@@ -285,14 +333,19 @@ function onSelectUnifiedDay(day: string) {
   filters.date = day;
   monthAnchor.value = day;
   if (smAndDown.value && tabKey.value === 'reservas' && !teamView.value) {
-    daySheet.value = true;
+    dayDialogOpen.value = true;
   }
 }
 
+const selectedEmployeeName = computed(() => {
+  if (!filters.employee_id) return '';
+  const emp = employeeStore.employees.find((e) => e.id === filters.employee_id);
+  return emp ? `${emp.first_name} ${emp.last_name}` : '';
+});
+
 const closureEmployeeName = computed(() => {
   if (!filters.employee_id) return 'Sin empleado';
-  const emp = employeeStore.employees.find((e) => e.id === filters.employee_id);
-  return emp ? `${emp.first_name} ${emp.last_name}` : 'Empleado';
+  return selectedEmployeeName.value || 'Empleado';
 });
 
 /** Meta editorial del shell: fecha · empleado */
@@ -478,7 +531,7 @@ watch(
 watch(
   () => route.query.tab,
   (tab) => {
-    daySheet.value = false;
+    dayDialogOpen.value = false;
     loadForTab((tab as string) ?? 'reservas');
   },
 );
@@ -486,10 +539,18 @@ watch(
 watch(
   () => route.query.vista,
   (vista) => {
-    daySheet.value = false;
+    dayDialogOpen.value = false;
     teamView.value = vista === 'equipo';
   },
 );
+
+/** Al cerrar el día se descartan sus subvistas para no dejarlas huérfanas. */
+watch(dayDialogOpen, (open) => {
+  if (!open) {
+    showDetail.value = false;
+    showClosure.value = false;
+  }
+});
 
 watch(
   filters,
@@ -507,7 +568,7 @@ watch(
   () => uiStore.sidebar,
   (open) => {
     if (open && showDetail.value) {
-      showDetail.value = false;
+      closeDetail();
     }
   },
 );
@@ -539,14 +600,43 @@ function openDetail(booking: Booking) {
   showDetail.value = true;
 }
 
-/** Acciones del panel del día */
+/** Cierra el detalle sin tocar el panel de agenda que queda detrás. */
+function closeDetail() {
+  showDetail.value = false;
+}
+
+/** Cierra el cierre del día sin tocar el panel de agenda que queda detrás. */
+function closeClosure() {
+  showClosure.value = false;
+}
+
+/**
+ * El dialog del día es la única superficie: si Vuetify pide cerrarlo
+ * (back, Escape o clic fuera) con una subvista abierta, cerramos la
+ * subvista y mantenemos la agenda.
+ */
+function onDayDialogUpdate(value: boolean) {
+  if (value) {
+    dayDialogOpen.value = true;
+    return;
+  }
+  if (showDetail.value) {
+    closeDetail();
+    return;
+  }
+  if (showClosure.value) {
+    closeClosure();
+    return;
+  }
+  dayDialogOpen.value = false;
+}
+
+/** Acciones del panel del día: el panel queda detrás para volver a la agenda */
 function onPanelBooking(booking: Booking) {
-  daySheet.value = false;
   openDetail(booking);
 }
 
 function onPanelClosure() {
-  daySheet.value = false;
   openClosure();
 }
 
@@ -573,10 +663,10 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
     } else {
       notification.success('Turno cancelado');
     }
-    showDetail.value = false;
     await refreshBookings();
     await loadMonthData();
     await loadDayBlocks();
+    closeDetail();
   } catch (e) {
     notification.error((e as Error).message || 'Error al cancelar turno');
   }
@@ -758,25 +848,6 @@ async function onRemoveExtra(extra: DailyExtra) {
 .agenda__card--waitlist {
   max-width: none;
   padding: 18px 24px 20px;
-}
-
-/* ═══ Hoja inferior móvil ═══ */
-.agenda-sheet :deep(.v-bottom-sheet__content) {
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.agenda-sheet__inner {
-  max-width: 640px;
-  margin: 0 auto;
-  overflow: hidden;
-  border-radius: 18px 18px 0 0;
-  background: rgb(var(--v-theme-on-surface));
-  box-shadow: 0 -12px 40px rgb(var(--v-theme-on-surface), 0.22);
-}
-
-.v-theme--dark .agenda-sheet__inner {
-  background: rgb(var(--v-theme-surface-variant));
 }
 
 /* ═══ Responsive ═══ */

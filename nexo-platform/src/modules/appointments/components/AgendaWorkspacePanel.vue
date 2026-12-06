@@ -1,14 +1,11 @@
 <template>
-  <aside
-    class="awp"
-    :class="variant === 'sheet' ? 'awp--sheet' : 'awp--panel'"
-    aria-label="Reservas del día seleccionado"
-  >
-    <div v-if="variant === 'sheet'" class="awp__sheet-head">
-      <span class="awp__grabbar" aria-hidden="true" />
+  <aside class="awp" :class="`awp--${variant}`" :aria-label="brandLabel">
+    <div class="awp__brand">
+      <span class="awp__brand-label" :title="brandLabel">{{ brandLabel }}</span>
       <button
+        v-if="variant === 'dialog'"
         type="button"
-        class="awp__sheet-close"
+        class="awp__close"
         aria-label="Cerrar panel del día"
         @click="emit('close')"
       >
@@ -16,17 +13,13 @@
       </button>
     </div>
 
-    <div v-else class="awp__brand">
-      <span class="awp__brand-label">Agenda</span>
-    </div>
-
     <template v-if="day">
       <div class="awp__head">
         <span class="awp__eyebrow">Día seleccionado</span>
         <h2 class="awp__title">{{ dayLong }}</h2>
         <div class="awp__meta">
-          {{ day.total }} {{ day.total === 1 ? 'reserva' : 'reservas' }}
-          · {{ day.attended }} {{ day.attended === 1 ? 'atendida' : 'atendidas' }}
+          {{ day.total }} {{ day.total === 1 ? 'reserva' : 'reservas' }} · {{ day.attended }}
+          {{ day.attended === 1 ? 'atendida' : 'atendidas' }}
         </div>
         <div class="awp__seals">
           <span v-if="day.isClosed" class="awp__seal awp__seal--closed">
@@ -64,9 +57,7 @@
           </span>
         </button>
 
-        <p v-if="selectedBookings.length === 0" class="awp__empty">
-          Sin reservas para este día.
-        </p>
+        <p v-if="selectedBookings.length === 0" class="awp__empty">Sin reservas para este día.</p>
 
         <div v-if="blockedSlots && blockedSlots.length > 0" class="awp__blocks">
           <span class="awp__eyebrow">Horarios bloqueados</span>
@@ -137,23 +128,29 @@ import type { Booking, BlockedSlot } from '../types/booking.types';
 
 const CLOSURE_CUTOFF_HOUR = 19;
 
-const props = withDefaults(defineProps<{
-  selectedDate: string | null;
-  /** Reservas del mes visible; el panel filtra por el día seleccionado */
-  bookings: Booking[];
-  closedDates?: string[];
-  blockedSlots?: BlockedSlot[];
-  employeeNames?: Record<string, string>;
-  /** Hay empleado seleccionado: se puede operar el cierre */
-  canClose?: boolean;
-  variant?: 'panel' | 'sheet';
-}>(), {
-  closedDates: () => [],
-  blockedSlots: () => [],
-  employeeNames: () => ({}),
-  canClose: false,
-  variant: 'panel',
-});
+const props = withDefaults(
+  defineProps<{
+    selectedDate: string | null;
+    /** Reservas del mes visible; el panel filtra por el día seleccionado */
+    bookings: Booking[];
+    closedDates?: string[];
+    blockedSlots?: BlockedSlot[];
+    employeeNames?: Record<string, string>;
+    /** Nombre del empleado cuya agenda se está mostrando */
+    employeeName?: string;
+    /** Hay empleado seleccionado: se puede operar el cierre */
+    canClose?: boolean;
+    variant?: 'panel' | 'dialog';
+  }>(),
+  {
+    closedDates: () => [],
+    blockedSlots: () => [],
+    employeeNames: () => ({}),
+    employeeName: '',
+    canClose: false,
+    variant: 'panel',
+  },
+);
 
 const emit = defineEmits<{
   'open-booking': [booking: Booking];
@@ -164,6 +161,10 @@ const emit = defineEmits<{
 
 const todayIso = new Date().toISOString().split('T')[0];
 const nowHour = new Date().getHours();
+
+const brandLabel = computed(() =>
+  props.employeeName ? `Agenda de ${props.employeeName}` : 'Agenda',
+);
 
 const closedSet = computed(() => new Set(props.closedDates));
 
@@ -291,56 +292,47 @@ function onIconReady(event: Event) {
   padding: 8px 20px 18px;
 }
 
-.awp--sheet {
-  height: auto;
-  max-height: 82dvh;
-  border-radius: 18px 18px 0 0;
-  padding: 6px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+.awp--dialog {
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 20px
+    calc(18px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ═══ Cabecera ═══ */
 .awp__brand {
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
   height: 52px;
   padding-left: 46px;
   border-bottom: 1px solid var(--panel-hairline);
   margin-bottom: 16px;
 }
 
+.awp--dialog .awp__brand {
+  padding-left: 0;
+}
+
 .awp__brand-label {
+  min-width: 0;
+  overflow: hidden;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--panel-faint);
 }
 
-.awp__sheet-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  flex-shrink: 0;
-}
-
-.awp__grabbar {
-  width: 36px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--panel-hairline);
-}
-
-.awp__sheet-close {
-  position: absolute;
-  top: 0;
-  right: -6px;
-  width: 44px;
-  height: 44px;
+.awp__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -348,8 +340,13 @@ function onIconReady(event: Event) {
   cursor: pointer;
 }
 
-.awp__sheet-close:active {
+.awp__close:active {
   background: var(--panel-hover);
+}
+
+.awp__close:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-surface), 0.7);
+  outline-offset: 2px;
 }
 
 .awp__head {
@@ -532,11 +529,21 @@ function onIconReady(event: Event) {
   background: var(--panel-faint);
 }
 
-.awp__dot--success { background: rgb(var(--v-theme-success)); }
-.awp__dot--info { background: rgb(var(--v-theme-info)); }
-.awp__dot--warning { background: rgb(var(--v-theme-warning)); }
-.awp__dot--error { background: rgb(var(--v-theme-error)); }
-.awp__dot--neutral { background: var(--panel-faint); }
+.awp__dot--success {
+  background: rgb(var(--v-theme-success));
+}
+.awp__dot--info {
+  background: rgb(var(--v-theme-info));
+}
+.awp__dot--warning {
+  background: rgb(var(--v-theme-warning));
+}
+.awp__dot--error {
+  background: rgb(var(--v-theme-error));
+}
+.awp__dot--neutral {
+  background: var(--panel-faint);
+}
 
 .awp__empty {
   margin: 0;
@@ -632,7 +639,9 @@ function onIconReady(event: Event) {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
 }
 
 .v-theme--dark .awp__cta {
@@ -696,6 +705,11 @@ function onIconReady(event: Event) {
 @media (max-width: 699px) {
   .awp--panel {
     padding: 8px 16px 16px;
+  }
+
+  .awp--dialog {
+    padding-right: 16px;
+    padding-left: 16px;
   }
 
   .awp__title {
