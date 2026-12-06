@@ -59,23 +59,51 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async fetchProfile(supabaseUserId: string) {
-      // Acotada a 10s y no fatal: si el perfil tarda (red móvil), el login ya
-      // tiene sesión válida y puede seguir; el listener diferido reintenta
-      // cargar el perfil. Nunca debe dejar esperando a quien llama.
+      // Acotada a 15s y no fatal: si el perfil tarda (red móvil), el login ya
+      // tiene sesión válida y puede seguir; el listener diferido y los guards
+      // reintentan cargar el perfil. Nunca debe dejar esperando a quien llama.
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      const timeoutId = setTimeout(() => controller.abort(), 15_000);
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('users')
           .select('*')
           .eq('supabase_user_id', supabaseUserId)
           .abortSignal(controller.signal)
-          .single();
-        if (data) this.user = data;
+          .maybeSingle();
+        if (data) {
+          this.user = data;
+        } else {
+          // Sin fila visible: RLS filtró el perfil (claims del JWT) o el
+          // registro en public.users no existe para este usuario.
+          console.warn(
+            '[auth] fetchProfile sin perfil para el usuario',
+            supabaseUserId,
+            error?.message ?? 'sin filas (revisar claims app_metadata / RLS de users)',
+          );
+        }
       } catch {
         // timeout o error de red: el perfil se carga en un próximo intento.
       } finally {
         clearTimeout(timeoutId);
+      }
+    },
+
+    /** Recupera la sesión persistida si el store quedó desincronizado (p. ej. tras un TOKEN_REFRESH_FAILED transitorio). */
+    async restoreSession(): Promise<boolean> {
+      if (this.session) return true;
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) return false;
+        this.session = session;
+        if (!this.user && session.user) {
+          void this.fetchProfile(session.user.id);
+        }
+        return true;
+      } catch {
+        return false;
       }
     },
 

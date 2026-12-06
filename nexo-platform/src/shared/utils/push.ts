@@ -46,6 +46,10 @@ export async function requestPushSubscription(): Promise<PushSubscription> {
   if (!registration) {
     registration = await registerServiceWorker();
   }
+  // register() resuelve antes de que el SW esté activo; pushManager.subscribe
+  // puede fallar ("no active Service Worker") si se llama enseguida tras el
+  // primer registro. Esperar a que haya un SW activo controlando el scope.
+  registration = await navigator.serviceWorker.ready;
   if (!VAPID_PUBLIC_KEY) {
     throw new Error('VITE_VAPID_PUBLIC_KEY no está configurada');
   }

@@ -5,7 +5,13 @@ export async function authGuard(to: RouteLocationNormalized) {
   const authStore = useAuthStore();
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } };
+    // El store pudo quedar desincronizado de la sesión persistida (un evento
+    // de refresh fallido, por ejemplo). Antes de mandar al login, intentar
+    // recuperar la sesión guardada.
+    const restored = await authStore.restoreSession();
+    if (!restored) {
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
   }
 
   if (to.meta.guest && authStore.isAuthenticated) {
@@ -20,9 +26,26 @@ export async function roleGuard(to: RouteLocationNormalized) {
   const authStore = useAuthStore();
 
   const requiredRole = to.meta.role as string;
-  const userRole = authStore.user?.role;
+  let userRole = authStore.user?.role;
 
-  if (!userRole) return { name: 'login' };
+  if (!userRole) {
+    if (!authStore.isAuthenticated) return { name: 'login' };
+
+    // Sesión válida pero perfil aún no cargado (red lenta, reintento diferido
+    // en curso): cargar el perfil ahora en vez de expulsar al login. Si aun
+    // así no viene, se permite la navegación — las policies RLS son las que
+    // protegen los datos — en lugar de rebotar a /auth/login en bucle.
+    const userId = authStore.session?.user?.id;
+    if (userId) await authStore.fetchProfile(userId);
+    userRole = authStore.user?.role;
+    if (!userRole) {
+      console.warn(
+        '[roleGuard] perfil no disponible tras reintento; se permite la navegación (RLS protege los datos)',
+        { requiredRole },
+      );
+      return;
+    }
+  }
 
   const roleHierarchy: Record<string, number> = {
     super_admin: 4,

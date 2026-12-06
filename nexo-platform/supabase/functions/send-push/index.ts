@@ -152,7 +152,7 @@ const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY');
 const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY');
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'mailto:notificaciones@nexoplatform.app';
 const PUSH_SECRET = Deno.env.get('PUSH_SECRET');
-const APP_URL = Deno.env.get('APP_URL') || 'https://nexoplatform.app';
+const APP_URL = Deno.env.get('APP_URL') || 'https://sistema-citas-cartas-crm.vercel.app';
 const MAX_ATTEMPTS = 5;
 
 function backoffMinutes(attempt: number): number {
@@ -223,6 +223,10 @@ serve(async (req: Request) => {
           .maybeSingle();
         if (notif) {
           title = notif.title || title;
+          body = notif.body || body;
+          if (notif.data && typeof notif.data === 'object') {
+            data = { ...(notif.data as Record<string, unknown>), ...data };
+          }
         }
       }
     }
