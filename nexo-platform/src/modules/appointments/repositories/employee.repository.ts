@@ -6,12 +6,15 @@ import type { Service } from '../types/service.types';
 const TABLE = 'employees' as const;
 
 export const employeeRepository = {
-  async getAll(): Promise<Employee[]> {
-    const { data, error } = await supabase
+  async getAll(tenantId?: string): Promise<Employee[]> {
+    let query = supabase
       .from(TABLE)
       .select('*')
       .is('deleted_at', null)
       .order('first_name');
+    // Páginas públicas (sin sesión): filtrar por tenant explícito.
+    if (tenantId) query = query.eq('tenant_id', tenantId);
+    const { data, error } = await query;
     if (error) throw error;
     return (data ?? []) as Employee[];
   },

@@ -24,10 +24,10 @@ export const useEmployeeStore = defineStore('appointments/employees', {
   },
 
   actions: {
-    async fetchEmployees() {
+    async fetchEmployees(tenantId?: string) {
       this.loading = true;
       try {
-        this.employees = await employeeRepository.getAll();
+        this.employees = await employeeRepository.getAll(tenantId);
       } finally {
         this.loading = false;
       }

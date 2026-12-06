@@ -9,8 +9,8 @@ import type {
 const TABLE = 'services' as const;
 
 export const serviceRepository = {
-  async getAll(): Promise<Service[]> {
-    const { data, error } = await (supabase as any)
+  async getAll(tenantId?: string): Promise<Service[]> {
+    let query = (supabase as any)
       .from(TABLE)
       .select(`
         *,
@@ -18,6 +18,10 @@ export const serviceRepository = {
       `)
       .is('deleted_at', null)
       .order('sort_order');
+    // Páginas públicas (sin sesión): filtrar por tenant explícito para
+    // no depender del RLS de la sesión del staff.
+    if (tenantId) query = query.eq('tenant_id', tenantId);
+    const { data, error } = await query;
     if (error) throw error;
     return (data ?? []).map(mapService);
   },

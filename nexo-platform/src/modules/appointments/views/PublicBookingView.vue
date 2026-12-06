@@ -1139,8 +1139,8 @@ onMounted(async () => {
   customerAccessToken.value = localStorage.getItem(`customerAccessToken:${slug}`) ?? null;
   await tenantStore.fetchTenantBySlug(slug);
   await Promise.all([
-    serviceStore.fetchServices(),
-    employeeStore.fetchEmployees(),
+    serviceStore.fetchServices(tenantStore.tenant?.id),
+    employeeStore.fetchEmployees(tenantStore.tenant?.id),
     categoryStore.fetchCategories(tenantStore.tenant?.id),
   ]);
   const qEmpId = route.query.employee_id;

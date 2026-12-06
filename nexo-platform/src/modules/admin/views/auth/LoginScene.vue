@@ -18,13 +18,7 @@
 
       <p v-if="authError" class="auth-alert" role="alert">
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <circle
-            cx="8"
-            cy="8"
-            r="6.5"
-            stroke="currentColor"
-            stroke-width="1.4"
-          />
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4" />
           <path
             d="M8 4.8v3.6M8 11.2h.01"
             stroke="currentColor"
@@ -38,12 +32,7 @@
       <div class="auth-field">
         <label class="auth-field__label" for="login-email">{{ content.labels.email }}</label>
         <div class="auth-field__shell" :class="{ 'is-error': !!errors.email }">
-          <svg
-            class="auth-field__icon"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
+          <svg class="auth-field__icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <rect
               x="1.5"
               y="3"
@@ -70,7 +59,7 @@
             autocomplete="email"
             :aria-invalid="errors.email ? 'true' : undefined"
             :aria-describedby="errors.email ? 'login-email-error' : undefined"
-          >
+          />
         </div>
         <p v-if="errors.email" id="login-email-error" class="auth-field__error">
           {{ errors.email }}
@@ -79,7 +68,9 @@
 
       <div class="auth-field">
         <div class="auth-field__label-row">
-          <label class="auth-field__label" for="login-password">{{ content.labels.password }}</label>
+          <label class="auth-field__label" for="login-password">{{
+            content.labels.password
+          }}</label>
           <router-link class="auth-link" to="/auth/forgot-password">
             {{ content.forgot }}
           </router-link>
@@ -88,12 +79,7 @@
           class="auth-field__shell auth-field__shell--action"
           :class="{ 'is-error': !!errors.password }"
         >
-          <svg
-            class="auth-field__icon"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
+          <svg class="auth-field__icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <rect
               x="2.5"
               y="7"
@@ -119,7 +105,7 @@
             autocomplete="current-password"
             :aria-invalid="errors.password ? 'true' : undefined"
             :aria-describedby="errors.password ? 'login-password-error' : undefined"
-          >
+          />
           <button
             type="button"
             class="auth-field__action"
@@ -127,12 +113,7 @@
             :aria-pressed="showPassword"
             @click="showPassword = !showPassword"
           >
-            <svg
-              v-if="showPassword"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
+            <svg v-if="showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 d="M4 4l16 16M9.9 5.2A10.7 10.7 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.6 17.6 0 0 0 2.5 12s3.5 7 9.5 7c1.3 0 2.6-.4 3.7-1M9.9 9.9a3 3 0 0 0 4.2 4.2"
                 stroke="currentColor"
@@ -141,25 +122,14 @@
                 stroke-linejoin="round"
               />
             </svg>
-            <svg
-              v-else
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
+            <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"
                 stroke="currentColor"
                 stroke-width="1.6"
                 stroke-linejoin="round"
               />
-              <circle
-                cx="12"
-                cy="12"
-                r="2.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-              />
+              <circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6" />
             </svg>
           </button>
         </div>
@@ -200,7 +170,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
+
 import { emailSchema } from '@/shared/utils/validators';
 import AuthShell from './AuthShell.vue';
 
@@ -216,49 +186,49 @@ const emit = defineEmits<{
   (e: 'submit', payload: { email: string; password: string }): void;
 }>();
 
-const { t } = useI18n();
+
 
 const content = computed(() => ({
-  panelEyebrow: t('auth.loginScene.panelEyebrow'),
-  headline: t('auth.loginScene.headline'),
-  lead: t('auth.loginScene.lead'),
+  panelEyebrow: 'Nexo',
+  headline: 'Plataforma de gestión',
+  lead: 'Tu negocio, en orden.',
   points: [
     {
-      title: t('auth.loginScene.points.agenda.title'),
-      description: t('auth.loginScene.points.agenda.description'),
+      title: 'Agenda',
+      description: 'Citas y horarios bajo control.',
     },
     {
-      title: t('auth.loginScene.points.letters.title'),
-      description: t('auth.loginScene.points.letters.description'),
+      title: 'Cartas de consulta',
+      description: 'Documentos listos para firmar.',
     },
     {
-      title: t('auth.loginScene.points.crm.title'),
-      description: t('auth.loginScene.points.crm.description'),
+      title: 'CRM',
+      description: 'Historial y seguimiento de cada cliente.',
     },
   ],
-  footnote: t('auth.loginScene.footnote'),
-  switchLabel: t('auth.loginScene.switchLabel'),
-  switchAction: t('auth.loginScene.switchAction'),
-  formEyebrow: t('auth.loginScene.formEyebrow'),
-  title: t('auth.loginScene.title'),
-  subtitle: t('auth.loginScene.subtitle'),
+  footnote: '',
+  switchLabel: 'Cambiar a',
+  switchAction: 'Registro',
+  formEyebrow: 'Iniciar sesión',
+  title: 'Iniciar sesión',
+  subtitle: '',
   labels: {
-    email: t('auth.loginScene.labels.email'),
-    password: t('auth.loginScene.labels.password'),
+    email: 'Correo electrónico',
+    password: 'Contraseña',
   },
   placeholders: {
-    email: t('auth.loginScene.placeholders.email'),
-    password: t('auth.loginScene.placeholders.password'),
+    email: 'ejemplo@empresa.com',
+    password: '••••••••',
   },
-  forgot: t('auth.loginScene.forgot'),
-  legal: t('auth.loginScene.legal'),
-  submitLabel: t('auth.loginScene.submitLabel'),
-  submitting: t('auth.loginScene.submitting'),
-  showPassword: t('auth.showPassword'),
-  hidePassword: t('auth.hidePassword'),
+  forgot: '¿Olvidaste tu contraseña?',
+  legal: '',
+  submitLabel: 'Acceder',
+  submitting: 'Accediendo',
+  showPassword: 'Mostrar contraseña',
+  hidePassword: 'Ocultar contraseña',
   errors: {
-    required: t('auth.loginScene.errors.required'),
-    email: t('auth.loginScene.errors.email'),
+    required: 'Este campo es obligatorio',
+    email: 'Correo electrónico inválido',
   },
 }));
 

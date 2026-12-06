@@ -77,13 +77,16 @@ export function usePublicPortalData() {
         return null;
       }
 
-      await Promise.all([
-        serviceStore.fetchServices(),
-        employeeStore.fetchEmployees(),
-        categoryStore.fetchCategories(),
-      ]);
-
       const tenant = t as unknown as Tenant;
+
+      // Sin sesión el tenant se resuelve por slug: filtrar explícito
+      // por ese tenant (antes fetchCategories() sin id dependía del
+      // usuario logueado y quedaba vacío en visitantes anónimos).
+      await Promise.all([
+        serviceStore.fetchServices(tenant.id),
+        employeeStore.fetchEmployees(tenant.id),
+        categoryStore.fetchCategories(tenant.id),
+      ]);
       const services = serviceStore.services.filter((s) => s.is_active);
       data.value = {
         tenant,

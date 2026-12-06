@@ -861,15 +861,24 @@ onUnmounted(() => {
 .qrc__manual-form {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 10px;
+  width: 100%;
 }
 
 .qrc__manual-input {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+.qrc__manual-input :deep(.v-input__control),
+.qrc__manual-input :deep(.v-field) {
   width: 100%;
 }
 
 .qrc__manual-input :deep(.v-field) {
-  min-height: 56px;
+  min-height: 60px;
   border-radius: 14px;
 }
 
@@ -880,7 +889,9 @@ onUnmounted(() => {
 }
 
 .qrc__manual-form .v-btn {
+  align-self: stretch;
   width: 100%;
+  max-width: 100%;
   border-radius: 999px;
   min-height: 52px;
   font-weight: 700;

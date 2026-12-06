@@ -52,11 +52,8 @@ const { smAndDown } = useDisplay();
 
 const { modules, primaryModules, activeModuleKey } = useSidebarNav();
 
-/**
- * En Agenda el dock suma el botón central de escaneo: hay lugar para 3 módulos.
- * El QR es solo del modo Trabajo (empleado); en Administrador no se muestra.
- */
-const showQrAction = computed(() => route.name === 'agenda' && workspaceStore.isWorkMode);
+/** En Agenda el dock suma el botón central de escaneo: hay lugar para 3 módulos. */
+const showQrAction = computed(() => route.name === 'agenda');
 
 const dockItems = computed(() =>
   showQrAction.value ? primaryModules.value.slice(0, 3) : primaryModules.value,

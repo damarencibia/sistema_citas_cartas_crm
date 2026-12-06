@@ -25,10 +25,10 @@ export const useServiceStore = defineStore('appointments/services', {
   },
 
   actions: {
-    async fetchServices() {
+    async fetchServices(tenantId?: string) {
       this.loading = true;
       try {
-        this.services = await serviceRepository.getAll();
+        this.services = await serviceRepository.getAll(tenantId);
       } finally {
         this.loading = false;
       }

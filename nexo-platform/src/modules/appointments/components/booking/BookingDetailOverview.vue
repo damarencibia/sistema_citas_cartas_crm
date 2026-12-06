@@ -188,6 +188,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { useAuthStore } from '@/shared/stores/auth.store';
+import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { formatCurrency, formatDate, formatTime } from '@/shared/utils/format';
 import BookingCancelPanel from './BookingCancelPanel.vue';
 import BookingQrDialog from '../BookingQrDialog.vue';
@@ -203,6 +204,7 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthStore();
+const workspaceStore = useWorkspaceStore();
 const cancelOpen = ref(false);
 const cancelPanelEl = ref<HTMLElement | null>(null);
 
@@ -215,6 +217,8 @@ const qrOpen = ref(false);
 const canShowQr = computed(
   () =>
     !!props.showActions &&
+    // El QR es solo del modo Trabajo (empleado); en Administrador no se muestra.
+    workspaceStore.isWorkMode &&
     canUpdate.value &&
     !!props.booking.qr_token &&
     (props.booking.status === 'confirmed' || props.booking.status === 'in_progress'),
