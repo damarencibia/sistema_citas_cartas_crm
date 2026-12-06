@@ -36,7 +36,7 @@
               <span class="text-subtitle-2 font-weight-medium text-truncate">{{ svc.name }}</span>
             </div>
             <div class="text-caption text-medium-emphasis ml-4">
-              <div>{{ svc.duration_minutes }} min · {{ formatPrice(svc.price) }}</div>
+              <div>{{ svc.duration_minutes }} min · {{ formatPrice(svc.price, svc.currency) }}</div>
               <div v-if="svc.category_name">
                 <v-icon size="12">mdi-tag-outline</v-icon>
                 {{ svc.category_name }}
@@ -79,8 +79,8 @@ onMounted(async () => {
   loading.value = false;
 });
 
-function formatPrice(centavos: number): string {
-  return `$${(centavos / 100).toFixed(2)}`;
+function formatPrice(centavos: number, currency = 'CUP'): string {
+  return `$${(centavos / 100).toFixed(2)} ${currency}`;
 }
 </script>
 

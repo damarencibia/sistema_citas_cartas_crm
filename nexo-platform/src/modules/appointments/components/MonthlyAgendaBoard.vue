@@ -4,6 +4,8 @@
       <button
         type="button"
         class="mab__year"
+        :disabled="!canPrevYear"
+        :style="{ visibility: canPrevYear ? 'visible' : 'hidden' }"
         :aria-label="`Ir al año ${prevYear}`"
         @click="emit('prev-year')"
       >
@@ -13,6 +15,8 @@
       <button
         type="button"
         class="mab__year"
+        :disabled="!canNextYear"
+        :style="{ visibility: canNextYear ? 'visible' : 'hidden' }"
         :aria-label="`Ir al año ${nextYear}`"
         @click="emit('next-year')"
       >
@@ -36,19 +40,21 @@
           icon
           size="small"
           variant="text"
+          :disabled="!canPrevMonth"
           aria-label="Mes anterior"
           @click="emit('prev-month')"
         >
-          <v-icon size="18">mdi-chevron-left</v-icon>
+          <v-icon size="16">mdi-chevron-left</v-icon>
         </v-btn>
         <v-btn
           icon
           size="small"
           variant="text"
+          :disabled="!canNextMonth"
           aria-label="Mes siguiente"
           @click="emit('next-month')"
         >
-          <v-icon size="18">mdi-chevron-right</v-icon>
+          <v-icon size="16">mdi-chevron-right</v-icon>
         </v-btn>
       </div>
       <v-menu
@@ -60,15 +66,19 @@
         <template #activator="{ props: menuProps }">
           <v-btn
             v-bind="menuProps"
-            variant="tonal"
-            color="primary"
+            variant="outlined"
             size="small"
             rounded="lg"
             aria-label="Elegir fecha"
             class="mab__pick-btn"
           >
-            <v-icon size="16" class="mab__pick-icon">mdi-calendar-blank</v-icon>
+            <span class="mab__pick-icon-wrap" aria-hidden="true">
+              <v-icon size="16">mdi-calendar-month-outline</v-icon>
+            </span>
             <span class="mab__pick-label">Elegir fecha</span>
+            <v-icon size="16" class="mab__pick-chevron" aria-hidden="true">
+              mdi-chevron-down
+            </v-icon>
           </v-btn>
         </template>
         <div class="mab__picker">
@@ -78,6 +88,8 @@
             first-day-of-week="1"
             show-adjacent-months
             hide-weekdays
+            min="2026-01-01"
+            max="2035-12-31"
             @update:model-value="onPickerPick"
           />
         </div>
@@ -89,25 +101,35 @@
     </div>
 
     <div v-if="loading" class="mab__grid mab__grid--skeleton" aria-busy="true">
-      <div v-for="i in 42" :key="`sk-${i}`" class="mab__skeleton" />
+      <div
+        v-for="i in 42"
+        :key="`sk-${i}`"
+        class="mab__skeleton"
+        aria-hidden="true"
+      >
+        <span class="mab__skeleton-circle" />
+        <span class="mab__skeleton-mark" />
+      </div>
     </div>
 
     <div v-else class="mab__gridwrap">
       <button
         type="button"
         class="mab__arrow mab__arrow--left"
+        :disabled="!canPrevMonth"
         aria-label="Mes anterior"
         @click="emit('prev-month')"
       >
-        <v-icon size="20">mdi-chevron-left</v-icon>
+        <v-icon size="16">mdi-chevron-left</v-icon>
       </button>
       <button
         type="button"
         class="mab__arrow mab__arrow--right"
+        :disabled="!canNextMonth"
         aria-label="Mes siguiente"
         @click="emit('next-month')"
       >
-        <v-icon size="20">mdi-chevron-right</v-icon>
+        <v-icon size="16">mdi-chevron-right</v-icon>
       </button>
 
       <div class="mab__grid" role="grid" :aria-label="`Calendario de ${titleLabel}`">
@@ -131,6 +153,7 @@
                 'mab__day--selected': day.isSelected,
                 'mab__day--today': day.isToday && !day.isSelected,
                 'mab__day--outside': !day.inMonth,
+                'mab__day--closed': day.inMonth && day.isClosed,
                 'mab__day--marked': day.inMonth && day.total > 0,
               }"
               :disabled="!day.inMonth"
@@ -162,6 +185,9 @@ import type { Booking } from '../types/booking.types';
 
 const WEEKDAYS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 const CLOSURE_CUTOFF_HOUR = 19;
+/** Rango de años navegables en calendario y date picker */
+const MIN_YEAR = 2026;
+const MAX_YEAR = 2035;
 
 const props = defineProps<{
   /** ISO del día ancla del mes visible */
@@ -193,6 +219,23 @@ const today = computed(() => new Date());
 
 const prevYear = computed(() => anchorDate.value.getFullYear() - 1);
 const nextYear = computed(() => anchorDate.value.getFullYear() + 1);
+
+const canPrevYear = computed(() => prevYear.value >= MIN_YEAR);
+const canNextYear = computed(() => nextYear.value <= MAX_YEAR);
+const canPrevMonth = computed(
+  () =>
+    !(
+      anchorDate.value.getFullYear() <= MIN_YEAR
+      && anchorDate.value.getMonth() === 0
+    ),
+);
+const canNextMonth = computed(
+  () =>
+    !(
+      anchorDate.value.getFullYear() >= MAX_YEAR
+      && anchorDate.value.getMonth() === 11
+    ),
+);
 
 const titleLabel = computed(() =>
   fmt(anchorDate.value, 'MMMM yyyy', { locale: es }).toUpperCase(),
@@ -298,7 +341,7 @@ function onPickerPick(value: unknown) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 20px 44px 22px;
+  padding: 16px 32px 18px;
   border: 1px solid var(--hairline);
   border-radius: 12px;
   background: rgb(var(--v-theme-surface));
@@ -365,14 +408,50 @@ function onPickerPick(value: unknown) {
 
 .mab__pick-btn.v-btn {
   min-height: 44px;
-  color: rgb(var(--v-theme-primary));
-  border-color: rgb(var(--v-theme-primary), 0.24);
+  padding: 0 14px 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--v-border));
+  background: rgb(var(--v-theme-surface));
+  color: var(--text-primary);
+  box-shadow: none;
   letter-spacing: 0.01em;
   text-transform: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
-.mab__pick-icon {
-  margin-inline-end: 8px;
+.mab__pick-btn.v-btn:hover {
+  border-color: rgb(var(--v-border-strong));
+  background: rgb(var(--v-theme-surface-variant));
+}
+
+.mab__pick-btn.v-btn:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
+.mab__pick-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  margin-inline-end: 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 12%, transparent);
+  color: rgb(var(--v-theme-primary));
+}
+
+.mab__pick-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mab__pick-chevron {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
 }
 
 .mab__weekdays {
@@ -450,6 +529,7 @@ function onPickerPick(value: unknown) {
 }
 
 .mab__daynum {
+  position: relative;
   min-width: 28px;
   height: 28px;
   padding: 0 4px;
@@ -461,6 +541,32 @@ function onPickerPick(value: unknown) {
   line-height: 1;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Día cerrado: borde semicontinuo (punteado) sobre el círculo del número */
+.mab__day--closed .mab__daynum {
+  color: rgb(var(--v-theme-success));
+  font-weight: 700;
+}
+
+.mab__day--closed .mab__daynum::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px dashed rgb(var(--v-theme-success));
+  pointer-events: none;
+}
+
+/* Al seleccionar el día cerrado, el borde semicontinuo gira */
+.mab__day--closed.mab__day--selected .mab__daynum::after {
+  animation: mab-closed-spin 5s linear infinite;
+}
+
+@keyframes mab-closed-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Días con reservas: subrayado punteado (señal no dependiente del color) */
@@ -533,8 +639,8 @@ function onPickerPick(value: unknown) {
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -547,15 +653,20 @@ function onPickerPick(value: unknown) {
 }
 
 .mab__arrow--left {
-  left: -18px;
+  left: -12px;
 }
 
 .mab__arrow--right {
-  right: -18px;
+  right: -12px;
 }
 
 .mab__arrow:not(:disabled):active {
   transform: translateY(-50%) scale(0.94);
+}
+
+.mab__arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 /* Skeleton */
@@ -565,24 +676,47 @@ function onPickerPick(value: unknown) {
 }
 
 .mab__skeleton {
-  min-height: 44px;
-  border-radius: 8px;
-  background: rgb(var(--v-theme-on-surface), 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 48px;
+}
+
+.mab__skeleton-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-on-surface), 0.07);
+}
+
+.mab__skeleton-mark {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--v-theme-on-surface), 0.05);
 }
 
 /* Picker */
 .mab__picker {
-  padding: 12px;
+  padding: 6px;
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 8px 24px rgb(var(--v-theme-on-surface), 0.16);
+  box-shadow: none;
+}
+
+.mab__picker :deep(.v-date-picker) {
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* ═══ Responsive ═══ */
 @media (max-width: 1279px) {
   .mab {
-    padding: 16px 32px 18px;
+    padding: 14px 26px 16px;
   }
 }
 
@@ -645,9 +779,9 @@ function onPickerPick(value: unknown) {
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    border: 1px solid rgb(var(--v-theme-primary), 0.5) !important;
-    border-radius: 50% !important;
-    background: transparent !important;
+    border: 1px solid rgb(var(--v-border)) !important;
+    border-radius: 12px !important;
+    background: rgb(var(--v-theme-surface)) !important;
     box-shadow: none !important;
   }
 
@@ -657,7 +791,7 @@ function onPickerPick(value: unknown) {
   }
 
   .mab__pick-btn.v-btn:hover {
-    border-color: rgb(var(--v-theme-primary), 0.85) !important;
+    border-color: rgb(var(--v-border-stronger)) !important;
   }
 
   .mab__pick-btn.v-btn :deep(.v-btn__overlay),
@@ -666,11 +800,12 @@ function onPickerPick(value: unknown) {
     opacity: 0 !important;
   }
 
-  .mab__pick-label {
+  .mab__pick-label,
+  .mab__pick-chevron {
     display: none;
   }
 
-  .mab__pick-icon {
+  .mab__pick-icon-wrap {
     margin-inline: 0;
   }
 }
@@ -683,6 +818,10 @@ function onPickerPick(value: unknown) {
 
   .mab__arrow:not(:disabled):active {
     transform: translateY(-50%);
+  }
+
+  .mab__day--closed.mab__day--selected .mab__daynum::after {
+    animation: none;
   }
 }
 </style>

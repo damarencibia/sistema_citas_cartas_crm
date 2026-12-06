@@ -42,11 +42,11 @@
           @toggle-theme="emit('toggle-theme')"
           @logout="emit('logout')"
         />
-      </div>
 
-      <footer v-if="workspaceStore.canSwitch" class="sb-sheet__mode">
-        <SidebarModeSwitch @change="emit('change-mode', $event)" />
-      </footer>
+        <div v-if="workspaceStore.canSwitch" class="sb-sheet__mode">
+          <SidebarModeSwitch @change="emit('change-mode', $event)" />
+        </div>
+      </div>
     </div>
   </v-bottom-sheet>
 </template>
@@ -116,28 +116,9 @@ function onUpdate(value: unknown) {
 }
 
 .sb-sheet__mode {
-  position: relative;
   display: flex;
-  flex-shrink: 0;
   justify-content: center;
-  padding: 12px 14px 16px;
-  background: rgb(var(--v-theme-surface));
-}
-
-.sb-sheet__mode::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 18px;
-  right: 18px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(var(--v-theme-on-surface), 0.09),
-    transparent
-  );
-  pointer-events: none;
+  padding: 12px 0 6px;
 }
 
 .sb-sheet__avatar {
@@ -216,10 +197,6 @@ function onUpdate(value: unknown) {
 
 .sb-sheet__scroll::-webkit-scrollbar {
   display: none;
-}
-
-.sb-sheet__scroll .sb-utilities {
-  margin-top: 10px;
 }
 </style>
 

@@ -71,35 +71,6 @@
           aria-label="Empleados"
         >
           <v-list-item
-            v-if="!search.trim()"
-            class="aep__item"
-            :class="{ 'aep__item--active': !modelValue }"
-            role="option"
-            :aria-selected="!modelValue"
-            @click="select(null)"
-          >
-            <template #prepend>
-              <span class="aep__avatar aep__avatar--empty">
-                <v-icon size="18" aria-hidden="true">mdi-account-off-outline</v-icon>
-              </span>
-            </template>
-
-            <v-list-item-title class="aep__item-title"> Sin empleado </v-list-item-title>
-
-            <template #append>
-              <!-- prettier-ignore -->
-              <v-icon
-                v-if="!modelValue"
-                size="18"
-                color="primary"
-                aria-hidden="true"
-              >
-                mdi-check
-              </v-icon>
-            </template>
-          </v-list-item>
-
-          <v-list-item
             v-for="employee in filteredEmployees"
             :key="employee.id"
             class="aep__item"

@@ -163,7 +163,7 @@
 
           <div class="ce__batch-total">
             <span>{{ batchForm.count || 1 }} × {{ batchServiceName || 'Servicio' }}</span>
-            <strong>{{ formatCurrency(batchTotal) }}</strong>
+            <strong>{{ formatCurrency(batchTotal, batchService?.currency ?? 'CUP') }}</strong>
           </div>
 
           <button
@@ -194,7 +194,7 @@
           <span class="ce__row-meta">{{ extra.service?.name || 'Sin servicio' }}</span>
         </div>
         <span v-if="extra.service?.price" class="ce__row-amount">
-          {{ formatCurrency(extra.service.price) }}
+          {{ formatCurrency(extra.service.price, extra.service.currency ?? 'CUP') }}
         </span>
         <button
           type="button"
@@ -215,12 +215,13 @@ import { computed, nextTick, ref } from 'vue';
 import { dailyExtrasRepository } from '../../repositories/daily-extras.repository';
 import { formatCurrency } from '@/shared/utils/format';
 import type { DailyExtra } from '../../types/booking.types';
+import type { ServiceCurrency } from '../../types/service.types';
 
 type ComposerMode = 'single' | 'batch';
 
 const props = defineProps<{
   extras: DailyExtra[];
-  serviceOptions: { value: string; text: string; price: number }[];
+  serviceOptions: { value: string; text: string; price: number; currency: ServiceCurrency }[];
   employeeId: string | null;
   tenantId: string;
   date: string;

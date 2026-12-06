@@ -1749,6 +1749,7 @@ export type Database = {
           category_id: string | null
           color: string | null
           created_at: string
+          currency: string
           deleted_at: string | null
           description: string | null
           duration_minutes: number
@@ -1767,6 +1768,7 @@ export type Database = {
           category_id?: string | null
           color?: string | null
           created_at?: string
+          currency?: string
           deleted_at?: string | null
           description?: string | null
           duration_minutes: number
@@ -1785,6 +1787,7 @@ export type Database = {
           category_id?: string | null
           color?: string | null
           created_at?: string
+          currency?: string
           deleted_at?: string | null
           description?: string | null
           duration_minutes?: number

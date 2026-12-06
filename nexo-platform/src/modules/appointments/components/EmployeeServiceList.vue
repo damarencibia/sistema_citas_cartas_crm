@@ -46,7 +46,7 @@
                   </template>
                   <v-list-item-title>{{ svc.name }}</v-list-item-title>
                   <v-list-item-subtitle>
-                    {{ svc.duration_minutes }} min · {{ formatPrice(svc.price) }}
+                    {{ svc.duration_minutes }} min · {{ formatPrice(svc.price, svc.currency) }}
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>
@@ -101,8 +101,8 @@ function servicesForCategory(employeeId: string, categoryId: string) {
   return servicesByEmployee(employeeId).filter((s) => s.category_id === categoryId);
 }
 
-function formatPrice(centavos: number): string {
-  return `$${(centavos / 100).toFixed(2)}`;
+function formatPrice(centavos: number, currency = 'CUP'): string {
+  return `$${(centavos / 100).toFixed(2)} ${currency}`;
 }
 </script>
 

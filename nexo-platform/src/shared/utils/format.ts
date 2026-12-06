@@ -23,6 +23,17 @@ export function formatCurrency(cents: number, currency = 'ARS'): string {
   }).format(cents / 100);
 }
 
+/**
+ * Formatea totales agrupados por moneda (montos en centavos) sin sumarlos
+ * entre sí. Ej.: { CUP: 150000, USD: 2500 } → "$ 1.500,00 · US$ 25,00".
+ * Si no hay monedas registradas, muestra cero en CUP.
+ */
+export function formatCurrencyTotals(totals: Partial<Record<string, number>>): string {
+  const entries = Object.entries(totals);
+  if (!entries.length) return formatCurrency(0, 'CUP');
+  return entries.map(([currency, cents]) => formatCurrency(cents ?? 0, currency)).join(' · ');
+}
+
 export function formatPhone(phone: string): string {
   const cleaned = phone.replace(/\D/g, '');
   if (cleaned.length === 10) {

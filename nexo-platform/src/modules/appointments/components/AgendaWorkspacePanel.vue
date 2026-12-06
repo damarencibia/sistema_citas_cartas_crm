@@ -289,7 +289,7 @@ function onIconReady(event: Event) {
 }
 
 .awp--panel {
-  padding: 8px 20px 18px;
+  padding: 16px 24px 24px;
 }
 
 .awp--dialog {
@@ -304,9 +304,8 @@ function onIconReady(event: Event) {
   gap: 8px;
   min-width: 0;
   height: 52px;
-  padding-left: 46px;
   border-bottom: 1px solid var(--panel-hairline);
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .awp--dialog .awp__brand {
@@ -352,8 +351,8 @@ function onIconReady(event: Event) {
 .awp__head {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding-bottom: 14px;
+  gap: 6px;
+  padding-bottom: 20px;
   border-bottom: 1px solid var(--panel-hairline);
 }
 
@@ -369,14 +368,14 @@ function onIconReady(event: Event) {
 .awp__title {
   margin: 0;
   font-size: 17px;
-  line-height: 1.25;
+  line-height: 1.35;
   font-weight: 700;
   color: currentColor;
 }
 
 .awp__meta {
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
   color: var(--panel-soft);
 }
@@ -384,8 +383,8 @@ function onIconReady(event: Event) {
 .awp__seals {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 5px;
+  gap: 8px;
+  padding-top: 10px;
 }
 
 .awp__seal {
@@ -432,7 +431,7 @@ function onIconReady(event: Event) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding: 4px 0;
+  padding: 8px 0;
 }
 
 .awp__list::-webkit-scrollbar {
@@ -442,10 +441,10 @@ function onIconReady(event: Event) {
 .awp__booking {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
-  padding: 9px 6px;
+  padding: 12px 4px;
   border: 0;
   border-bottom: 1px solid var(--panel-hairline);
   border-radius: 6px;
@@ -483,12 +482,12 @@ function onIconReady(event: Event) {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 4px;
 }
 
 .awp__booking-name {
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.45;
   font-weight: 600;
   color: currentColor;
   overflow: hidden;
@@ -498,7 +497,7 @@ function onIconReady(event: Event) {
 
 .awp__booking-meta {
   font-size: 10px;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--panel-soft);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -512,7 +511,6 @@ function onIconReady(event: Event) {
   flex-shrink: 0;
   padding: 1px 6px;
   border: 1px solid var(--panel-hairline);
-  border-radius: 3px;
   font-size: 8.5px;
   line-height: 1.6;
   font-weight: 700;
@@ -525,7 +523,6 @@ function onIconReady(event: Event) {
   flex-shrink: 0;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
   background: var(--panel-faint);
 }
 
@@ -547,9 +544,9 @@ function onIconReady(event: Event) {
 
 .awp__empty {
   margin: 0;
-  padding: 18px 4px;
+  padding: 22px 4px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--panel-soft);
 }
 
@@ -557,9 +554,9 @@ function onIconReady(event: Event) {
 .awp__blocks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 0 4px;
-  margin-top: 6px;
+  gap: 8px;
+  padding: 16px 0 6px;
+  margin-top: 10px;
   border-top: 1px solid var(--panel-hairline);
 }
 
@@ -617,8 +614,8 @@ function onIconReady(event: Event) {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
+  gap: 12px;
+  padding-top: 18px;
   border-top: 1px solid var(--panel-hairline);
 }
 
@@ -664,7 +661,6 @@ function onIconReady(event: Event) {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--panel-hairline);
-  border-radius: 8px;
   background: transparent;
   color: currentColor;
   font-size: 11px;
@@ -700,6 +696,150 @@ function onIconReady(event: Event) {
 .awp__empty-state .awp__empty {
   max-width: 210px;
   padding: 0;
+}
+
+/* ═══ Panel desktop: más aire sin tocar la variante dialog ═══ */
+.awp--panel {
+  padding: 12px 18px 20px;
+}
+
+.awp--panel .awp__brand {
+  height: 48px;
+  padding-left: 0;
+  margin-bottom: 18px;
+}
+
+.awp--panel .awp__brand-label {
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  color: var(--panel-soft);
+}
+
+.awp--panel .awp__head {
+  gap: 6px;
+  padding: 2px 0 18px;
+}
+
+.awp--panel .awp__eyebrow {
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+}
+
+.awp--panel .awp__title {
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.awp--panel .awp__meta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.awp--panel .awp__seals {
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.awp--panel .awp__list {
+  padding: 8px 0;
+}
+
+.awp--panel .awp__booking {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'time name chip'
+    'meta meta meta';
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 4px;
+  min-height: 48px;
+  padding: 12px 8px;
+  border-radius: 8px;
+}
+
+.awp--panel .awp__booking-main {
+  display: contents;
+}
+
+.awp--panel .awp__booking-time {
+  grid-area: time;
+  padding-top: 1px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.awp--panel .awp__booking-name {
+  grid-area: name;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.awp--panel .awp__booking-meta {
+  grid-area: meta;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.awp--panel .awp__chip {
+  grid-area: chip;
+  justify-self: center;
+  place-self: center;
+}
+
+.awp--panel .awp__chip {
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 8.5px;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
+}
+
+.awp--panel .awp__blocks {
+  gap: 10px;
+  padding: 14px 0 6px;
+  margin-top: 8px;
+}
+
+.awp--panel .awp__block {
+  gap: 8px;
+  min-height: 40px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.awp--panel .awp__actions {
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.awp--panel .awp__secondary {
+  min-height: 46px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+
+.awp--panel .awp__hint {
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.awp--panel .awp__empty {
+  padding: 22px 4px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.awp--panel .awp__empty-state {
+  gap: 12px;
+  padding: 36px 0;
 }
 
 @media (max-width: 699px) {

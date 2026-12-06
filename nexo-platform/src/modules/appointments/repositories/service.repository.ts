@@ -1,5 +1,10 @@
 import { supabase } from '@/shared/api/supabase.client';
-import type { Service, CreateServiceDTO, UpdateServiceDTO } from '../types/service.types';
+import type {
+  Service,
+  ServiceCurrency,
+  CreateServiceDTO,
+  UpdateServiceDTO,
+} from '../types/service.types';
 
 const TABLE = 'services' as const;
 
@@ -72,6 +77,7 @@ export const serviceRepository = {
         description: dto.description ?? null,
         duration_minutes: dto.duration_minutes,
         price: dto.price,
+        currency: dto.currency ?? 'CUP',
         color: dto.color ?? '#FC4C13',
         category_id: dto.category_id,
         image_url: dto.image_url ?? null,
@@ -116,6 +122,7 @@ export const serviceRepository = {
 function mapService(raw: any): Service {
   return {
     ...raw,
+    currency: (raw.currency === 'USD' ? 'USD' : 'CUP') as ServiceCurrency,
     category_name: raw.category?.name ?? '',
   };
 }

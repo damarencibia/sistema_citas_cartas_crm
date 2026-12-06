@@ -295,7 +295,7 @@
                         <v-icon size="16">mdi-clock-outline</v-icon>
                         {{ svc.duration_minutes }} min
                       </div>
-                      <div class="text-subtitle-1 font-weight-bold">{{ formatPrice(svc.price) }}</div>
+                      <div class="text-subtitle-1 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
                     </div>
                   </v-card-text>
                 </v-card>
@@ -620,8 +620,8 @@ async function clearCategory() {
   observeReveal();
 }
 
-function formatPrice(centavos: number): string {
-  return `$${(centavos / 100).toFixed(2)}`;
+function formatPrice(centavos: number, currency = 'CUP'): string {
+  return `$${(centavos / 100).toFixed(2)} ${currency}`;
 }
 
 function initials(emp: Employee): string {

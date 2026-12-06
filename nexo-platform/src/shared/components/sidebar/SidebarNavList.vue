@@ -4,26 +4,37 @@
     :class="[`sb-nav--${variant}`, { 'sb-nav--expanded': expanded }]"
     aria-label="Navegación de módulos"
   >
-    <button
+    <v-tooltip
       v-for="item in flatItems"
       :key="item.key"
-      type="button"
-      class="sb-nav__item"
-      :class="{ 'sb-nav__item--active': item.active }"
-      :aria-label="item.title"
-      :aria-current="item.active ? 'page' : undefined"
-      :title="variant === 'rail' && !expanded ? item.title : undefined"
-      @click="emit('navigate', item.to)"
+      location="right"
+      :offset="12"
+      :open-delay="120"
+      :close-delay="80"
+      :disabled="variant === 'sheet' || expanded"
+      :text="item.title"
     >
-      <span class="sb-nav__glyph">
-        <SidebarGlyph
-          :icon="item.icon"
-          :size="variant === 'sheet' ? 20 : 18"
-          :active="item.active"
-        />
-      </span>
-      <span class="sb-nav__label" :aria-hidden="!expanded">{{ item.title }}</span>
-    </button>
+      <template #activator="{ props: tooltipProps }">
+        <button
+          v-bind="tooltipProps"
+          type="button"
+          class="sb-nav__item"
+          :class="{ 'sb-nav__item--active': item.active }"
+          :aria-label="item.title"
+          :aria-current="item.active ? 'page' : undefined"
+          @click="emit('navigate', item.to)"
+        >
+          <span class="sb-nav__glyph">
+            <SidebarGlyph
+              :icon="item.icon"
+              :size="variant === 'sheet' ? 20 : 18"
+              :active="item.active"
+            />
+          </span>
+          <span class="sb-nav__label" :aria-hidden="!expanded">{{ item.title }}</span>
+        </button>
+      </template>
+    </v-tooltip>
   </nav>
 </template>
 
@@ -86,8 +97,8 @@ const flatItems = computed<FlatNavItem[]>(() =>
 
 <style scoped>
 .sb-nav {
-  --sb-muted: rgb(var(--v-theme-on-surface), 0.58);
-  --sb-ink: rgb(var(--v-theme-on-surface), 0.9);
+  --sb-muted: var(--sb-nav-muted, rgb(var(--v-theme-on-surface), 0.58));
+  --sb-ink: var(--sb-nav-ink, rgb(var(--v-theme-on-surface), 0.9));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -103,7 +114,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
   width: 100%;
   min-height: 44px;
   padding: 0 20px;
-  border-radius: 10px;
+  border-radius: 0;
   color: var(--sb-muted);
   cursor: pointer;
   transition: color 0.14s ease;
@@ -122,13 +133,17 @@ const flatItems = computed<FlatNavItem[]>(() =>
     box-shadow 0.14s ease;
 }
 
+.sb-nav__item:hover::before {
+  background: var(--sb-nav-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
+}
+
 .sb-nav__item--active {
-  color: rgb(var(--v-theme-on-surface), 0.95);
+  color: var(--sb-ink);
 }
 
 .sb-nav__item--active::before {
-  background: rgb(var(--v-theme-primary), 0.1);
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary), 0.14);
+  background: var(--sb-nav-active-bg, rgb(var(--v-theme-primary), 0.1));
+  box-shadow: inset 0 0 0 1px var(--sb-nav-active-ring, rgb(var(--v-theme-primary), 0.14));
 }
 
 .sb-nav__item--active .sb-nav__label {
@@ -140,7 +155,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav__item:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline: 2px solid var(--sb-nav-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 
@@ -151,6 +166,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
   align-items: center;
   justify-content: center;
   width: 24px;
+  height: 24px;
   flex: 0 0 24px;
 }
 
@@ -175,9 +191,12 @@ const flatItems = computed<FlatNavItem[]>(() =>
     transform 0.12s ease 60ms;
 }
 
-/* Rail cerrado: el contenido sigue montado, pero se retrae sin soltar los iconos. */
+/* Rail cerrado: el contenido sigue montado, pero se retrae sin soltar los iconos.
+   El icono va centrado en el botón (mismo centro que marca y demás botones). */
 .sb-nav--rail:not(.sb-nav--expanded) .sb-nav__item {
   gap: 0;
+  padding-inline: 8px;
+  justify-content: center;
 }
 
 .sb-nav--rail:not(.sb-nav--expanded) .sb-nav__label {

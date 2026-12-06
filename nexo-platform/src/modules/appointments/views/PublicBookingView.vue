@@ -157,7 +157,7 @@
                   </div>
                 </div>
                 <div class="text-end">
-                  <div class="text-subtitle-2 font-weight-bold">{{ formatPrice(svc.price) }}</div>
+                  <div class="text-subtitle-2 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
                   <v-icon v-if="selectedService?.id === svc.id" size="20" class="mt-1">
                     mdi-check-circle
                   </v-icon>
@@ -303,7 +303,7 @@
                     </div>
                   </div>
                   <div class="text-subtitle-1 font-weight-bold">
-                    {{ formatPrice(selectedService?.price ?? 0) }}
+                    {{ formatPrice(selectedService?.price ?? 0, selectedService?.currency ?? 'CUP') }}
                   </div>
                 </div>
                 <v-divider />
@@ -987,8 +987,8 @@ function resetForm() {
   employeesForService.value = [];
 }
 
-function formatPrice(centavos: number): string {
-  return `$${(centavos / 100).toFixed(2)}`;
+function formatPrice(centavos: number, currency = 'CUP'): string {
+  return `$${(centavos / 100).toFixed(2)} ${currency}`;
 }
 
 function formatDate(dateStr: string): string {

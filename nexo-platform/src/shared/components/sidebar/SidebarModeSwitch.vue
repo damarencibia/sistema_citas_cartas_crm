@@ -1,6 +1,40 @@
 <template>
-  <div v-if="workspaceStore.canSwitch" class="sb-mode">
-    <div class="sb-mode__control" role="group" aria-label="Cambiar de modo">
+  <div
+    v-if="workspaceStore.canSwitch"
+    class="sb-mode"
+    :class="{ 'sb-mode--collapsed': collapsed }"
+  >
+    <v-tooltip
+      v-if="collapsed"
+      location="right"
+      :offset="12"
+      :open-delay="120"
+      :close-delay="80"
+      :text="collapsedLabel"
+    >
+      <template #activator="{ props: tooltipProps }">
+        <button
+          v-bind="tooltipProps"
+          type="button"
+          class="sb-mode__mini"
+          :class="{ 'sb-mode__mini--admin': isAdmin }"
+          :aria-label="collapsedLabel"
+          :aria-pressed="isAdmin"
+          @click="select(isAdmin ? 'work' : 'admin')"
+        >
+          <v-icon size="18" aria-hidden="true">
+            {{ isAdmin ? 'mdi-shield-account-outline' : 'mdi-briefcase-outline' }}
+          </v-icon>
+        </button>
+      </template>
+    </v-tooltip>
+
+    <div
+      v-else
+      class="sb-mode__control"
+      role="group"
+      aria-label="Cambiar de modo"
+    >
       <span
         class="sb-mode__thumb"
         :class="{ 'sb-mode__thumb--admin': isAdmin }"
@@ -37,6 +71,13 @@ import { computed } from 'vue';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 
+withDefaults(
+  defineProps<{
+    collapsed?: boolean;
+  }>(),
+  { collapsed: false },
+);
+
 const emit = defineEmits<{
   change: [mode: WorkspaceMode];
 }>();
@@ -44,6 +85,10 @@ const emit = defineEmits<{
 const workspaceStore = useWorkspaceStore();
 
 const isAdmin = computed(() => workspaceStore.mode === 'admin');
+
+const collapsedLabel = computed(() =>
+  isAdmin.value ? 'Modo Admin · cambiar a Trabajo' : 'Modo Trabajo · cambiar a Admin',
+);
 
 function select(mode: WorkspaceMode) {
   if (workspaceStore.mode === mode) return;
@@ -61,6 +106,44 @@ function select(mode: WorkspaceMode) {
   max-width: 224px;
 }
 
+.sb-mode--collapsed {
+  max-width: none;
+}
+
+.sb-mode__mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
+  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06));
+  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.95));
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.sb-mode__mini:hover {
+  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
+}
+
+.sb-mode__mini:focus-visible {
+  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
+  outline-offset: 2px;
+}
+
+.sb-mode__mini--admin {
+  color: rgb(var(--v-theme-primary));
+}
+
 .sb-mode__control {
   position: relative;
   display: flex;
@@ -68,9 +151,9 @@ function select(mode: WorkspaceMode) {
   width: 100%;
   padding: 3px;
   border-radius: 999px;
-  background: rgb(var(--v-theme-on-surface), 0.045);
+  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
   box-shadow:
-    inset 0 0 0 1px rgb(var(--v-theme-on-surface), 0.06),
+    inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06)),
     inset 0 1px 2px rgb(0, 0, 0, 0.04);
 }
 
@@ -113,7 +196,7 @@ function select(mode: WorkspaceMode) {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgb(var(--v-theme-on-surface), 0.48);
+  color: var(--sb-mode-text, rgb(var(--v-theme-on-surface), 0.48));
   font: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -126,20 +209,20 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__btn:hover {
-  color: rgb(var(--v-theme-on-surface), 0.7);
+  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
 }
 
 .sb-mode__btn:active {
-  color: rgb(var(--v-theme-on-surface), 0.85);
+  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.85));
 }
 
 .sb-mode__btn:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 
 .sb-mode__btn--active {
-  color: rgb(var(--v-theme-on-surface), 0.95);
+  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.95));
 }
 
 .sb-mode__icon {
@@ -168,7 +251,8 @@ function select(mode: WorkspaceMode) {
 @media (prefers-reduced-motion: reduce) {
   .sb-mode__thumb,
   .sb-mode__btn,
-  .sb-mode__icon {
+  .sb-mode__icon,
+  .sb-mode__mini {
     transition: none;
   }
 }

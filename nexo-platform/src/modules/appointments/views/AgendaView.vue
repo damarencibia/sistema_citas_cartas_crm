@@ -328,8 +328,18 @@ const employeeNamesById = computed<Record<string, string>>(() => {
   return map;
 });
 
+/** Rango de años navegables en la agenda (calendario, picker y tablero de equipo) */
+const AGENDA_YEAR_MIN = 2026;
+const AGENDA_YEAR_MAX = 2035;
+
+function isWithinAgendaYears(date: Date): boolean {
+  const year = date.getFullYear();
+  return year >= AGENDA_YEAR_MIN && year <= AGENDA_YEAR_MAX;
+}
+
 /** En la vista mensual, elegir un día también mueve el mes visible a su mes */
 function onSelectUnifiedDay(day: string) {
+  if (!isWithinAgendaYears(new Date(`${day}T12:00:00`))) return;
   filters.date = day;
   monthAnchor.value = day;
   if (smAndDown.value && tabKey.value === 'reservas' && !teamView.value) {
@@ -474,6 +484,7 @@ function shiftMonth(delta: number) {
   const d = new Date(`${monthAnchor.value}T12:00:00`);
   d.setDate(1);
   d.setMonth(d.getMonth() + delta);
+  if (!isWithinAgendaYears(d)) return;
   monthAnchor.value = toIsoDate(d);
 }
 
@@ -481,11 +492,13 @@ function shiftYear(delta: number) {
   const d = new Date(`${monthAnchor.value}T12:00:00`);
   d.setDate(1);
   d.setFullYear(d.getFullYear() + delta);
+  if (!isWithinAgendaYears(d)) return;
   monthAnchor.value = toIsoDate(d);
 }
 
 function goToTodayMonth() {
   const today = new Date().toISOString().split('T')[0];
+  if (!isWithinAgendaYears(new Date(`${today}T12:00:00`))) return;
   monthAnchor.value = today;
   filters.date = today;
 }
@@ -769,8 +782,8 @@ async function onRemoveExtra(extra: DailyExtra) {
 }
 
 .agenda__panel {
-  flex: 0 0 340px;
-  width: 340px;
+  flex: 0 0 304px;
+  width: 304px;
   min-height: 0;
   border-left: 1px solid rgb(var(--v-theme-on-surface), 0.12);
 }
@@ -791,7 +804,7 @@ async function onRemoveExtra(extra: DailyExtra) {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 12px 28px 0;
+  padding: 12px 16px 0 8px;
 }
 
 .agenda__employee-picker {
@@ -811,7 +824,7 @@ async function onRemoveExtra(extra: DailyExtra) {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  padding: 10px 28px 24px;
+  padding: 10px 16px 20px 8px;
   overflow: hidden;
 }
 
@@ -853,16 +866,16 @@ async function onRemoveExtra(extra: DailyExtra) {
 /* ═══ Responsive ═══ */
 @media (max-width: 1279px) {
   .agenda__panel {
-    flex-basis: 320px;
-    width: 320px;
+    flex-basis: 288px;
+    width: 288px;
   }
 
   .agenda__context {
-    padding: 10px 18px 0;
+    padding: 10px 14px 0 8px;
   }
 
   .agenda__content {
-    padding: 8px 18px 18px;
+    padding: 8px 14px 16px 8px;
   }
 }
 

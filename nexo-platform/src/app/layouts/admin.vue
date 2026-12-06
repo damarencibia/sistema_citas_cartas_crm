@@ -17,7 +17,9 @@ import NotificationDrawer from '@/modules/notifications/components/NotificationD
 
 <style scoped>
 .app-layout--rail {
-  --sb-collapsed-width: 64px;
+  --sb-collapsed-width: 56px;
+  --sb-expanded-width: 280px;
+  --sb-content-gap: 12px;
 }
 
 .app-main {
@@ -26,7 +28,7 @@ import NotificationDrawer from '@/modules/notifications/components/NotificationD
 
 @media (min-width: 960px) {
   .app-main {
-    padding-left: var(--sb-collapsed-width) !important;
+    padding-left: calc(var(--sb-collapsed-width) + var(--sb-content-gap)) !important;
   }
 }
 </style>

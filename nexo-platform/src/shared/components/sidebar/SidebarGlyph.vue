@@ -34,10 +34,10 @@ const sizePx = computed(() =>
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  color: rgb(var(--v-theme-on-surface), 0.58);
+  color: var(--sb-glyph-color, rgb(var(--v-theme-on-surface), 0.58));
 }
 
 .sb-glyph--active {
-  color: rgb(var(--v-theme-primary));
+  color: var(--sb-glyph-active, rgb(var(--v-theme-primary)));
 }
 </style>

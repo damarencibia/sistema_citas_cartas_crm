@@ -3,10 +3,12 @@
     <header class="bqp__context">
       <div class="bqp__service">
         <span
-          class="bqp__service-dot"
+          class="bqp__service-tile"
           :style="{ background: serviceColorValue }"
           aria-hidden="true"
-        />
+        >
+          <v-icon size="16" color="white">mdi-content-cut</v-icon>
+        </span>
         <span class="bqp__service-name">{{ booking.service?.name || 'Servicio' }}</span>
         <span v-if="serviceCategory" class="bqp__service-category">{{ serviceCategory }}</span>
       </div>
@@ -135,11 +137,14 @@ const serviceColorValue = computed(
   min-width: 0;
 }
 
-.bqp__service-dot {
-  width: 10px;
-  height: 10px;
+.bqp__service-tile {
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
-  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
 }
 
 .bqp__service-name {

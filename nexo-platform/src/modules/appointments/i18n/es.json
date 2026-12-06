@@ -6,7 +6,7 @@
     "edit": "Editar Servicio",
     "name": "Nombre del servicio",
     "description": "Descripción",
-    "duration": "Duración (min)",
+    "duration": "Duración aproximada (min)",
     "price": "Precio",
     "category": "Categoría",
     "employee": "Empleado",

@@ -14,13 +14,30 @@
   >
     <div class="sb-rail__inner">
       <div class="sb-rail__header">
-        <button type="button" class="sb-rail__brand" @click="emit('navigate', '/')">
-          <span class="sb-rail__brand-avatar">{{ tenantInitial }}</span>
-          <span class="sb-rail__brand-copy" :aria-hidden="!expanded">
-            <span class="sb-rail__brand-name">{{ tenantStore.tenant?.name || 'Nexo' }}</span>
-            <span class="sb-rail__brand-role">{{ authStore.userRole || 'Nexo' }}</span>
-          </span>
-        </button>
+        <v-tooltip
+          location="right"
+          :offset="12"
+          :open-delay="120"
+          :close-delay="80"
+          :disabled="expanded"
+          :text="tenantName"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <button
+              v-bind="tooltipProps"
+              type="button"
+              class="sb-rail__brand"
+              :aria-label="`${tenantName} — Inicio`"
+              @click="emit('navigate', '/')"
+            >
+              <span class="sb-rail__brand-avatar">{{ tenantInitial }}</span>
+              <span class="sb-rail__brand-copy" :aria-hidden="!expanded">
+                <span class="sb-rail__brand-name">{{ tenantName }}</span>
+                <span class="sb-rail__brand-role">{{ authStore.userRole || 'Nexo' }}</span>
+              </span>
+            </button>
+          </template>
+        </v-tooltip>
       </div>
 
       <div ref="bodyEl" class="sb-rail__body">
@@ -38,15 +55,11 @@
           @toggle-theme="emit('toggle-theme')"
           @logout="emit('logout')"
         />
-      </div>
 
-      <footer
-        v-if="workspaceStore.canSwitch"
-        class="sb-rail__mode"
-        :class="{ 'sb-rail__mode--visible': expanded }"
-      >
-        <SidebarModeSwitch @change="emit('change-mode', $event)" />
-      </footer>
+        <div v-if="workspaceStore.canSwitch" class="sb-rail__mode">
+          <SidebarModeSwitch :collapsed="!expanded" @change="emit('change-mode', $event)" />
+        </div>
+      </div>
     </div>
   </aside>
 </template>
@@ -77,11 +90,18 @@ const { modules, activeModuleKey, isActiveOption } = useSidebarNav();
 const rootEl = ref<HTMLElement | null>(null);
 const bodyEl = ref<HTMLElement | null>(null);
 const hovered = ref(false);
+
+// Entrada más pausada que antes (80ms): perdona pases rápidos sobre el borde
+// y da ventana al tooltip en colapsado. Salida 250ms: menos flicker en diagonal.
+const HOVER_EXPAND_DELAY_MS = 200;
+const HOVER_COLLAPSE_DELAY_MS = 250;
 let enterTimer: ReturnType<typeof setTimeout> | null = null;
 let leaveTimer: ReturnType<typeof setTimeout> | null = null;
 let anchorTimer: ReturnType<typeof setTimeout> | null = null;
 
 const expanded = computed(() => hovered.value);
+
+const tenantName = computed(() => tenantStore.tenant?.name?.trim() || 'Nexo');
 
 const tenantInitial = computed(() => {
   const name = tenantStore.tenant?.name?.trim();
@@ -101,10 +121,7 @@ function clearAnchorTimer() {
 }
 
 function activeNavItem(): HTMLElement | null {
-  return (
-    bodyEl.value?.querySelector<HTMLElement>('.sb-nav__item--active') ??
-    null
-  );
+  return bodyEl.value?.querySelector<HTMLElement>('.sb-nav__item--active') ?? null;
 }
 
 watch(
@@ -156,14 +173,14 @@ function collapse() {
 
 function onEnter() {
   clearTimers();
-  enterTimer = setTimeout(expand, 80);
+  enterTimer = setTimeout(expand, HOVER_EXPAND_DELAY_MS);
 }
 
 function scheduleCollapse() {
   clearTimers();
   leaveTimer = setTimeout(() => {
     hovered.value = false;
-  }, 180);
+  }, HOVER_COLLAPSE_DELAY_MS);
 }
 
 function onLeave() {
@@ -188,33 +205,58 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sb-rail {
-  --sb-inner-width: 288px;
+  /* Mismo fondo que la aplicación; textos y bordes derivados de on-background. */
+  --sb-surface: rgb(var(--v-theme-background));
+  --sb-text: rgb(var(--v-theme-on-background), 0.92);
+  --sb-text-dim: rgb(var(--v-theme-on-background), 0.56);
+  --sb-line: rgb(var(--v-theme-on-background), 0.12);
+  --sb-hover: rgb(var(--v-theme-on-background), 0.08);
+
+  /* Tokens consumidos por los componentes hijos (con fallback al tema). */
+  --sb-nav-muted: rgb(var(--v-theme-on-background), 0.64);
+  --sb-nav-ink: rgb(var(--v-theme-on-background), 0.96);
+  --sb-nav-focus: rgb(var(--v-theme-on-background), 0.8);
+  --sb-nav-hover-bg: var(--sb-hover);
+  --sb-nav-active-bg: rgb(var(--v-theme-primary), 0.18);
+  --sb-nav-active-ring: rgb(var(--v-theme-primary), 0.34);
+  --sb-glyph-color: rgb(var(--v-theme-on-background), 0.62);
+  --sb-glyph-active: rgb(var(--v-theme-primary));
+  --sb-util-color: rgb(var(--v-theme-on-background), 0.6);
+  --sb-util-hover-bg: var(--sb-hover);
+  --sb-util-active-bg: rgb(var(--v-theme-on-background), 0.12);
+  --sb-util-focus: rgb(var(--v-theme-on-background), 0.8);
+  --sb-util-badge-ring: rgb(var(--v-theme-background));
+  --sb-mode-track: rgb(var(--v-theme-on-background), 0.06);
+  --sb-mode-track-ring: rgb(var(--v-theme-on-background), 0.08);
+  --sb-mode-text: rgb(var(--v-theme-on-background), 0.45);
+  --sb-mode-text-hover: rgb(var(--v-theme-on-background), 0.7);
+  --sb-mode-text-active: rgb(var(--v-theme-on-background), 0.95);
+  --sb-mode-focus: rgb(var(--v-theme-on-background), 0.8);
+
   position: fixed;
   top: 0;
   left: 0;
   bottom: 0;
   z-index: 990;
-  width: 64px;
+  width: var(--sb-collapsed-width, 56px);
   overflow: hidden;
-  background: rgba(var(--v-theme-surface), 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 0 0 rgb(0, 0, 0, 0);
-  transition:
-    width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.2s ease;
+  /* Única delimitación del perímetro: línea fina (sin lado izquierdo, va al borde). */
+  border: 1px solid var(--sb-line);
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  background: var(--sb-surface);
+  transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .sb-rail--expanded {
-  width: var(--sb-inner-width);
-  box-shadow: 12px 0 36px rgb(0, 0, 0, 0.08);
+  width: var(--sb-expanded-width, 280px);
 }
 
 .sb-rail__inner {
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-width: 64px;
+  min-width: var(--sb-collapsed-width, 56px);
   height: 100%;
 }
 
@@ -239,59 +281,16 @@ onBeforeUnmount(() => {
 }
 
 .sb-rail__brand:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline: 2px solid var(--sb-nav-focus);
   outline-offset: -2px;
 }
 
+/* Siempre visible: en colapsado muestra el mini icono de modo; al expandir, el pill. */
 .sb-rail__mode {
-  position: relative;
   display: flex;
   flex-shrink: 0;
   justify-content: center;
-  max-height: 0;
-  padding: 0 12px;
-  overflow: hidden;
-  opacity: 0;
-  transform: translateY(6px);
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.18s ease,
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.24s;
-}
-
-.sb-rail__mode::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 20px;
-  right: 20px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(var(--v-theme-on-surface), 0.09),
-    transparent
-  );
-  pointer-events: none;
-}
-
-.sb-rail__mode--visible {
-  max-height: 96px;
-  padding: 14px 12px 16px;
-  opacity: 1;
-  transform: translateY(0);
-  visibility: visible;
-  pointer-events: auto;
-  transition:
-    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.18s ease,
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s;
+  padding: 8px 12px 14px;
 }
 
 .sb-rail__brand-avatar {
@@ -301,9 +300,9 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border: 1px solid rgb(var(--v-theme-primary), 0.18);
+  border: 1px solid rgb(var(--v-theme-primary), 0.38);
   border-radius: 10px;
-  background: rgb(var(--v-theme-primary), 0.08);
+  background: rgb(var(--v-theme-primary), 0.18);
   color: rgb(var(--v-theme-primary));
   font-size: 16px;
   font-weight: 700;
@@ -323,6 +322,10 @@ onBeforeUnmount(() => {
     max-width 0.18s ease,
     opacity 0.12s ease 60ms,
     transform 0.12s ease 60ms;
+}
+
+.sb-rail--collapsed .sb-rail__header {
+  padding-inline: 12px;
 }
 
 .sb-rail--collapsed .sb-rail__brand {
@@ -347,7 +350,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: rgb(var(--v-theme-on-surface), 0.9);
+  color: var(--sb-text);
 }
 
 .sb-rail__brand-role {
@@ -356,7 +359,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface), 0.42);
+  color: var(--sb-text-dim);
 }
 
 .sb-rail__body {
@@ -364,14 +367,11 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 0;
+  /* Lista única continua: módulos, utilities y switch en el mismo scroll. */
+  padding: 12px 0 0;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
-}
-
-.sb-rail__body .sb-utilities {
-  margin-top: 2px;
 }
 
 .sb-rail__body::-webkit-scrollbar {

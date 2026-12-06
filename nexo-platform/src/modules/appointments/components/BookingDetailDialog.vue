@@ -4,7 +4,7 @@
     :inline="inline"
     title="Detalle de la cita"
     :meta="detailMeta"
-    :width="760"
+    force-fullscreen
     @close="emit('close')"
   >
     <div class="bdd">
@@ -31,7 +31,7 @@
       </nav>
 
       <div v-if="booking" :key="activeTab" class="bdd__scroll">
-        <div class="bdd__panel">
+        <div class="bdd__panel" :class="{ 'bdd__panel--queue': activeTab === 'queue' }">
           <BookingDetailOverview
             v-if="activeTab === 'detail'"
             :booking="booking"
@@ -133,7 +133,7 @@ watch(
   align-items: stretch;
   gap: 24px;
   flex-shrink: 0;
-  padding: 0 24px;
+  padding: 0 28px;
   border-bottom: 1px solid var(--bdd-line);
   overflow-x: auto;
   scrollbar-width: none;
@@ -149,7 +149,7 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 50px;
+  min-height: 44px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: rgb(var(--v-theme-on-surface), 0.5);
@@ -162,6 +162,7 @@ watch(
   transition:
     color 0.12s ease,
     border-color 0.12s ease;
+  line-height: 1.4;
 }
 
 .bdd__step:focus-visible {
@@ -202,9 +203,12 @@ watch(
 
 .bdd__panel {
   width: 100%;
-  max-width: 760px;
+  padding: 24px 28px 28px;
+}
+
+.bdd__panel--queue {
+  max-width: 980px;
   margin: 0 auto;
-  padding: 22px 24px 28px;
 }
 
 .bdd__empty {

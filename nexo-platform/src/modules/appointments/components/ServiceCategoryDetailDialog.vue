@@ -33,7 +33,7 @@
               v-for="service in emp.services"
               :key="service.id"
               :title="service.name"
-              :subtitle="`${service.duration_minutes} min · ${formatPrice(service.price)}`"
+              :subtitle="`${service.duration_minutes} min · ${formatPrice(service.price, service.currency)}`"
             >
               <template #prepend>
                 <div class="color-dot" :style="{ backgroundColor: service.color }" />
@@ -126,8 +126,8 @@ watch(
   { immediate: true },
 );
 
-function formatPrice(centavos: number): string {
-  return `$${(centavos / 100).toFixed(2)}`;
+function formatPrice(centavos: number, currency = 'CUP'): string {
+  return `$${(centavos / 100).toFixed(2)} ${currency}`;
 }
 </script>
 

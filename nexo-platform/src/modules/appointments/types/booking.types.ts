@@ -1,4 +1,5 @@
 import type { BaseEntity } from '@/shared/types';
+import type { ServiceCurrency } from './service.types';
 
 export type BookingStatus =
   | 'confirmed'
@@ -40,6 +41,7 @@ export interface Booking extends BaseEntity {
     duration_minutes: number;
     color: string;
     price?: number;
+    currency?: ServiceCurrency;
     category?: { name: string } | null;
   };
   employee?: { first_name: string; last_name: string; color: string };
@@ -299,7 +301,13 @@ export interface DailyExtra {
   service_id: string | null;
   notes: string | null;
   created_at: string;
-  service?: { name: string; duration_minutes: number; color: string; price?: number };
+  service?: {
+    name: string;
+    duration_minutes: number;
+    color: string;
+    price?: number;
+    currency?: ServiceCurrency;
+  };
 }
 
 export interface CreateDailyExtraDTO {

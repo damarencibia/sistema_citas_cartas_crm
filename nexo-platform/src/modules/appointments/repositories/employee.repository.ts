@@ -37,7 +37,11 @@ export const employeeRepository = {
     return (data ?? [])
       .map((row: any) => row.service)
       .filter((s: any) => s && !s.deleted_at)
-      .map((s: any) => ({ ...s, category_name: s.category?.name ?? '' }));
+      .map((s: any) => ({
+        ...s,
+        currency: s.currency === 'USD' ? 'USD' : 'CUP',
+        category_name: s.category?.name ?? '',
+      }));
   },
 
   async getCategoriesByEmployee(employeeId: string): Promise<Employee['categories']> {

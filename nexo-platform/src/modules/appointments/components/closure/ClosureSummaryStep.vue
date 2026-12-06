@@ -2,7 +2,23 @@
   <section class="csum" aria-labelledby="closure-summary-title">
     <div class="csum__receipt">
       <span id="closure-summary-title" class="csum__kicker">Total del día</span>
-      <div class="csum__total">{{ formatCurrency(totalRevenue) }}</div>
+      <div
+        v-if="totalEntries.length > 1"
+        class="csum__total-grouped"
+      >
+        <span
+          v-for="[currency, cents] in totalEntries"
+          :key="currency"
+        >
+          {{ formatCurrency(cents, currency) }}
+        </span>
+      </div>
+      <div
+        v-else
+        class="csum__total"
+      >
+        {{ singleTotalLabel }}
+      </div>
       <p class="csum__meta">
         {{ summary.totalAttended }} atendidos
         · {{ summary.total }} programadas
@@ -23,11 +39,11 @@
       <div class="csum__ledger">
         <div class="csum__row">
           <span>Ingresos por programadas</span>
-          <strong>{{ formatCurrency(revenueScheduled) }}</strong>
+          <strong>{{ formatCurrencyTotals(revenueScheduledByCurrency) }}</strong>
         </div>
         <div class="csum__row">
           <span>Ingresos por extras</span>
-          <strong>{{ formatCurrency(revenueExtras) }}</strong>
+          <strong>{{ formatCurrencyTotals(revenueExtrasByCurrency) }}</strong>
         </div>
       </div>
     </div>
@@ -52,10 +68,10 @@
           <span class="csum__service-name">
             {{ row.name }}
             <span class="csum__service-detail">
-              {{ row.count }} × {{ formatCurrency(row.unitPrice) }}
+              {{ row.count }} × {{ formatCurrency(row.unitPrice, row.currency) }}
             </span>
           </span>
-          <strong class="csum__service-amount">{{ formatCurrency(row.amount) }}</strong>
+          <strong class="csum__service-amount">{{ formatCurrency(row.amount, row.currency) }}</strong>
         </div>
       </div>
     </div>
@@ -64,16 +80,26 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { formatCurrency } from '@/shared/utils/format';
-import type { ClosureSummary, ServiceBreakdownRow } from './types';
+import { formatCurrency, formatCurrencyTotals } from '@/shared/utils/format';
+import type { ServiceCurrency } from '../../types/service.types';
+import type { ClosureSummary, CurrencyTotals, ServiceBreakdownRow } from './types';
 
 const props = defineProps<{
   summary: ClosureSummary;
-  revenueScheduled: number;
-  revenueExtras: number;
-  totalRevenue: number;
+  revenueScheduledByCurrency: CurrencyTotals;
+  revenueExtrasByCurrency: CurrencyTotals;
+  totalRevenueByCurrency: CurrencyTotals;
   serviceBreakdown: ServiceBreakdownRow[];
 }>();
+
+const totalEntries = computed(
+  () => Object.entries(props.totalRevenueByCurrency) as [ServiceCurrency, number][],
+);
+
+const singleTotalLabel = computed(() => {
+  const [currency, cents] = totalEntries.value[0] ?? ['CUP', 0];
+  return formatCurrency(cents, currency);
+});
 
 const kpis = computed(() => [
   { label: 'Programadas', value: props.summary.total },
@@ -107,6 +133,18 @@ const kpis = computed(() => [
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--closure-ink, rgb(var(--v-theme-on-surface), 0.92));
+}
+
+.csum__total-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--closure-ink, rgb(var(--v-theme-on-surface), 0.92));
 }

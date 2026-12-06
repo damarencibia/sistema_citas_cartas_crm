@@ -62,62 +62,8 @@ CREATE POLICY schedules_write ON schedules
     )
   );
 
--- Descansos de un horario: misma regla que el horario al que pertenecen.
-DROP POLICY IF EXISTS schedule_breaks_tenant_isolation ON schedule_breaks;
-DROP POLICY IF EXISTS schedule_breaks_select ON schedule_breaks;
-DROP POLICY IF EXISTS schedule_breaks_write ON schedule_breaks;
-
-CREATE POLICY schedule_breaks_select ON schedule_breaks
-  FOR SELECT TO authenticated
-  USING (
-    schedule_id IN (
-      SELECT id FROM schedules
-      WHERE tenant_id = (auth.jwt() -> 'app_metadata' ->> 'tenant_id')::uuid
-    )
-  );
-
-CREATE POLICY schedule_breaks_write ON schedule_breaks
-  FOR ALL TO authenticated
-  USING (
-    schedule_id IN (
-      SELECT id FROM schedules
-      WHERE tenant_id = (auth.jwt() -> 'app_metadata' ->> 'tenant_id')::uuid
-        AND (
-          (
-            employee_id IS NULL
-            AND (auth.jwt() -> 'app_metadata' ->> 'role') IN ('owner', 'admin')
-          )
-          OR employee_id IN (
-            SELECT e.id
-            FROM employees e
-            JOIN users u ON u.id = e.user_id
-            WHERE e.tenant_id = (auth.jwt() -> 'app_metadata' ->> 'tenant_id')::uuid
-              AND e.deleted_at IS NULL
-              AND u.supabase_user_id = auth.uid()
-          )
-        )
-    )
-  )
-  WITH CHECK (
-    schedule_id IN (
-      SELECT id FROM schedules
-      WHERE tenant_id = (auth.jwt() -> 'app_metadata' ->> 'tenant_id')::uuid
-        AND (
-          (
-            employee_id IS NULL
-            AND (auth.jwt() -> 'app_metadata' ->> 'role') IN ('owner', 'admin')
-          )
-          OR employee_id IN (
-            SELECT e.id
-            FROM employees e
-            JOIN users u ON u.id = e.user_id
-            WHERE e.tenant_id = (auth.jwt() -> 'app_metadata' ->> 'tenant_id')::uuid
-              AND e.deleted_at IS NULL
-              AND u.supabase_user_id = auth.uid()
-          )
-        )
-    )
-  );
+-- Nota: schedule_breaks se elimino en 20260101000023 (reemplazada por huecos multi-turno);
+-- no recrear politicas sobre una tabla que ya no existe.
 
 -- -------------------------------------------------------------
 -- 2. Excepciones: lectura para el tenant, escritura solo del

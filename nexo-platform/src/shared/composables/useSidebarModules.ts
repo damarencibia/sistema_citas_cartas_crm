@@ -31,13 +31,6 @@ export interface BreadcrumbItem {
 
 const AGENDA_ADMIN_OPTIONS: SidebarOption[] = [
   {
-    title: 'Equipo',
-    icon: 'mdi-view-column',
-    to: '/appointments/agenda?tab=reservas&vista=equipo',
-    tab: 'reservas',
-    vista: 'equipo',
-  },
-  {
     title: 'Reservas',
     icon: 'mdi-clipboard-text-outline',
     to: '/appointments/agenda?tab=reservas',
@@ -145,7 +138,7 @@ export function useSidebarModules() {
         key: 'agenda',
         title: 'Agenda',
         icon: 'mdi-calendar-outline',
-        to: '/appointments/agenda?tab=reservas&vista=equipo',
+        to: '/appointments/agenda?tab=reservas',
         options: AGENDA_ADMIN_OPTIONS,
       });
     }

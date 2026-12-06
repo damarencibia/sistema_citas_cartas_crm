@@ -53,7 +53,7 @@
       <div class="ca__confirm">
         <p class="ca__confirm-copy">
           {{ summary.total }} programadas · {{ summary.totalAttended }} atendidos ·
-          {{ formatCurrency(totalRevenue) }}
+          {{ formatCurrencyTotals(totalRevenueByCurrency) }}
         </p>
         <div class="ca__confirm-actions">
           <button
@@ -105,12 +105,12 @@
 </template>
 
 <script setup lang="ts">
-import { formatCurrency, formatDate } from '@/shared/utils/format';
-import type { ClosureSummary } from './types';
+import { formatCurrencyTotals, formatDate } from '@/shared/utils/format';
+import type { ClosureSummary, CurrencyTotals } from './types';
 
 defineProps<{
   summary: ClosureSummary;
-  totalRevenue: number;
+  totalRevenueByCurrency: CurrencyTotals;
   date: string;
   closed: boolean;
   isFutureDate: boolean;

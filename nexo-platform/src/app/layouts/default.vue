@@ -14,8 +14,8 @@
           class="mb-4"
           closable
         >
-          Tu contraseña actual fue asignada por el administrador de tu negocio.
-          Por seguridad, cámbiala en
+          Tu contraseña actual fue asignada por el administrador de tu negocio. Por seguridad,
+          cámbiala en
           <RouterLink to="/settings/account" class="font-weight-medium">Mi Cuenta</RouterLink>.
         </v-alert>
         <router-view v-slot="{ Component }">
@@ -60,12 +60,23 @@ watch(immersive, (active) => {
   if (active) uiStore.sidebar = false;
 });
 
-const { visible, title, message, danger: dialogDanger, confirmText: dialogConfirmText, cancelText: dialogCancelText, onConfirm, onCancel } = useConfirm();
+const {
+  visible,
+  title,
+  message,
+  danger: dialogDanger,
+  confirmText: dialogConfirmText,
+  cancelText: dialogCancelText,
+  onConfirm,
+  onCancel,
+} = useConfirm();
 </script>
 
 <style scoped>
 .app-layout--rail {
-  --sb-collapsed-width: 64px;
+  --sb-collapsed-width: 56px;
+  --sb-expanded-width: 280px;
+  --sb-content-gap: 12px;
 }
 
 .app-main {
@@ -75,7 +86,7 @@ const { visible, title, message, danger: dialogDanger, confirmText: dialogConfir
 /* El rail colapsado reserva su ancho; al expandirse solapa sin mover este main. */
 @media (min-width: 960px) {
   .app-main {
-    padding-left: var(--sb-collapsed-width) !important;
+    padding-left: calc(var(--sb-collapsed-width) + var(--sb-content-gap)) !important;
   }
 }
 

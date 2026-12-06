@@ -68,7 +68,7 @@ export const bookingRepository = {
     let query = supabase
       .from(TABLE)
       .select(
-        '*, service:service_id(name, duration_minutes, color, price, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
+        '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
       )
       .is('deleted_at', null)
       .not('status', 'eq', 'cancelled')
@@ -97,7 +97,7 @@ export const bookingRepository = {
     const { data, error } = await supabase
       .from(TABLE)
       .select(
-        '*, service:service_id(name, duration_minutes, color, price, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
+        '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
       )
       .eq('id', id)
       .single();
@@ -513,7 +513,7 @@ export const bookingRepository = {
     const { data, error } = await supabase
       .from(TABLE)
       .select(
-        '*, service:service_id(name, duration_minutes, color, price, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
+        '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
       )
       .eq('employee_id', employeeId)
       .eq('date', date)
@@ -683,7 +683,7 @@ export const bookingRepository = {
     const { data, error } = await (supabase as any)
       .from('waitlist')
       .select(
-        '*, service:service_id(name, duration_minutes, color, price, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
+        '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
       )
       .eq('offer_token', token)
       .single();

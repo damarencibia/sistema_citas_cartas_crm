@@ -7,59 +7,114 @@
     }"
   >
     <div class="sb-utilities__actions">
-      <button
-        type="button"
-        class="sb-utilities__item"
-        :aria-label="expanded ? undefined : 'Notificaciones'"
-        :aria-expanded="uiStore.notificationsOpen"
-        @click="uiStore.notificationsOpen = !uiStore.notificationsOpen"
+      <v-tooltip
+        location="right"
+        :offset="12"
+        :open-delay="120"
+        :close-delay="80"
+        :disabled="variant === 'sheet' || expanded"
+        :text="notificationStore.hasUnread ? 'Notificaciones (sin leer)' : 'Notificaciones'"
       >
-        <span class="sb-utilities__icon">
-          <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-bell-outline</v-icon>
-          <span v-if="notificationStore.hasUnread" class="sb-utilities__unread" aria-hidden="true" />
-        </span>
-        <span class="sb-utilities__label" :aria-hidden="!expanded">Notificaciones</span>
-      </button>
+        <template #activator="{ props: tooltipProps }">
+          <button
+            v-bind="tooltipProps"
+            type="button"
+            class="sb-utilities__item"
+            :aria-label="expanded ? undefined : 'Notificaciones'"
+            :aria-expanded="uiStore.notificationsOpen"
+            @click="uiStore.notificationsOpen = !uiStore.notificationsOpen"
+          >
+            <span class="sb-utilities__icon">
+              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-bell-outline</v-icon>
+              <span
+                v-if="notificationStore.hasUnread"
+                class="sb-utilities__unread"
+                aria-hidden="true"
+              />
+            </span>
+            <span class="sb-utilities__label" :aria-hidden="!expanded">Notificaciones</span>
+          </button>
+        </template>
+      </v-tooltip>
 
-      <button
-        type="button"
-        class="sb-utilities__item"
-        :aria-label="expanded ? undefined : 'Cambiar tema'"
-        @click="emit('toggle-theme')"
+      <v-tooltip
+        location="right"
+        :offset="12"
+        :open-delay="120"
+        :close-delay="80"
+        :disabled="variant === 'sheet' || expanded"
+        :text="uiStore.theme === 'light' ? 'Tema oscuro' : 'Tema claro'"
       >
-        <span class="sb-utilities__icon">
-          <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">
-            {{ uiStore.theme === 'light' ? 'mdi-weather-night' : 'mdi-weather-sunny' }}
-          </v-icon>
-        </span>
-        <span class="sb-utilities__label" :aria-hidden="!expanded">
-          {{ uiStore.theme === 'light' ? 'Tema oscuro' : 'Tema claro' }}
-        </span>
-      </button>
+        <template #activator="{ props: tooltipProps }">
+          <button
+            v-bind="tooltipProps"
+            type="button"
+            class="sb-utilities__item"
+            :aria-label="expanded ? undefined : 'Cambiar tema'"
+            @click="emit('toggle-theme')"
+          >
+            <span class="sb-utilities__icon">
+              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">
+                {{ uiStore.theme === 'light' ? 'mdi-weather-night' : 'mdi-weather-sunny' }}
+              </v-icon>
+            </span>
+            <span class="sb-utilities__label" :aria-hidden="!expanded">
+              {{ uiStore.theme === 'light' ? 'Tema oscuro' : 'Tema claro' }}
+            </span>
+          </button>
+        </template>
+      </v-tooltip>
 
-      <button
-        type="button"
-        class="sb-utilities__item"
-        :aria-label="expanded ? undefined : 'Mi Cuenta'"
-        @click="emit('navigate', '/settings/account')"
+      <v-tooltip
+        location="right"
+        :offset="12"
+        :open-delay="120"
+        :close-delay="80"
+        :disabled="variant === 'sheet' || expanded"
+        text="Mi Cuenta"
       >
-        <span class="sb-utilities__icon">
-          <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-account-circle-outline</v-icon>
-        </span>
-        <span class="sb-utilities__label" :aria-hidden="!expanded">Mi Cuenta</span>
-      </button>
+        <template #activator="{ props: tooltipProps }">
+          <button
+            v-bind="tooltipProps"
+            type="button"
+            class="sb-utilities__item"
+            :aria-label="expanded ? undefined : 'Mi Cuenta'"
+            @click="emit('navigate', '/settings/account')"
+          >
+            <span class="sb-utilities__icon">
+              <v-icon
+                :size="variant === 'sheet' ? 20 : 18"
+                aria-hidden="true"
+              >mdi-account-circle-outline</v-icon>
+            </span>
+            <span class="sb-utilities__label" :aria-hidden="!expanded">Mi Cuenta</span>
+          </button>
+        </template>
+      </v-tooltip>
 
-      <button
-        type="button"
-        class="sb-utilities__item"
-        :aria-label="expanded ? undefined : 'Cerrar sesión'"
-        @click="emit('logout')"
+      <v-tooltip
+        location="right"
+        :offset="12"
+        :open-delay="120"
+        :close-delay="80"
+        :disabled="variant === 'sheet' || expanded"
+        text="Cerrar sesión"
       >
-        <span class="sb-utilities__icon">
-          <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-logout</v-icon>
-        </span>
-        <span class="sb-utilities__label" :aria-hidden="!expanded">Cerrar sesión</span>
-      </button>
+        <template #activator="{ props: tooltipProps }">
+          <button
+            v-bind="tooltipProps"
+            type="button"
+            class="sb-utilities__item"
+            :aria-label="expanded ? undefined : 'Cerrar sesión'"
+            @click="emit('logout')"
+          >
+            <span class="sb-utilities__icon">
+              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-logout</v-icon>
+            </span>
+            <span class="sb-utilities__label" :aria-hidden="!expanded">Cerrar sesión</span>
+          </button>
+        </template>
+      </v-tooltip>
     </div>
   </div>
 </template>
@@ -109,18 +164,24 @@ const notificationStore = useNotificationStore();
   width: 100%;
   min-height: 44px;
   padding: 0 20px;
-  border-radius: 10px;
-  color: rgb(var(--v-theme-on-surface), 0.56);
+  border-radius: 0;
+  color: var(--sb-util-color, rgb(var(--v-theme-on-surface), 0.56));
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.sb-utilities__item:hover {
+  background: var(--sb-util-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
 }
 
 .sb-utilities__item:active {
-  background: rgb(var(--v-theme-on-surface), 0.07);
+  background: var(--sb-util-active-bg, rgb(var(--v-theme-on-surface), 0.07));
 }
 
 .sb-utilities__item:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline: 2px solid var(--sb-util-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 
@@ -140,8 +201,7 @@ const notificationStore = useNotificationStore();
   right: 3px;
   width: 5px;
   height: 5px;
-  border: 1px solid rgb(var(--v-theme-surface));
-  border-radius: 50%;
+  border: 1px solid var(--sb-util-badge-ring, rgb(var(--v-theme-surface)));
   background: rgb(var(--v-theme-error));
 }
 
@@ -164,6 +224,8 @@ const notificationStore = useNotificationStore();
 
 .sb-utilities:not(.sb-utilities--expanded) .sb-utilities__item {
   gap: 0;
+  padding-inline: 8px;
+  justify-content: center;
 }
 
 .sb-utilities:not(.sb-utilities--expanded) .sb-utilities__label {
@@ -171,7 +233,10 @@ const notificationStore = useNotificationStore();
   opacity: 0;
   transform: translateX(-4px);
   pointer-events: none;
-  transition: max-width 0.14s ease, opacity 0.08s ease, transform 0.08s ease;
+  transition:
+    max-width 0.14s ease,
+    opacity 0.08s ease,
+    transform 0.08s ease;
 }
 
 .sb-utilities--sheet .sb-utilities__item {

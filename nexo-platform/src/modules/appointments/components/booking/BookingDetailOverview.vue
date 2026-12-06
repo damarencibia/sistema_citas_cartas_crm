@@ -4,10 +4,12 @@
       <div class="bdo__hero-top">
         <div class="bdo__service">
           <span
-            class="bdo__service-dot"
+            class="bdo__service-tile"
             :style="{ background: serviceColorValue }"
             aria-hidden="true"
-          />
+          >
+            <v-icon size="20" color="white">mdi-content-cut</v-icon>
+          </span>
           <div class="bdo__service-copy">
             <span class="bdo__kicker">Servicio</span>
             <h2 class="bdo__service-name">{{ booking.service?.name || 'Servicio' }}</h2>
@@ -18,141 +20,146 @@
         </div>
 
         <span v-if="statusLabel" class="bdo__seal" :class="`bdo__seal--${statusTone}`">
-          <span class="bdo__seal-dot" aria-hidden="true" />
+          <v-icon size="13" aria-hidden="true">{{ statusIcon }}</v-icon>
           {{ statusLabel }}
         </span>
       </div>
 
       <div class="bdo__when">
-        <span class="bdo__date">{{ dateLine }}</span>
-        <div class="bdo__time-row">
-          <span class="bdo__time">{{ timeRange }}</span>
-          <span v-if="durationLabel" class="bdo__duration">{{ durationLabel }}</span>
+        <div class="bdo__when-main">
+          <span class="bdo__date">{{ dateLine }}</span>
+          <div class="bdo__time-row">
+            <span class="bdo__time">{{ timeRange }}</span>
+            <span v-if="durationLabel" class="bdo__duration">{{ durationLabel }}</span>
+          </div>
         </div>
-      </div>
 
-      <div class="bdo__meta">
-        <span v-if="reservedOn">Reservado el {{ reservedOn }}</span>
-        <template v-if="reservedOn && employeeName">
-          <span class="bdo__meta-sep" aria-hidden="true">·</span>
-        </template>
-        <span v-if="employeeName">Atiende {{ employeeName }}</span>
-        <template v-if="(reservedOn || employeeName) && participantLabel">
-          <span class="bdo__meta-sep" aria-hidden="true">·</span>
-        </template>
-        <span v-if="participantLabel">{{ participantLabel }}</span>
+        <div class="bdo__meta">
+          <span v-if="reservedOn">Reservado el {{ reservedOn }}</span>
+          <template v-if="reservedOn && employeeName">
+            <span class="bdo__meta-sep" aria-hidden="true">·</span>
+          </template>
+          <span v-if="employeeName">Atiende {{ employeeName }}</span>
+          <template v-if="(reservedOn || employeeName) && participantLabel">
+            <span class="bdo__meta-sep" aria-hidden="true">·</span>
+          </template>
+          <span v-if="participantLabel">{{ participantLabel }}</span>
+        </div>
       </div>
     </header>
 
-    <div class="bdo__grid">
-      <section class="bdo__section" aria-labelledby="booking-detail-appointment">
-        <span id="booking-detail-appointment" class="bdo__kicker">Cita</span>
-        <div class="bdo__rows">
-          <div class="bdo__row">
-            <span class="bdo__row-label">Categoría</span>
-            <span class="bdo__row-value">{{ serviceCategory || 'Sin categoría' }}</span>
+    <div class="bdo__layout">
+      <div class="bdo__main">
+        <section class="bdo__section" aria-labelledby="booking-detail-appointment">
+          <span id="booking-detail-appointment" class="bdo__kicker">Cita</span>
+          <div class="bdo__rows">
+            <div class="bdo__row">
+              <span class="bdo__row-label">Categoría</span>
+              <span class="bdo__row-value">{{ serviceCategory || 'Sin categoría' }}</span>
+            </div>
+            <div class="bdo__row">
+              <span class="bdo__row-label">Precio</span>
+              <span class="bdo__row-value bdo__num">{{ servicePrice }}</span>
+            </div>
+            <div class="bdo__row">
+              <span class="bdo__row-label">Duración</span>
+              <span class="bdo__row-value bdo__num">{{ durationLabel || '—' }}</span>
+            </div>
+            <div class="bdo__row">
+              <span class="bdo__row-label">Origen</span>
+              <span class="bdo__row-value">{{ sourceLabel }}</span>
+            </div>
           </div>
-          <div class="bdo__row">
-            <span class="bdo__row-label">Precio</span>
-            <span class="bdo__row-value bdo__num">{{ servicePrice }}</span>
-          </div>
-          <div class="bdo__row">
-            <span class="bdo__row-label">Duración</span>
-            <span class="bdo__row-value bdo__num">{{ durationLabel || '—' }}</span>
-          </div>
-          <div class="bdo__row">
-            <span class="bdo__row-label">Origen</span>
-            <span class="bdo__row-value">{{ sourceLabel }}</span>
-          </div>
+        </section>
+
+        <div v-if="booking.notes" class="bdo__note">
+          <span class="bdo__kicker">Notas</span>
+          <p>{{ booking.notes }}</p>
         </div>
-      </section>
 
-      <section class="bdo__section" aria-labelledby="booking-detail-client">
-        <span id="booking-detail-client" class="bdo__kicker">Cliente</span>
-        <div class="bdo__rows">
-          <div class="bdo__row">
-            <span class="bdo__row-label">Nombre</span>
-            <span class="bdo__row-value">{{ booking.customer_name || 'Sin nombre' }}</span>
-          </div>
-          <div class="bdo__row">
-            <span class="bdo__row-label">Teléfono</span>
-            <a v-if="hasPhone" class="bdo__row-value bdo__link" :href="telUrl">
-              {{ booking.customer_phone }}
-            </a>
-            <span v-else class="bdo__row-value bdo__muted">Sin teléfono</span>
-          </div>
-          <div class="bdo__row">
-            <span class="bdo__row-label">Email</span>
-            <a
-              v-if="booking.customer_email"
-              class="bdo__row-value bdo__link"
-              :href="`mailto:${booking.customer_email}`"
-            >
-              {{ booking.customer_email }}
-            </a>
-            <span v-else class="bdo__row-value bdo__muted">Sin email</span>
-          </div>
+        <div v-if="booking.cancellation_reason" class="bdo__note bdo__note--cancelled">
+          <span class="bdo__kicker">Motivo de cancelación</span>
+          <p>{{ booking.cancellation_reason }}</p>
         </div>
-      </section>
-    </div>
-
-    <div v-if="booking.notes" class="bdo__note">
-      <span class="bdo__kicker">Notas</span>
-      <p>{{ booking.notes }}</p>
-    </div>
-
-    <div v-if="booking.cancellation_reason" class="bdo__note bdo__note--cancelled">
-      <span class="bdo__kicker">Motivo de cancelación</span>
-      <p>{{ booking.cancellation_reason }}</p>
-    </div>
-
-    <div v-if="hasWhatsapp || hasPhone || booking.customer_email" class="bdo__contacts">
-      <a
-        v-if="hasWhatsapp"
-        :href="whatsappUrl"
-        class="bdo__contact"
-        target="_blank"
-        rel="noopener"
-      >
-        <v-icon size="18" aria-hidden="true">mdi-whatsapp</v-icon>
-        WhatsApp
-      </a>
-      <a v-if="hasPhone" :href="telUrl" class="bdo__contact">
-        <v-icon size="18" aria-hidden="true">mdi-phone-outline</v-icon>
-        Llamar
-      </a>
-      <a
-        v-if="booking.customer_email"
-        :href="`mailto:${booking.customer_email}`"
-        class="bdo__contact"
-      >
-        <v-icon size="18" aria-hidden="true">mdi-email-outline</v-icon>
-        Correo
-      </a>
-    </div>
-
-    <div v-if="canCancel" class="bdo__danger">
-      <div class="bdo__danger-copy">
-        <span class="bdo__kicker">Cancelación</span>
-        <p>Anula la cita y define qué pasa con el horario.</p>
       </div>
-      <button
-        v-if="!cancelOpen"
-        type="button"
-        class="bdo__danger-btn"
-        @click="openCancel"
-      >
-        <v-icon size="16" aria-hidden="true">mdi-calendar-remove-outline</v-icon>
-        Cancelar turno
-      </button>
-    </div>
+      <aside class="bdo__aside">
+        <section class="bdo__section" aria-labelledby="booking-detail-client">
+          <span id="booking-detail-client" class="bdo__kicker">Cliente</span>
+          <div class="bdo__rows">
+            <div class="bdo__row">
+              <span class="bdo__row-label">Nombre</span>
+              <span class="bdo__row-value">{{ booking.customer_name || 'Sin nombre' }}</span>
+            </div>
+            <div class="bdo__row">
+              <span class="bdo__row-label">Teléfono</span>
+              <span v-if="hasPhone" class="bdo__row-value">
+                {{ booking.customer_phone }}
+              </span>
+              <span v-else class="bdo__row-value bdo__muted">Sin teléfono</span>
+            </div>
+            <div class="bdo__row">
+              <span class="bdo__row-label">Email</span>
+              <a
+                v-if="booking.customer_email"
+                class="bdo__row-value bdo__link"
+                :href="`mailto:${booking.customer_email}`"
+              >
+                {{ booking.customer_email }}
+              </a>
+              <span v-else class="bdo__row-value bdo__muted">Sin email</span>
+            </div>
+          </div>
+        </section>
 
-    <div v-if="cancelOpen" ref="cancelPanelEl">
-      <BookingCancelPanel
-        :booking="booking"
-        @close="cancelOpen = false"
-        @confirm="onCancelConfirm"
-      />
+        <div v-if="hasWhatsapp || hasPhone || booking.customer_email" class="bdo__contacts">
+          <a
+            v-if="hasWhatsapp"
+            :href="whatsappUrl"
+            class="bdo__contact"
+            target="_blank"
+            rel="noopener"
+          >
+            <v-icon size="18" aria-hidden="true">mdi-whatsapp</v-icon>
+            WhatsApp
+          </a>
+          <a v-if="hasPhone" :href="telUrl" class="bdo__contact bdo__contact--call">
+            <v-icon size="18" aria-hidden="true">mdi-phone-outline</v-icon>
+            Llamar
+          </a>
+          <a
+            v-if="booking.customer_email"
+            :href="`mailto:${booking.customer_email}`"
+            class="bdo__contact"
+          >
+            <v-icon size="18" aria-hidden="true">mdi-email-outline</v-icon>
+            Correo
+          </a>
+        </div>
+
+        <div v-if="canCancel" class="bdo__danger">
+          <div class="bdo__danger-copy">
+            <span class="bdo__kicker">Cancelación</span>
+            <p>Anula la cita y define qué pasa con el horario.</p>
+          </div>
+          <button
+            v-if="!cancelOpen"
+            type="button"
+            class="bdo__danger-btn"
+            @click="openCancel"
+          >
+            <v-icon size="16" aria-hidden="true">mdi-calendar-remove-outline</v-icon>
+            Cancelar turno
+          </button>
+        </div>
+
+        <div v-if="cancelOpen" ref="cancelPanelEl">
+          <BookingCancelPanel
+            :booking="booking"
+            @close="cancelOpen = false"
+            @confirm="onCancelConfirm"
+          />
+        </div>
+      </aside>
     </div>
   </section>
 </template>
@@ -213,7 +220,7 @@ const reservedOn = computed(() => {
 
 const servicePrice = computed(() => {
   const price = props.booking.service?.price;
-  return price == null ? '—' : formatCurrency(price);
+  return price == null ? '—' : formatCurrency(price, props.booking.service?.currency ?? 'CUP');
 });
 
 const serviceColorValue = computed(
@@ -246,7 +253,7 @@ const statusTone = computed(() => {
   const tones: Record<string, string> = {
     confirmed: 'success',
     in_progress: 'info',
-    completed: 'neutral',
+    completed: 'success',
     no_show: 'error',
     cancelled: 'error',
     pending_approval: 'warning',
@@ -258,13 +265,24 @@ const statusLabel = computed(() => {
   const labels: Record<string, string> = {
     confirmed: 'Confirmada',
     in_progress: 'En curso',
-    completed: 'Completada',
+    completed: 'Atendida',
     no_show: 'No asistió',
     cancelled: 'Cancelada',
-    pending_approval: 'Pendiente de aprobación',
+    pending_approval: 'Por aprobar',
   };
   return labels[props.booking.status] ?? props.booking.status ?? '';
 });
+
+const statusIcons: Record<string, string> = {
+  confirmed: 'mdi-check-circle',
+  in_progress: 'mdi-progress-clock',
+  completed: 'mdi-check-all',
+  no_show: 'mdi-cancel',
+  cancelled: 'mdi-close-circle',
+  pending_approval: 'mdi-clock-alert',
+};
+
+const statusIcon = computed(() => statusIcons[props.booking.status] ?? 'mdi-information-outline');
 
 const whatsappUrl = computed<string | undefined>(() => {
   if (!props.booking.whatsapp_consent) return undefined;
@@ -342,12 +360,14 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   min-width: 0;
 }
 
-.bdo__service-dot {
-  width: 10px;
-  height: 10px;
+.bdo__service-tile {
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
-  margin-top: 4px;
-  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
 }
 
 .bdo__service-copy {
@@ -380,45 +400,67 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  min-height: 24px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 10px;
   border: 1px solid var(--bdo-line);
-  border-radius: 4px;
-  font-size: 9px;
+  border-radius: 999px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--bdo-soft);
   white-space: nowrap;
 }
 
-.bdo__seal-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-on-surface), 0.35);
+.bdo__seal--success {
+  border-color: rgb(var(--v-theme-success), 0.45);
 }
 
-.bdo__seal--success .bdo__seal-dot {
-  background: rgb(var(--v-theme-success));
+.bdo__seal--success .v-icon {
+  color: rgb(var(--v-theme-success));
 }
 
-.bdo__seal--info .bdo__seal-dot {
-  background: rgb(var(--v-theme-info));
+.bdo__seal--neutral .v-icon {
+  color: var(--bdo-muted);
 }
 
-.bdo__seal--warning .bdo__seal-dot {
-  background: rgb(var(--v-theme-warning));
+.bdo__seal--info {
+  border-color: rgb(var(--v-theme-info), 0.45);
 }
 
-.bdo__seal--error .bdo__seal-dot {
-  background: rgb(var(--v-theme-error));
+.bdo__seal--info .v-icon {
+  color: rgb(var(--v-theme-info));
+}
+
+.bdo__seal--warning {
+  border-color: rgb(var(--v-theme-warning), 0.45);
+}
+
+.bdo__seal--warning .v-icon {
+  color: rgb(var(--v-theme-warning));
+}
+
+.bdo__seal--error {
+  border-color: rgb(var(--v-theme-error), 0.45);
+}
+
+.bdo__seal--error .v-icon {
+  color: rgb(var(--v-theme-error));
 }
 
 .bdo__when {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  flex-wrap: wrap;
+}
+
+.bdo__when-main {
+  display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .bdo__date {
@@ -469,10 +511,27 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   color: rgb(var(--v-theme-on-surface), 0.3);
 }
 
-.bdo__grid {
+.bdo__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 720px) minmax(300px, 400px);
+  justify-content: space-between;
+  align-items: stretch;
+}
+
+.bdo__main {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+
+.bdo__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+  border-left: 1px solid var(--bdo-line);
+  padding-left: 36px;
 }
 
 .bdo__section {
@@ -564,12 +623,13 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
 
 .bdo__contacts {
   display: flex;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .bdo__contact {
   display: inline-flex;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -584,6 +644,12 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   text-decoration: none;
   text-transform: uppercase;
   transition: background-color 0.12s ease;
+}
+
+@media (pointer: fine) {
+  .bdo__contact--call {
+    display: none;
+  }
 }
 
 .bdo__contact:active {
@@ -602,6 +668,7 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   gap: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--bdo-line);
+  margin-top: auto;
 }
 
 .bdo__danger-copy {
@@ -646,29 +713,34 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   outline-offset: 2px;
 }
 
+@media (max-width: 1024px) {
+  .bdo__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bdo__aside {
+    border-left: 0;
+    border-top: 1px solid var(--bdo-line);
+    padding-left: 0;
+    padding-top: 24px;
+  }
+
+  .bdo__danger {
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 620px) {
   .bdo__hero-top {
     flex-direction: column;
     gap: 10px;
   }
 
-  .bdo__grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
-  }
 
   .bdo__time {
     font-size: 26px;
   }
 
-  .bdo__contacts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .bdo__contact {
-    width: 100%;
-  }
 
   .bdo__danger {
     flex-direction: column;
@@ -680,11 +752,6 @@ function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
   }
 }
 
-@media (max-width: 360px) {
-  .bdo__contacts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .bdo__contact {

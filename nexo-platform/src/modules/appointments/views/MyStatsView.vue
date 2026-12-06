@@ -118,6 +118,7 @@ import { useAuthStore } from '@/shared/stores/auth.store';
 import { useEmployeeStore } from '../stores/employee.store';
 import { bookingRepository } from '../repositories/booking.repository';
 import type { Booking } from '../types/booking.types';
+import { formatCurrencyTotals } from '@/shared/utils/format';
 
 const authStore = useAuthStore();
 const employeeStore = useEmployeeStore();
@@ -165,12 +166,17 @@ const cards = computed<StatCard[]>(() => {
   const list = periodBookings.value;
   const done = list.filter((b) => b.status === 'completed');
   const noShow = list.filter((b) => b.status === 'no_show');
-  const income = done.reduce((sum, b) => sum + (b.service?.price ?? 0), 0);
+  const incomeByCurrency: Partial<Record<string, number>> = {};
+  for (const b of done) {
+    if (!b.service) continue;
+    const currency = b.service.currency ?? 'CUP';
+    incomeByCurrency[currency] = (incomeByCurrency[currency] ?? 0) + (b.service.price ?? 0);
+  }
   const attended = done.length + noShow.length;
   const pending = list.filter((b) => b.status === 'pending_approval').length;
   return [
     { title: 'Citas completadas', value: String(done.length), icon: 'mdi-calendar-check-outline', color: 'success' },
-    { title: 'Ingresos', value: `$${(income / 100).toFixed(2)}`, icon: 'mdi-cash-multiple', color: 'primary' },
+    { title: 'Ingresos', value: formatCurrencyTotals(incomeByCurrency), icon: 'mdi-cash-multiple', color: 'primary' },
     {
       title: 'Tasa de asistencia',
       value: attended > 0 ? `${Math.round((done.length * 100) / attended)}%` : '—',
