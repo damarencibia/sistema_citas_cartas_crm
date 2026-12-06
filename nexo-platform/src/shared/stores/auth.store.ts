@@ -39,10 +39,19 @@ export const useAuthStore = defineStore('auth', {
       }
       this.isLoading = false;
 
-      supabase.auth.onAuthStateChange(async (_event, session) => {
+      // IMPORTANTE: signInWithPassword() espera (await) a que terminen los
+      // callbacks de onAuthStateChange antes de resolver. Si el callback hace
+      // await de una query a Supabase (fetchProfile) y esa query se demora en
+      // la red del celular, el sign-in nunca resuelve y el botón de login
+      // queda girando para siempre. Por eso acá solo se fija la sesión de
+      // forma síncrona y el perfil se carga diferido, fuera del callback.
+      supabase.auth.onAuthStateChange((_event, session) => {
         this.session = session;
         if (session?.user) {
-          await this.fetchProfile(session.user.id);
+          const userId = session.user.id;
+          setTimeout(() => {
+            void this.fetchProfile(userId);
+          }, 0);
         } else {
           this.user = null;
         }
@@ -50,12 +59,24 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async fetchProfile(supabaseUserId: string) {
-      const { data } = await supabase
-        .from('users')
-        .select('*')
-        .eq('supabase_user_id', supabaseUserId)
-        .single();
-      if (data) this.user = data;
+      // Acotada a 10s y no fatal: si el perfil tarda (red móvil), el login ya
+      // tiene sesión válida y puede seguir; el listener diferido reintenta
+      // cargar el perfil. Nunca debe dejar esperando a quien llama.
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const { data } = await supabase
+          .from('users')
+          .select('*')
+          .eq('supabase_user_id', supabaseUserId)
+          .abortSignal(controller.signal)
+          .single();
+        if (data) this.user = data;
+      } catch {
+        // timeout o error de red: el perfil se carga en un próximo intento.
+      } finally {
+        clearTimeout(timeoutId);
+      }
     },
 
     async login(email: string, password: string) {
