@@ -1,7 +1,8 @@
 <template>
   <v-dialog
     :model-value="modelValue"
-    fullscreen
+    :fullscreen="!mdAndUp"
+    max-width="920"
     transition="dialog-bottom-transition"
     @update:model-value="onDialogUpdate"
   >
@@ -21,7 +22,7 @@
         />
       </div>
 
-      <div class="qrc__body">
+      <div class="qrc__body" :class="{ 'qrc__body--poster': view !== 'scan' }">
         <!-- Cartel de cierre -->
         <template v-if="view === 'success' || view === 'already'">
           <div class="qrc__poster" :class="`qrc__poster--${view}`">
@@ -80,136 +81,144 @@
 
         <!-- Escaneo -->
         <template v-else>
-          <div class="qrc__frame">
-            <video
-              ref="videoRef"
-              class="qrc__video"
-              autoplay
-              muted
-              playsinline
-            />
-            <span class="qrc__guide" aria-hidden="true">
-              <span class="qrc__corner qrc__corner--tl" />
-              <span class="qrc__corner qrc__corner--tr" />
-              <span class="qrc__corner qrc__corner--bl" />
-              <span class="qrc__corner qrc__corner--br" />
-              <span v-if="cameraActive && !processing" class="qrc__scanline" />
-            </span>
-
-            <div
-              v-if="cameraActive && !processing"
-              class="qrc__status-chip"
-              aria-hidden="true"
-            >
-              <v-icon size="16">mdi-qrcode</v-icon>
-              <span>Apunta al código del cliente</span>
-            </div>
-
-            <div v-if="!cameraActive && !cameraError" class="qrc__frame-overlay">
-              <v-progress-circular indeterminate size="36" width="3" />
-              <span>Iniciando cámara…</span>
-            </div>
-
-            <div v-else-if="cameraError" class="qrc__frame-overlay qrc__frame-overlay--error">
-              <span class="qrc__error-icon">
-                <v-icon
-                  size="30"
-                  color="error"
-                  aria-hidden="true"
-                >
-                  mdi-camera-off-outline
-                </v-icon>
+          <div class="qrc__scan">
+            <div class="qrc__frame">
+              <video
+                ref="videoRef"
+                class="qrc__video"
+                autoplay
+                muted
+                playsinline
+              />
+              <span class="qrc__guide" aria-hidden="true">
+                <span class="qrc__corner qrc__corner--tl" />
+                <span class="qrc__corner qrc__corner--tr" />
+                <span class="qrc__corner qrc__corner--bl" />
+                <span class="qrc__corner qrc__corner--br" />
+                <span v-if="cameraActive && !processing" class="qrc__scanline" />
               </span>
-              <p class="qrc__camera-error">{{ cameraError }}</p>
-              <v-btn
-                size="small"
-                variant="tonal"
-                prepend-icon="mdi-refresh"
-                @click="startCamera"
-              >
-                Reintentar
-              </v-btn>
+
+              <div v-if="cameraActive && !processing" class="qrc__status-chip" aria-hidden="true">
+                <v-icon size="16">mdi-qrcode</v-icon>
+                <span>Apunta al código del cliente</span>
+              </div>
+
+              <div v-if="!cameraActive && !cameraError" class="qrc__frame-overlay">
+                <v-progress-circular indeterminate size="36" width="3" />
+                <span>Iniciando cámara…</span>
+              </div>
+
+              <div v-else-if="cameraError" class="qrc__frame-overlay qrc__frame-overlay--error">
+                <span class="qrc__error-icon">
+                  <v-icon size="30" color="error" aria-hidden="true">
+                    mdi-camera-off-outline
+                  </v-icon>
+                </span>
+                <p class="qrc__camera-error">{{ cameraError }}</p>
+                <v-btn
+                  size="small"
+                  variant="tonal"
+                  prepend-icon="mdi-refresh"
+                  @click="startCamera"
+                >
+                  Reintentar
+                </v-btn>
+              </div>
+
+              <div v-if="processing" class="qrc__frame-overlay qrc__frame-overlay--processing">
+                <v-progress-circular
+                  indeterminate
+                  size="40"
+                  width="3"
+                  color="primary"
+                />
+                <span>Cerrando cita…</span>
+              </div>
+
+              <div v-if="errorMsg && !processing" class="qrc__error-chip" role="alert">
+                <v-icon size="18" aria-hidden="true">mdi-alert-circle</v-icon>
+                <span class="qrc__error-chip-text">{{ errorMsg }}</span>
+                <button
+                  type="button"
+                  class="qrc__error-chip-close"
+                  aria-label="Descartar mensaje"
+                  @click="errorMsg = null"
+                >
+                  <v-icon size="16" aria-hidden="true">mdi-close</v-icon>
+                </button>
+              </div>
             </div>
 
-            <div v-if="processing" class="qrc__frame-overlay qrc__frame-overlay--processing">
-              <v-progress-circular
-                indeterminate
-                size="40"
-                width="3"
-                color="primary"
-              />
-              <span>Cerrando cita…</span>
+            <div class="qrc__side">
+              <div v-if="cameraActive" class="qrc__controls">
+                <v-btn
+                  class="qrc__ctrl-btn"
+                  variant="tonal"
+                  size="small"
+                  :color="torchOn ? 'primary' : undefined"
+                  :prepend-icon="torchOn ? 'mdi-flashlight-off' : 'mdi-flashlight'"
+                  :disabled="!supportsTorch"
+                  @click="toggleTorch"
+                >
+                  {{ torchOn ? 'Linterna no' : 'Linterna' }}
+                </v-btn>
+                <v-btn
+                  v-if="hasMultipleCameras"
+                  class="qrc__ctrl-btn"
+                  variant="tonal"
+                  size="small"
+                  prepend-icon="mdi-cameraswitch"
+                  @click="switchCamera"
+                >
+                  Cambiar cámara
+                </v-btn>
+              </div>
+
+              <div class="qrc__manual">
+                <button
+                  type="button"
+                  class="qrc__manual-toggle"
+                  :aria-expanded="manualOpen"
+                  @click="manualOpen = !manualOpen"
+                >
+                  <v-icon size="18" aria-hidden="true">mdi-keyboard-outline</v-icon>
+                  <span class="qrc__manual-label">¿Sin cámara? Ingresa el código</span>
+                  <v-icon size="18" aria-hidden="true" class="qrc__manual-chevron">
+                    {{ manualOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+                  </v-icon>
+                </button>
+                <div v-if="manualOpen" class="qrc__manual-body">
+                  <p class="qrc__manual-desc">
+                    Está en el QR del cliente: podés dictarlo o pegarlo acá.
+                  </p>
+                  <form class="qrc__manual-form" @submit.prevent="submitManual">
+                    <v-text-field
+                      v-model="manualCode"
+                      class="qrc__manual-input"
+                      density="comfortable"
+                      variant="outlined"
+                      hide-details
+                      placeholder="Código de la cita"
+                      autocomplete="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      :disabled="processing"
+                    />
+                    <v-btn
+                      type="submit"
+                      color="primary"
+                      variant="flat"
+                      size="large"
+                      prepend-icon="mdi-qrcode"
+                      :loading="processing"
+                      :disabled="!manualCode.trim()"
+                    >
+                      Cerrar cita
+                    </v-btn>
+                  </form>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div v-if="cameraActive" class="qrc__controls">
-            <v-btn
-              class="qrc__ctrl-btn"
-              variant="tonal"
-              size="small"
-              :color="torchOn ? 'primary' : undefined"
-              :prepend-icon="torchOn ? 'mdi-flashlight-off' : 'mdi-flashlight'"
-              :disabled="!supportsTorch"
-              @click="toggleTorch"
-            >
-              {{ torchOn ? 'Linterna no' : 'Linterna' }}
-            </v-btn>
-            <v-btn
-              v-if="hasMultipleCameras"
-              class="qrc__ctrl-btn"
-              variant="tonal"
-              size="small"
-              prepend-icon="mdi-cameraswitch"
-              @click="switchCamera"
-            >
-              Cambiar cámara
-            </v-btn>
-          </div>
-
-          <v-alert
-            v-if="errorMsg"
-            type="error"
-            variant="tonal"
-            density="comfortable"
-            class="qrc__alert"
-            closable
-            @click:close="errorMsg = null"
-          >
-            {{ errorMsg }}
-          </v-alert>
-
-          <div class="qrc__manual">
-            <div class="qrc__manual-head">
-              <v-icon size="18" aria-hidden="true">mdi-keyboard-outline</v-icon>
-              <span class="qrc__manual-label">¿Sin cámara? Ingresa el código</span>
-            </div>
-            <p class="qrc__manual-desc">
-              Está en el QR del cliente: podés dictarlo o pegarlo acá.
-            </p>
-            <form class="qrc__manual-form" @submit.prevent="submitManual">
-              <v-text-field
-                v-model="manualCode"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                placeholder="Código de la cita"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-                :disabled="processing"
-              />
-              <v-btn
-                type="submit"
-                color="primary"
-                variant="flat"
-                size="large"
-                prepend-icon="mdi-qrcode"
-                :loading="processing"
-                :disabled="!manualCode.trim()"
-              >
-                Cerrar cita
-              </v-btn>
-            </form>
           </div>
         </template>
       </div>
@@ -221,6 +230,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { useBookingStore } from '../stores/booking.store';
 import { parseQrPayload } from '../utils/qr';
 import { formatDate } from '@/shared/utils/format';
@@ -238,6 +248,7 @@ const emit = defineEmits<{
 type ScannerView = 'scan' | 'success' | 'already';
 
 const bookingStore = useBookingStore();
+const { mdAndUp } = useDisplay();
 
 const view = ref<ScannerView>('scan');
 const result = ref<QrCloseResult | null>(null);
@@ -246,6 +257,7 @@ const errorMsg = ref<string | null>(null);
 const cameraError = ref<string | null>(null);
 const cameraActive = ref(false);
 const manualCode = ref('');
+const manualOpen = ref(false);
 const torchOn = ref(false);
 const supportsTorch = ref(false);
 const hasMultipleCameras = ref(false);
@@ -287,6 +299,9 @@ function resetState() {
   errorMsg.value = null;
   cameraError.value = null;
   manualCode.value = '';
+  // En pantallas bajas el ingreso manual arranca colapsado para no
+  // tapar el encuadre; en altas/desktop queda abierto.
+  manualOpen.value = window.innerHeight >= 720;
   torchOn.value = false;
 }
 
@@ -523,7 +538,7 @@ onUnmounted(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 14px 16px 22px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 16px 22px;
   border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.08);
   flex-shrink: 0;
 }
@@ -558,20 +573,44 @@ onUnmounted(() => {
 
 .qrc__body {
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden;
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
+.qrc__body--poster {
+  overflow-y: auto;
+  justify-content: center;
+}
+
+/* Vista de escaneo: columna sin scroll en móvil (el encuadre absorbe
+   el espacio libre; controles e ingreso manual quedan fijos abajo). */
+.qrc__scan {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qrc__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
 .qrc__frame {
   position: relative;
-  aspect-ratio: 4 / 3;
-  max-height: 54dvh;
+  flex: 1 1 auto;
+  min-height: 170px;
   border-radius: 24px;
   overflow: hidden;
   background: #000;
@@ -731,12 +770,43 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-.qrc__alert {
-  flex-shrink: 0;
+/* Error como chip sobre el video: no empuja el layout. */
+.qrc__error-chip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: color-mix(in srgb, rgb(var(--v-theme-error)) 88%, black);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
 }
 
-.qrc__alert.v-alert {
-  border-radius: 14px;
+.qrc__error-chip-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.qrc__error-chip-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  cursor: pointer;
 }
 
 .qrc__manual {
@@ -750,16 +820,33 @@ onUnmounted(() => {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.06);
 }
 
-.qrc__manual-head {
-  display: inline-flex;
+.qrc__manual-toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
   gap: 8px;
-  color: rgb(var(--v-theme-on-surface), 0.8);
+  width: 100%;
+  min-height: 40px;
+  color: rgb(var(--v-theme-on-surface), 0.82);
+  cursor: pointer;
 }
 
 .qrc__manual-label {
   font-size: 13px;
   font-weight: 700;
+}
+
+.qrc__manual-chevron {
+  margin-left: auto;
+  color: rgb(var(--v-theme-on-surface), 0.55);
+}
+
+.qrc__manual-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 .qrc__manual-desc {
@@ -769,20 +856,33 @@ onUnmounted(() => {
   color: rgb(var(--v-theme-on-surface), 0.6);
 }
 
+/* Input y botón a todo el ancho, apilados: el código es largo
+   (48 caracteres) y necesita una línea completa para leerse/pegar. */
 .qrc__manual-form {
   display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-items: flex-start;
 }
 
-.qrc__manual-form .v-text-field {
-  flex: 1;
-  min-width: 0;
+.qrc__manual-input {
+  width: 100%;
+}
+
+.qrc__manual-input :deep(.v-field) {
+  min-height: 56px;
+  border-radius: 14px;
+}
+
+.qrc__manual-input :deep(input) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  letter-spacing: 0.02em;
 }
 
 .qrc__manual-form .v-btn {
+  width: 100%;
   border-radius: 999px;
-  min-height: 48px;
+  min-height: 52px;
   font-weight: 700;
 }
 
@@ -910,6 +1010,60 @@ onUnmounted(() => {
 
   .qrc__manual-form .v-btn {
     width: 100%;
+  }
+}
+
+/* Horizontal apaisado (celular acostado): cámara a la izquierda,
+   controles/manual en riel derecho con scroll propio. */
+@media (min-width: 600px) and (max-height: 540px) {
+  .qrc__body {
+    max-width: none;
+  }
+
+  .qrc__scan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+    gap: 16px;
+  }
+
+  .qrc__frame {
+    flex: none;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .qrc__side {
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+}
+
+/* Desktop: diálogo centrado (no fullscreen) en dos columnas. */
+@media (min-width: 960px) {
+  .qrc {
+    max-height: 92dvh;
+  }
+
+  .qrc__body {
+    max-width: none;
+  }
+
+  .qrc__scan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .qrc__frame {
+    flex: none;
+    min-height: 340px;
+  }
+
+  .qrc__side {
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 2px;
   }
 }
 </style>

@@ -90,15 +90,6 @@
 
         <button
           type="button"
-          class="ca__ghost ca__scan"
-          :disabled="saving"
-          @click="emit('scanQr')"
-        >
-          <v-icon size="17" aria-hidden="true">mdi-qrcode-scan</v-icon>
-          Escanear QR del cliente
-        </button>
-        <button
-          type="button"
           class="ca__primary ca__primary--wide"
           :disabled="saving"
           @click="canClose ? emit('requestClose') : emit('reviewPending')"
@@ -137,7 +128,6 @@ const emit = defineEmits<{
   cancelReopen: [];
   confirmReopen: [];
   reviewPending: [];
-  scanQr: [];
 }>();
 </script>
 
@@ -224,12 +214,6 @@ const emit = defineEmits<{
 .ca__primary:disabled {
   opacity: 0.3;
   cursor: not-allowed;
-}
-
-.ca__scan {
-  width: 100%;
-  justify-content: center;
-  min-height: 48px;
 }
 
 .ca__ghost {

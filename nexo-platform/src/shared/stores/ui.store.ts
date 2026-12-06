@@ -12,6 +12,8 @@ interface UiStoreState {
   globalLoading: boolean;
   snackbar: Snackbar;
   notificationsOpen: boolean;
+  /** Apertura del escáner QR solicitada desde fuera de Agenda (dock móvil). */
+  qrScannerOpen: boolean;
 }
 
 const THEME_STORAGE_KEY = 'nexo-theme';
@@ -44,9 +46,13 @@ export const useUiStore = defineStore('ui', {
     globalLoading: false,
     snackbar: { visible: false, message: '', color: 'info' },
     notificationsOpen: false,
+    qrScannerOpen: false,
   }),
 
   actions: {
+    setQrScannerOpen(open: boolean) {
+      this.qrScannerOpen = open;
+    },
     initTheme() {
       this.theme = detectInitialTheme();
       persistTheme(this.theme);

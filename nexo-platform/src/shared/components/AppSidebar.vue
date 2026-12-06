@@ -9,13 +9,15 @@
 
   <SidebarMobileDock
     v-else
-    :items="primaryModules"
+    :items="dockItems"
     :active-key="activeModuleKey"
-    :has-more="hasMore"
+    :has-more="dockHasMore"
     :has-hidden-active="hasHiddenActive"
     :expanded="uiStore.sidebar"
+    :show-qr-action="showQrAction"
     @navigate="go"
     @more="uiStore.sidebar = true"
+    @scan-qr="uiStore.setQrScannerOpen(true)"
   />
 
   <SidebarMobileSheet
@@ -48,10 +50,24 @@ const route = useRoute();
 const router = useRouter();
 const { smAndDown } = useDisplay();
 
-const { primaryModules, activeModuleKey, hasMore } = useSidebarNav();
+const { modules, primaryModules, activeModuleKey } = useSidebarNav();
+
+/**
+ * En Agenda el dock suma el botón central de escaneo: hay lugar para 3 módulos.
+ * El QR es solo del modo Trabajo (empleado); en Administrador no se muestra.
+ */
+const showQrAction = computed(() => route.name === 'agenda' && workspaceStore.isWorkMode);
+
+const dockItems = computed(() =>
+  showQrAction.value ? primaryModules.value.slice(0, 3) : primaryModules.value,
+);
+
+const dockHasMore = computed(() => modules.value.length > dockItems.value.length);
 
 const hasHiddenActive = computed(
-  () => hasMore.value && !primaryModules.value.some((module) => module.key === activeModuleKey.value),
+  () =>
+    dockHasMore.value &&
+    !dockItems.value.some((module) => module.key === activeModuleKey.value),
 );
 
 function go(to: string) {

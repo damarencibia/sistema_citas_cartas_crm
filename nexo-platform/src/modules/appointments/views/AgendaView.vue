@@ -88,6 +88,7 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :show-scan-qr="workspaceStore.isWorkMode"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
@@ -139,7 +140,6 @@
           @remove-extra="onRemoveExtra"
           @closure-changed="onClosureChanged"
           @close-dialog="closeClosure()"
-          @scan-qr="showQrScanner = true"
         />
       </DetailDialog>
 
@@ -153,6 +153,7 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :show-scan-qr="workspaceStore.isWorkMode"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
@@ -197,12 +198,10 @@
           @remove-extra="onRemoveExtra"
           @closure-changed="onClosureChanged"
           @close-dialog="closeClosure()"
-          @scan-qr="showQrScanner = true"
         />
       </DetailDialog>
     </template>
 
-    <FloatingScanButton @tap="showQrScanner = true" />
     <QrCloseDialog v-model="showQrScanner" @closed="onQrClosed" />
   </div>
 </template>
@@ -219,7 +218,6 @@ import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
 import DailyClosureDialog from '../components/DailyClosureDialog.vue';
 import QrCloseDialog from '../components/QrCloseDialog.vue';
-import FloatingScanButton from '../components/FloatingScanButton.vue';
 import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
 import BinarySwitch from '@/shared/components/BinarySwitch.vue';
 import DetailDialog from '../components/DetailDialog.vue';
@@ -264,6 +262,16 @@ const dayDialogOpen = ref(false);
 const showDetail = ref(false);
 const showClosure = ref(false);
 const showQrScanner = ref(false);
+// Apertura del escáner desde el dock móvil (AppSidebar) vía ui.store.
+watch(
+  () => uiStore.qrScannerOpen,
+  (open) => {
+    if (open && !showQrScanner.value) showQrScanner.value = true;
+  },
+);
+watch(showQrScanner, (open) => {
+  if (!open && uiStore.qrScannerOpen) uiStore.setQrScannerOpen(false);
+});
 const dayClosed = ref(false);
 const selectedBooking = ref<Booking | null>(null);
 const closurePanelRef = ref<InstanceType<typeof DailyClosureDialog> | null>(null);
