@@ -11,6 +11,11 @@ type Tenant = Omit<Database['public']['Tables']['tenants']['Row'], 'modules' | '
 interface TenantStoreState {
   tenant: Tenant | null;
   isLoading: boolean;
+  // Secuencia de fetches: solo la respuesta más reciente puede escribir el
+  // estado. Sin esto, dos cargas concurrentes (p. ej. bootstrap del tenant A
+  // y una página pública del tenant B) se pisaban según quién respondiera
+  // último, mezclando negocio/datos entre tenants.
+  fetchSeq: number;
 }
 
 /**
@@ -30,6 +35,7 @@ export const useTenantStore = defineStore('tenant', {
   state: (): TenantStoreState => ({
     tenant: null,
     isLoading: false,
+    fetchSeq: 0,
   }),
 
   getters: {
@@ -55,30 +61,81 @@ export const useTenantStore = defineStore('tenant', {
   },
 
   actions: {
-    async fetchTenant(tenantId: string) {
-      this.isLoading = true;
-      const { data } = await supabase.from('tenants').select('*').eq('id', tenantId).single();
-      if (data) {
-        this.tenant = data as unknown as Tenant;
-        applyTenantTheme({
-          primary: customBrandColor(data.primary_color),
-          secondary: customBrandColor(data.secondary_color),
-        });
-      }
+    /** Vacía el tenant activo (logout / cambio de cuenta) e invalida fetches en vuelo. */
+    clearTenant() {
+      this.fetchSeq++;
+      this.tenant = null;
       this.isLoading = false;
+      applyTenantTheme({ primary: '#FC4C13', secondary: '#808080' });
+    },
+
+    async fetchTenant(tenantId: string) {
+      const seq = ++this.fetchSeq;
+      this.isLoading = true;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const { data } = await supabase
+          .from('tenants')
+          .select('*')
+          .eq('id', tenantId)
+          .abortSignal(controller.signal)
+          .maybeSingle();
+        if (seq !== this.fetchSeq) return;
+        if (data) {
+          this.tenant = data as unknown as Tenant;
+          applyTenantTheme({
+            primary: customBrandColor(data.primary_color),
+            secondary: customBrandColor(data.secondary_color),
+          });
+        } else if (this.tenant && this.tenant.id !== tenantId) {
+          // No se pudo cargar el tenant pedido: nunca conservar el anterior
+          // (mostraría el negocio/datos de otro tenant).
+          this.clearTenant();
+          return;
+        }
+      } catch {
+        if (seq === this.fetchSeq && this.tenant && this.tenant.id !== tenantId) {
+          this.clearTenant();
+          return;
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (seq === this.fetchSeq) this.isLoading = false;
+      }
     },
 
     async fetchTenantBySlug(slug: string) {
+      const seq = ++this.fetchSeq;
       this.isLoading = true;
-      const { data } = await supabase.from('tenants').select('*').eq('slug', slug).single();
-      if (data) {
-        this.tenant = data as unknown as Tenant;
-        applyTenantTheme({
-          primary: customBrandColor(data.primary_color),
-          secondary: customBrandColor(data.secondary_color),
-        });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const { data } = await supabase
+          .from('tenants')
+          .select('*')
+          .eq('slug', slug)
+          .abortSignal(controller.signal)
+          .maybeSingle();
+        if (seq !== this.fetchSeq) return this.tenant;
+        if (data) {
+          this.tenant = data as unknown as Tenant;
+          applyTenantTheme({
+            primary: customBrandColor(data.primary_color),
+            secondary: customBrandColor(data.secondary_color),
+          });
+        } else if (this.tenant && this.tenant.slug !== slug) {
+          this.clearTenant();
+          return this.tenant;
+        }
+      } catch {
+        if (seq === this.fetchSeq && this.tenant && this.tenant.slug !== slug) {
+          this.clearTenant();
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (seq === this.fetchSeq) this.isLoading = false;
       }
-      this.isLoading = false;
       return this.tenant;
     },
 

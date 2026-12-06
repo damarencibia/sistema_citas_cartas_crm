@@ -116,6 +116,17 @@ export const useAuthStore = defineStore('auth', {
       if (data.user) {
         await this.fetchProfile(data.user.id);
       }
+      // Cargar el negocio de ESTA cuenta antes de navegar. Sin esto, el
+      // tenantStore conserva el negocio de la sesión anterior (o de una
+      // página pública visitada) y la UI mezcla nombre/datos de otro tenant.
+      const tenantId = this.user?.tenant_id;
+      if (tenantId) {
+        const { useTenantStore } = await import('@/shared/stores/tenant.store');
+        const tenantStore = useTenantStore();
+        if (!tenantStore.tenant || tenantStore.tenant.id !== tenantId) {
+          await tenantStore.fetchTenant(tenantId);
+        }
+      }
       return data;
     },
 
@@ -143,6 +154,14 @@ export const useAuthStore = defineStore('auth', {
         if (authData.session.user) {
           await this.fetchProfile(authData.session.user.id);
         }
+        const tenantId = this.user?.tenant_id;
+        if (tenantId) {
+          const { useTenantStore } = await import('@/shared/stores/tenant.store');
+          const tenantStore = useTenantStore();
+          if (!tenantStore.tenant || tenantStore.tenant.id !== tenantId) {
+            await tenantStore.fetchTenant(tenantId);
+          }
+        }
       }
       return authData;
     },
@@ -151,6 +170,14 @@ export const useAuthStore = defineStore('auth', {
       await supabase.auth.signOut();
       this.user = null;
       this.session = null;
+      // Sin esto, el negocio de esta cuenta sigue visible/dando scope a las
+      // vistas hasta que la próxima sesión lo reemplace (mezcla de tenants).
+      try {
+        const { useTenantStore } = await import('@/shared/stores/tenant.store');
+        useTenantStore().clearTenant();
+      } catch {
+        // El tenant se recarga en el próximo login/bootstrap.
+      }
     },
 
     async sendPasswordReset(email: string) {

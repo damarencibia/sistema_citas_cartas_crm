@@ -17,6 +17,19 @@ export async function authGuard(to: RouteLocationNormalized) {
   if (to.meta.guest && authStore.isAuthenticated) {
     return { name: 'dashboard' };
   }
+
+  // Consistencia de tenant en rutas protegidas: el tenant activo debe ser el
+  // del perfil de la sesión. Esto cubre el tenant remanente de una cuenta
+  // anterior o de una página pública (fetchTenantBySlug escribe el mismo
+  // store), que si no se mezclaba con los datos de esta sesión.
+  const profileTenantId = authStore.user?.tenant_id;
+  if (to.meta.requiresAuth && authStore.isAuthenticated && profileTenantId) {
+    const { useTenantStore } = await import('@/shared/stores/tenant.store');
+    const tenantStore = useTenantStore();
+    if (!tenantStore.tenant || tenantStore.tenant.id !== profileTenantId) {
+      await tenantStore.fetchTenant(profileTenantId);
+    }
+  }
 }
 
 export async function roleGuard(to: RouteLocationNormalized) {
