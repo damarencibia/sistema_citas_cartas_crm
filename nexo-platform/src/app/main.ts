@@ -9,7 +9,61 @@ import { useTenantStore } from '@/shared/stores/tenant.store';
 import '@mdi/font/css/materialdesignicons.css';
 import '@/assets/styles/main.scss';
 
+/**
+ * Ciclo de actualización de la PWA.
+ *
+ * El SW hace skipWaiting()+clients.claim(): cuando llega una versión nueva,
+ * toma control de la página QUE YA ESTÁ ABIERTA sin recargarla. Los chunks
+ * perezosos (vistas) que se pidan después ya son de la versión nueva,
+ * mezclados con el código viejo en memoria (version skew: "la app se
+ * marea", vistas y datos inconsistentes tras un deploy).
+ *
+ * Por eso: ante el primer `controllerchange` (había un SW anterior) se
+ * recarga UNA vez para correr un bundle consistente. También se recarga si
+ * un chunk precargado falla (vite:preloadError, señal de skew), y se chequea
+ * `registration.update()` cada hora y al volver el foco a la app, porque el
+ * navegador por sí solo limita esas comprobaciones.
+ */
+function setupPwaUpdates() {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  const RELOAD_GUARD_KEY = 'nexo:pwa-reload-at';
+  let reloading = false;
+  const reloadOnce = () => {
+    if (reloading) return;
+    reloading = true;
+    const last = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) ?? 0);
+    if (Date.now() - last < 30_000) return;
+    sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+    window.location.reload();
+  };
+
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      // Primera instalación: no hay versión mezclada, no recargar.
+      hadController = true;
+      return;
+    }
+    reloadOnce();
+  });
+
+  window.addEventListener('vite:preloadError', reloadOnce);
+
+  const checkForUpdate = () => {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.update())
+      .catch(() => undefined);
+  };
+  setInterval(checkForUpdate, 60 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate();
+  });
+}
+
 async function bootstrap() {
+  setupPwaUpdates();
   const app = createApp(App);
 
   app.use(createPinia());

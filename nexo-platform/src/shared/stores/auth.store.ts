@@ -47,16 +47,15 @@ export const useAuthStore = defineStore('auth', {
       // forma síncrona y el perfil se carga diferido, fuera del callback.
       supabase.auth.onAuthStateChange((event, session) => {
         console.warn('[auth] evento', event, 'sesion', !!session);
-        // Un fallo transitorio de red al refrescar el token no debe borrar la
-        // sesión vigente en el store: gotrue reintenta el refresh y, si la
-        // sesión persistida sigue siendo válida, el guard la recupera con
-        // restoreSession(). Borrarla acá expulsaba al login en la navegación
-        // siguiente (síntoma: "al tocar un módulo me vuelve al login").
-        if (event === 'TOKEN_REFRESH_FAILED' && !session && this.session) {
-          console.warn('[auth] TOKEN_REFRESH_FAILED: se conserva la sesión vigente');
-          return;
-        }
-        if (event === 'INITIAL_SESSION' && !session && this.session) {
+        // Un evento transitorio sin sesión (INITIAL_SESSION en frío, un
+        // refresh fallido en red móvil) no debe borrar la sesión vigente en
+        // el store: borrarla expulsaba al login en la navegación siguiente
+        // (síntoma: "al tocar un módulo me vuelve al login"). Solo un
+        // SIGNED_OUT explícito limpia la sesión acá; si el refresh falló de
+        // forma definitiva, gotrue emite SIGNED_OUT y el guard la recupera
+        // desde el storage con restoreSession() cuando aún existe.
+        if (!session && this.session && event !== 'SIGNED_OUT') {
+          console.warn('[auth] evento sin sesión ignorado; se conserva la vigente');
           return;
         }
         this.session = session;

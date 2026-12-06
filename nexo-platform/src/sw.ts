@@ -52,14 +52,29 @@ interface ServiceWorkerScope {
   ): void;
 }
 
-const CACHE_NAME = 'nexo-v2';
 const ctx = self as unknown as ServiceWorkerScope;
 
-const manifestUrls = (self as unknown as ServiceWorkerScope).__WB_MANIFEST.map((entry) => {
-  const url = typeof entry === 'string' ? entry : entry.url;
-  return new URL(url, ctx.location.origin).href;
-});
+// OJO: el plugin inyecta el manifiesto buscando el literal `self.__WB_MANIFEST`
+// en el JS compilado; no reemplazar esta expresión por una variable intermedia.
+const manifestEntries = (self as unknown as ServiceWorkerScope).__WB_MANIFEST.map((entry) =>
+  typeof entry === 'string' ? { url: entry, revision: null as string | null } : entry,
+);
+const manifestUrls = manifestEntries.map((entry) => new URL(entry.url, ctx.location.origin).href);
 const precacheUrls = [...new Set(manifestUrls)];
+
+// Caché versionada por build (hash del manifiesto de precache): cada deploy
+// genera un nombre nuevo y el handler 'activate' borra las cachés anteriores.
+// Con un nombre fijo ('nexo-v2') los assets viejos se acumulaban por siempre.
+function hashString(value: string): string {
+  let hash = 5381;
+  for (let i = 0; i < value.length; i++) {
+    hash = ((hash << 5) + hash + value.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(16);
+}
+const CACHE_NAME = `nexo-${hashString(
+  manifestEntries.map((entry) => `${entry.url}:${entry.revision ?? ''}`).join('|'),
+)}`;
 
 const appShellUrl = new URL('index.html', ctx.location.origin).href;
 
@@ -67,7 +82,13 @@ ctx.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(precacheUrls))
+      // Precache resiliente: cache.addAll() es atómico — si UN archivo falla
+      // (red móvil, deploy en curso), la instalación entera se aborta y el
+      // navegador conserva el SW viejo indefinidamente. Con allSettled, los
+      // que falten se piden por red en modo online y el SW sí se actualiza.
+      .then((cache) =>
+        Promise.allSettled(precacheUrls.map((url) => cache.add(url).catch(() => undefined))),
+      )
       .then(() => ctx.skipWaiting()),
   );
 });
@@ -86,6 +107,8 @@ ctx.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== ctx.location.origin) return;
+  // La API propia nunca se cachea (p. ej. el .ics de una cita cambia si la cita se reprograma).
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
