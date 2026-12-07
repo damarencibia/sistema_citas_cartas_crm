@@ -38,8 +38,8 @@ const VALID_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   pending_approval: ['confirmed', 'cancelled'],
   confirmed: ['in_progress', 'completed', 'cancelled', 'no_show'],
   in_progress: ['completed', 'cancelled', 'no_show'],
-  completed: ['no_show', 'confirmed'],
-  no_show: ['completed', 'confirmed'],
+  completed: ['no_show', 'confirmed', 'cancelled'],
+  no_show: ['completed', 'confirmed', 'cancelled'],
   cancelled: [],
 };
 

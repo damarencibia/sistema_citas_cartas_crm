@@ -714,6 +714,17 @@ async function refreshAgenda() {
   }
 }
 
+/** Sincronización automática del botón de turnos: se dispara solo con cambios pendientes. */
+watch(
+  () => pendingOpsCount.value,
+  (count) => {
+    if (count > 0) {
+      void refreshAgenda();
+    }
+  },
+  { flush: 'post' },
+);
+
 /** Cerrar/reabrir un día actualiza tanto el estado del día como el set mensual */
 function onClosureChanged(closed: boolean) {
   dayClosed.value = closed;
