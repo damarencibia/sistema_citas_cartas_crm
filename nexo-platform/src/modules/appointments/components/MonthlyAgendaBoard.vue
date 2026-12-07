@@ -35,6 +35,19 @@
         Hoy
       </v-btn>
       <v-spacer />
+      <v-btn
+        icon
+        size="small"
+        variant="text"
+        class="mab__refresh"
+        :loading="refreshing"
+        :disabled="loading"
+        aria-label="Volver a sincronizar los turnos"
+        title="Volver a sincronizar los turnos"
+        @click="emit('refresh')"
+      >
+        <v-icon v-if="!refreshing" size="18">mdi-refresh</v-icon>
+      </v-btn>
       <div class="mab__nav-inline">
         <v-btn
           icon
@@ -199,6 +212,8 @@ const props = defineProps<{
   closedDates?: string[];
   selectedDate: string | null;
   loading: boolean;
+  /** Sincronización manual en curso (spinner del botón, sin esqueleto). */
+  refreshing?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -208,6 +223,7 @@ const emit = defineEmits<{
   'prev-year': [];
   'next-year': [];
   today: [];
+  refresh: [];
 }>();
 
 const pickerMenu = ref(false);
@@ -223,28 +239,18 @@ const nextYear = computed(() => anchorDate.value.getFullYear() + 1);
 const canPrevYear = computed(() => prevYear.value >= MIN_YEAR);
 const canNextYear = computed(() => nextYear.value <= MAX_YEAR);
 const canPrevMonth = computed(
-  () =>
-    !(
-      anchorDate.value.getFullYear() <= MIN_YEAR
-      && anchorDate.value.getMonth() === 0
-    ),
+  () => !(anchorDate.value.getFullYear() <= MIN_YEAR && anchorDate.value.getMonth() === 0),
 );
 const canNextMonth = computed(
-  () =>
-    !(
-      anchorDate.value.getFullYear() >= MAX_YEAR
-      && anchorDate.value.getMonth() === 11
-    ),
+  () => !(anchorDate.value.getFullYear() >= MAX_YEAR && anchorDate.value.getMonth() === 11),
 );
 
-const titleLabel = computed(() =>
-  fmt(anchorDate.value, 'MMMM yyyy', { locale: es }).toUpperCase(),
-);
+const titleLabel = computed(() => fmt(anchorDate.value, 'MMMM yyyy', { locale: es }).toUpperCase());
 
 function isSameMonth(date: Date) {
   return (
-    date.getFullYear() === anchorDate.value.getFullYear()
-    && date.getMonth() === anchorDate.value.getMonth()
+    date.getFullYear() === anchorDate.value.getFullYear() &&
+    date.getMonth() === anchorDate.value.getMonth()
   );
 }
 
@@ -275,7 +281,8 @@ const days = computed(() =>
     const isFuture = date > todayIso.value;
     let pendingClosure = false;
     if (date === todayIso.value) {
-      pendingClosure = !isClosed && today.value.getHours() >= CLOSURE_CUTOFF_HOUR && list.length > 0;
+      pendingClosure =
+        !isClosed && today.value.getHours() >= CLOSURE_CUTOFF_HOUR && list.length > 0;
     } else if (isPast) {
       pendingClosure = !isClosed && list.length > 0;
     }
@@ -649,7 +656,9 @@ function onPickerPick(value: unknown) {
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
 }
 
 .mab__arrow--left {

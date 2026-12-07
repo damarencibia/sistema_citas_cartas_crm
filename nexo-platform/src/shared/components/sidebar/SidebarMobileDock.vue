@@ -49,13 +49,14 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { CalendarCheck, Clock, Ellipsis, QrCode, Scissors } from 'lucide-vue-next';
+import { CalendarCheck, Clock, Ellipsis, QrCode, Scissors, Store } from 'lucide-vue-next';
 import type { DockSlot } from '@/shared/composables/useSidebarNav';
 
 /**
- * Dock móvil solo-iconos (Lucide): Reservas · Horario · QR · Servicios · Más.
+ * Dock móvil solo-iconos (Lucide): Reservas · Horario · QR/Negocio · Servicios · Más.
  * El QR es una acción (no una ruta) y solo se muestra en modo Trabajo;
- * va outlined y plano, sin degradé ni sombra.
+ * en modo Admin ocupa el Negocio como acceso directo.
+ * Va outlined y plano, sin degradé ni sombra.
  */
 const props = withDefaults(
   defineProps<{
@@ -80,6 +81,7 @@ const SLOT_ICONS: Record<string, Component> = {
   reservas: CalendarCheck,
   'mi-horario': Clock,
   servicios: Scissors,
+  negocio: Store,
 };
 
 function iconFor(key: string): Component {

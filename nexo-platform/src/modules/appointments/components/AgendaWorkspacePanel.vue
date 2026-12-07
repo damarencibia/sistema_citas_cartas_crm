@@ -15,11 +15,11 @@
 
     <template v-if="day">
       <div class="awp__head">
-        <span class="awp__eyebrow">Día seleccionado</span>
         <h2 class="awp__title">{{ dayLong }}</h2>
         <div class="awp__meta">
           {{ day.total }} {{ day.total === 1 ? 'reserva' : 'reservas' }} · {{ day.attended }}
           {{ day.attended === 1 ? 'atendida' : 'atendidas' }}
+          <template v-if="dayExtras.length"> · +{{ dayExtras.length }} sin cita</template>
         </div>
         <div class="awp__seals">
           <span v-if="day.isClosed" class="awp__seal awp__seal--closed">
@@ -35,29 +35,21 @@
       </div>
 
       <div class="awp__list">
-        <button
-          v-for="booking in selectedBookings"
-          :key="booking.id"
-          type="button"
-          class="awp__booking"
-          :class="{ 'awp__booking--cancelled': booking.status === 'cancelled' }"
-          @click="emit('open-booking', booking)"
-        >
-          <span class="awp__booking-time">{{ timeOf(booking) }}</span>
-          <span class="awp__booking-main">
-            <span class="awp__booking-name">{{ booking.customer_name || 'Cliente' }}</span>
-            <span class="awp__booking-meta">
-              {{ booking.service?.name || 'Servicio' }}
-              <template v-if="employeeOf(booking)"> · {{ employeeOf(booking) }}</template>
-            </span>
-          </span>
-          <span class="awp__chip">
-            <span class="awp__dot" :class="`awp__dot--${toneOf(booking)}`" aria-hidden="true" />
-            {{ labelOf(booking) }}
-          </span>
-        </button>
+        <AgendaDayCard
+          v-for="item in dayItems"
+          :key="`${item.kind}-${item.id}`"
+          :kind="item.kind"
+          :booking="item.booking"
+          :extra="item.extra"
+          :waitlist-count="item.booking ? (waitlistCounts[item.booking.id] ?? 0) : 0"
+          :locked="cardsLocked"
+          @open="emit('open-booking', $event)"
+          @close-booking="emit('close-booking', $event)"
+          @no-show-booking="emit('no-show-booking', $event)"
+          @remove-extra="emit('remove-extra', $event)"
+        />
 
-        <p v-if="selectedBookings.length === 0" class="awp__empty">Sin reservas para este día.</p>
+        <p v-if="dayItems.length === 0" class="awp__empty">Sin reservas para este día.</p>
 
         <div v-if="blockedSlots && blockedSlots.length > 0" class="awp__blocks">
           <span class="awp__eyebrow">Horarios bloqueados</span>
@@ -79,9 +71,60 @@
         </div>
       </div>
 
+      <PanelExtrasComposer
+        v-if="canClose && !day.isClosed && (!day.isFuture || allowFutureClose)"
+        :employee-id="employeeId"
+        :tenant-id="tenantId"
+        :date="day.date"
+        @changed="emit('extras-changed')"
+      />
+
       <div class="awp__actions">
+        <div v-if="day.isClosed" class="awp__balance">
+          <div class="awp__balance-head">
+            <span class="awp__balance-kicker">Balance del día</span>
+            <span class="awp__balance-total">{{
+              formatCurrencyTotals(totals.totalRevenueByCurrency)
+            }}</span>
+          </div>
+          <dl class="awp__balance-rows">
+            <div class="awp__balance-row">
+              <dt>Atendidas (citas)</dt>
+              <dd>{{ totals.attended }}</dd>
+            </div>
+            <div class="awp__balance-row">
+              <dt>Extras sin cita</dt>
+              <dd>{{ totals.extras }}</dd>
+            </div>
+            <div class="awp__balance-row">
+              <dt>No asistió</dt>
+              <dd>{{ totals.noShows }}</dd>
+            </div>
+            <div v-for="line in currencyLines" :key="line.currency" class="awp__balance-row">
+              <dt>Ingreso {{ line.currency }}</dt>
+              <dd>{{ line.label }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div v-if="confirmingClosePanel" class="awp__confirm">
+          <p class="awp__confirm-text">
+            ¿Cerrar el día? {{ totals.attended }} atendidas · ingreso estimado
+            {{ formatCurrencyTotals(totals.totalRevenueByCurrency) }}
+          </p>
+          <div class="awp__confirm-row">
+            <button type="button" class="awp__cta" @click="confirmClosePanelAction">
+              Confirmar cierre
+            </button>
+            <button type="button" class="awp__secondary" @click="confirmingClosePanel = false">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
         <div class="awp__actions-row">
           <button
+            v-if="variant === 'dialog'"
             type="button"
             class="awp__scan"
             aria-label="Escanear QR del cliente"
@@ -91,10 +134,21 @@
             <v-icon size="20" aria-hidden="true">mdi-qrcode-scan</v-icon>
           </button>
           <button
-            v-if="day.pendingClosure && canClose"
+            v-else
+            type="button"
+            class="awp__scan awp__scan--code"
+            aria-label="Cerrar cita con código"
+            title="Cerrar cita con código"
+            @click="emit('scan-qr')"
+          >
+            <v-icon size="18" aria-hidden="true">mdi-keyboard-outline</v-icon>
+            <span>Código</span>
+          </button>
+          <button
+            v-if="!day.isClosed && day.pendingClosure && canClose && !confirmingClosePanel"
             type="button"
             class="awp__cta"
-            @click="emit('open-closure')"
+            @click="onCloseDayTap"
           >
             <lord-icon
               class="awp__cta-icon"
@@ -117,6 +171,28 @@
             Ver el cierre
           </button>
         </div>
+
+        <template v-if="day.isClosed">
+          <button
+            v-if="!confirmingReopen"
+            type="button"
+            class="awp__secondary awp__reopen"
+            @click="confirmingReopen = true"
+          >
+            Reabrir cierre
+          </button>
+          <div v-else class="awp__confirm">
+            <p class="awp__confirm-text">¿Reabrir el cierre para hacer ajustes?</p>
+            <div class="awp__confirm-row">
+              <button type="button" class="awp__cta" @click="confirmReopenPanelAction">
+                Reabrir
+              </button>
+              <button type="button" class="awp__secondary" @click="confirmingReopen = false">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </template>
 
         <div class="awp__future">
           <div class="awp__future-text">
@@ -150,10 +226,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
-import type { Booking, BlockedSlot } from '../types/booking.types';
+import type { Booking, BlockedSlot, DailyExtra } from '../types/booking.types';
+import type { ServiceCurrency } from '../types/service.types';
+import AgendaDayCard from './AgendaDayCard.vue';
+import PanelExtrasComposer from './PanelExtrasComposer.vue';
+import { computeClosureTotals } from '../utils/closureTotals';
+import { formatCurrency, formatCurrencyTotals } from '@/shared/utils/format';
 
 const CLOSURE_CUTOFF_HOUR = 19;
 
@@ -171,6 +252,12 @@ const props = withDefaults(
     canClose?: boolean;
     /** Opción temporal (interruptor): permite ofrecer el cierre en días futuros */
     allowFutureClose?: boolean;
+    /** Extras sin cita del empleado/día seleccionado (los filtra AgendaView). */
+    extras?: DailyExtra[];
+    employeeId?: string | null;
+    tenantId?: string;
+    /** Conteo de lista de espera por id de cita. */
+    waitlistCounts?: Record<string, number>;
     variant?: 'panel' | 'dialog';
   }>(),
   {
@@ -180,6 +267,10 @@ const props = withDefaults(
     employeeName: '',
     canClose: false,
     allowFutureClose: false,
+    extras: () => [],
+    employeeId: null,
+    tenantId: '',
+    waitlistCounts: () => ({}),
     variant: 'panel',
   },
 );
@@ -189,6 +280,12 @@ const emit = defineEmits<{
   'open-block': [block: BlockedSlot];
   'open-closure': [];
   'scan-qr': [];
+  'close-day': [];
+  'reopen-closure': [];
+  'close-booking': [booking: Booking];
+  'no-show-booking': [booking: Booking];
+  'remove-extra': [extra: DailyExtra];
+  'extras-changed': [];
   'update:allowFutureClose': [value: boolean];
   close: [];
 }>();
@@ -251,38 +348,88 @@ const selectedBookings = computed(() => {
     .sort((a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''));
 });
 
-function timeOf(booking: Booking) {
-  return booking.start_time?.slice(0, 5) ?? '—';
+const dayExtras = computed(() =>
+  props.selectedDate ? props.extras.filter((extra) => extra.date === props.selectedDate) : [],
+);
+
+interface DayItem {
+  kind: 'booking' | 'extra';
+  id: string;
+  time: string;
+  booking: Booking | null;
+  extra: DailyExtra | null;
 }
 
-function employeeOf(booking: Booking) {
-  return booking.employee_id ? props.employeeNames[booking.employee_id] : null;
+function extraTimeOf(extra: DailyExtra): string {
+  const d = new Date(extra.created_at);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
-const STATUS_TONE: Record<string, string> = {
-  confirmed: 'success',
-  in_progress: 'info',
-  completed: 'neutral',
-  no_show: 'error',
-  cancelled: 'error',
-  pending_approval: 'warning',
-};
+/** Lista unificada del día: citas y extras intercalados por hora. */
+const dayItems = computed<DayItem[]>(() => {
+  const items: DayItem[] = selectedBookings.value.map((booking) => ({
+    kind: 'booking',
+    id: booking.id,
+    time: booking.start_time?.slice(0, 5) ?? '99:99',
+    booking,
+    extra: null,
+  }));
+  for (const extra of dayExtras.value) {
+    items.push({ kind: 'extra', id: extra.id, time: extraTimeOf(extra), booking: null, extra });
+  }
+  return items.sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
+});
 
-const STATUS_LABEL: Record<string, string> = {
-  confirmed: 'Confirmada',
-  in_progress: 'En curso',
-  completed: 'Atendida',
-  no_show: 'No asistió',
-  cancelled: 'Cancelada',
-  pending_approval: 'Por aprobar',
-};
+const totals = computed(() => computeClosureTotals(selectedBookings.value, dayExtras.value));
 
-function toneOf(booking: Booking) {
-  return STATUS_TONE[booking.status ?? ''] ?? 'neutral';
+const currencyLines = computed(() =>
+  Object.entries(totals.value.totalRevenueByCurrency).map(([currency, amount]) => ({
+    currency: currency as ServiceCurrency,
+    label: formatCurrency(amount ?? 0, currency as ServiceCurrency),
+  })),
+);
+
+const cardsLocked = computed(
+  () => !!day.value?.isClosed || (!!day.value?.isFuture && !props.allowFutureClose),
+);
+
+const confirmingClosePanel = ref(false);
+const confirmingReopen = ref(false);
+
+watch(
+  () => [props.selectedDate, props.employeeId],
+  () => {
+    confirmingClosePanel.value = false;
+    confirmingReopen.value = false;
+  },
+);
+
+watch(
+  () => day.value?.isClosed,
+  (closed) => {
+    if (closed) confirmingClosePanel.value = false;
+  },
+);
+
+function onCloseDayTap() {
+  // Con citas sin marcar, el cierre completo se opera en el diálogo.
+  if (totals.value.pending > 0) {
+    emit('open-closure');
+    return;
+  }
+  confirmingClosePanel.value = true;
 }
 
-function labelOf(booking: Booking) {
-  return STATUS_LABEL[booking.status ?? ''] ?? booking.status ?? '';
+function confirmClosePanelAction() {
+  confirmingClosePanel.value = false;
+  emit('close-day');
+}
+
+function confirmReopenPanelAction() {
+  confirmingReopen.value = false;
+  emit('reopen-closure');
 }
 
 // ─── Lordicon del CTA de cierre ─────────────────────────────
@@ -658,8 +805,7 @@ function onIconReady(event: Event) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--panel-hairline);
+  padding-top: 14px;
 }
 
 /* Fila de acciones: escaneo QR (outlined) + cierre del día */
@@ -765,6 +911,98 @@ function onIconReady(event: Event) {
   color: var(--panel-faint);
 }
 
+/* ═══ Balance tras el cierre ═══ */
+.awp__balance {
+  border: 1px solid var(--panel-hairline);
+  border-radius: 16px;
+  background: rgb(var(--v-theme-surface), 0.06);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.awp__balance-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.awp__balance-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--panel-faint);
+}
+
+.awp__balance-total {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.awp__balance-rows {
+  margin: 10px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--panel-hairline);
+}
+
+.awp__balance-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 11.5px;
+}
+
+.awp__balance-row + .awp__balance-row {
+  border-top: 1px solid rgb(var(--v-theme-surface), 0.06);
+}
+
+.awp__balance-row dt {
+  color: var(--panel-soft);
+}
+
+.awp__balance-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══ Confirmaciones inline (cerrar / reabrir) ═══ */
+.awp__confirm {
+  border: 1px dashed rgb(var(--v-theme-warning), 0.55);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.awp__confirm-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--panel-soft);
+}
+
+.awp__confirm-row {
+  display: flex;
+  gap: 8px;
+}
+
+.awp__confirm-row .awp__cta,
+.awp__confirm-row .awp__secondary {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.awp__reopen {
+  width: 100%;
+}
+
 /* Opción temporal: permitir el cierre en días futuros (solo esta sesión) */
 .awp__future {
   display: flex;
@@ -861,13 +1099,14 @@ function onIconReady(event: Event) {
 
 /* ═══ Panel desktop: más aire sin tocar la variante dialog ═══ */
 .awp--panel {
-  padding: 12px 18px 20px;
+  padding: 20px 22px 24px;
 }
 
 .awp--panel .awp__brand {
-  height: 48px;
+  height: 34px;
   padding-left: 0;
-  margin-bottom: 18px;
+  margin-bottom: 8px;
+  border-bottom: 0;
 }
 
 .awp--panel .awp__brand-label {
@@ -878,8 +1117,8 @@ function onIconReady(event: Event) {
 }
 
 .awp--panel .awp__head {
-  gap: 6px;
-  padding: 2px 0 18px;
+  gap: 4px;
+  padding: 0 0 14px;
 }
 
 .awp--panel .awp__eyebrow {
@@ -889,24 +1128,28 @@ function onIconReady(event: Event) {
 }
 
 .awp--panel .awp__title {
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 17.5px;
+  line-height: 1.3;
   letter-spacing: -0.01em;
 }
 
 .awp--panel .awp__meta {
-  margin-top: 2px;
+  margin-top: 0;
   font-size: 11.5px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .awp--panel .awp__seals {
-  gap: 8px;
-  padding-top: 8px;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.awp--panel .awp__seal {
+  min-height: 20px;
 }
 
 .awp--panel .awp__list {
-  padding: 8px 0;
+  padding: 12px 0 6px;
 }
 
 .awp--panel .awp__booking {
@@ -977,8 +1220,14 @@ function onIconReady(event: Event) {
 }
 
 .awp--panel .awp__actions {
-  gap: 10px;
+  gap: 12px;
   padding-top: 14px;
+}
+
+.awp--panel .awp__scan--code {
+  gap: 7px;
+  padding: 0 16px;
+  font-size: 10.5px;
 }
 
 .awp--panel .awp__secondary {

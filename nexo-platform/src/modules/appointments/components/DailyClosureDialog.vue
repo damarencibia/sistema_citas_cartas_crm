@@ -146,8 +146,8 @@ import { useEmployeeStore } from '../stores/employee.store';
 import { useBookingStore } from '../stores/booking.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { formatCurrencyTotals } from '@/shared/utils/format';
+import { computeClosureTotals } from '../utils/closureTotals';
 import type { Booking, DailyExtra } from '../types/booking.types';
-import type { ServiceCurrency } from '../types/service.types';
 import ClosureScheduledStep from './closure/ClosureScheduledStep.vue';
 import ClosureExtrasStep from './closure/ClosureExtrasStep.vue';
 import ClosureSummaryStep from './closure/ClosureSummaryStep.vue';
@@ -198,19 +198,9 @@ const bookings = computed(() => {
   );
 });
 
-const summary = computed(() => {
-  const total = bookings.value.length;
-  const attended = bookings.value.filter((booking) => booking.status === 'completed').length;
-  const noShows = bookings.value.filter((booking) => booking.status === 'no_show').length;
-  return {
-    total,
-    attended,
-    noShows,
-    pending: total - attended - noShows,
-    extras: extras.value.length,
-    totalAttended: attended + extras.value.length,
-  };
-});
+const totals = computed(() => computeClosureTotals(bookings.value, extras.value));
+
+const summary = computed(() => totals.value);
 
 const canClose = computed(() => summary.value.pending === 0);
 
@@ -261,69 +251,17 @@ const steps = computed(() => [
   },
 ]);
 
-function addToTotals(totals: CurrencyTotals, currency: ServiceCurrency, price: number) {
-  totals[currency] = (totals[currency] ?? 0) + price;
-}
+const revenueScheduledByCurrency = computed<CurrencyTotals>(
+  () => totals.value.revenueScheduledByCurrency,
+);
 
-const revenueScheduledByCurrency = computed<CurrencyTotals>(() => {
-  const totals: CurrencyTotals = {};
-  for (const booking of bookings.value) {
-    if (booking.status !== 'completed' || !booking.service) continue;
-    addToTotals(totals, booking.service.currency ?? 'CUP', booking.service.price ?? 0);
-  }
-  return totals;
-});
+const revenueExtrasByCurrency = computed<CurrencyTotals>(
+  () => totals.value.revenueExtrasByCurrency,
+);
 
-const revenueExtrasByCurrency = computed<CurrencyTotals>(() => {
-  const totals: CurrencyTotals = {};
-  for (const extra of extras.value) {
-    if (!extra.service) continue;
-    addToTotals(totals, extra.service.currency ?? 'CUP', extra.service.price ?? 0);
-  }
-  return totals;
-});
+const totalRevenueByCurrency = computed<CurrencyTotals>(() => totals.value.totalRevenueByCurrency);
 
-const totalRevenueByCurrency = computed<CurrencyTotals>(() => {
-  const totals: CurrencyTotals = { ...revenueScheduledByCurrency.value };
-  for (const [currency, cents] of Object.entries(revenueExtrasByCurrency.value)) {
-    addToTotals(totals, currency as ServiceCurrency, cents ?? 0);
-  }
-  return totals;
-});
-
-const serviceBreakdown = computed(() => {
-  const map = new Map<
-    string,
-    { name: string; count: number; unitPrice: number; amount: number; currency: ServiceCurrency }
-  >();
-
-  function addRow(name: string, price: number, currency: ServiceCurrency) {
-    const key = `${name}::${currency}`;
-    const row = map.get(key) ?? { name, count: 0, unitPrice: price, amount: 0, currency };
-    row.count += 1;
-    row.amount += price;
-    map.set(key, row);
-  }
-
-  for (const booking of bookings.value) {
-    if (booking.status !== 'completed') continue;
-    addRow(
-      booking.service?.name || 'Servicio',
-      booking.service?.price ?? 0,
-      booking.service?.currency ?? 'CUP',
-    );
-  }
-
-  for (const extra of extras.value) {
-    addRow(
-      extra.service?.name || 'Extra',
-      extra.service?.price ?? 0,
-      extra.service?.currency ?? 'CUP',
-    );
-  }
-
-  return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
-});
+const serviceBreakdown = computed(() => totals.value.serviceBreakdown);
 
 const serviceOptions = computed(() =>
   employeeStore.employeeServices.map((service) => ({

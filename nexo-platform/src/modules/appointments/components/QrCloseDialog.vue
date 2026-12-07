@@ -2,7 +2,7 @@
   <v-dialog
     :model-value="modelValue"
     :fullscreen="!mdAndUp"
-    max-width="920"
+    :max-width="mdAndUp ? 620 : 920"
     transition="dialog-bottom-transition"
     @update:model-value="onDialogUpdate"
   >
@@ -10,7 +10,9 @@
       <div class="qrc__head">
         <div class="qrc__head-copy">
           <span class="qrc__kicker">Cierre de cita</span>
-          <h2 class="qrc__title">Escanear QR del cliente</h2>
+          <h2 class="qrc__title">
+            {{ mdAndUp ? 'Cerrar cita con código' : 'Escanear QR del cliente' }}
+          </h2>
         </div>
         <v-btn
           class="qrc__close"
@@ -35,13 +37,19 @@
               />
             </span>
             <h2 class="qrc__poster-title">
-              {{ view === 'success' ? 'Cita cerrada por QR' : 'Esta cita ya fue cerrada' }}
+              {{
+                view === 'success'
+                  ? mdAndUp
+                    ? 'Cita cerrada con código'
+                    : 'Cita cerrada por QR'
+                  : 'Esta cita ya fue cerrada'
+              }}
             </h2>
             <p class="qrc__poster-sub">
               {{
                 view === 'success'
                   ? 'La asistencia quedó registrada.'
-                  : 'Este código ya fue escaneado anteriormente.'
+                  : 'Este código ya fue utilizado anteriormente.'
               }}
             </p>
 
@@ -70,26 +78,20 @@
               color="primary"
               variant="flat"
               size="large"
-              prepend-icon="mdi-qrcode-scan"
+              :prepend-icon="mdAndUp ? 'mdi-keyboard-outline' : 'mdi-qrcode-scan'"
               @click="scanAnother"
             >
-              Escanear otra cita
+              {{ mdAndUp ? 'Cerrar otra cita' : 'Escanear otra cita' }}
             </v-btn>
             <v-btn variant="outlined" size="large" @click="closeDialog">Cerrar</v-btn>
           </div>
         </template>
 
-        <!-- Escaneo -->
-        <template v-else>
+        <!-- Escaneo por QR (solo móvil) -->
+        <template v-else-if="!mdAndUp">
           <div class="qrc__scan">
             <div class="qrc__frame">
-              <video
-                ref="videoRef"
-                class="qrc__video"
-                autoplay
-                muted
-                playsinline
-              />
+              <video ref="videoRef" class="qrc__video" autoplay muted playsinline />
               <span class="qrc__guide" aria-hidden="true">
                 <span class="qrc__corner qrc__corner--tl" />
                 <span class="qrc__corner qrc__corner--tr" />
@@ -115,23 +117,13 @@
                   </v-icon>
                 </span>
                 <p class="qrc__camera-error">{{ cameraError }}</p>
-                <v-btn
-                  size="small"
-                  variant="tonal"
-                  prepend-icon="mdi-refresh"
-                  @click="startCamera"
-                >
+                <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" @click="startCamera">
                   Reintentar
                 </v-btn>
               </div>
 
               <div v-if="processing" class="qrc__frame-overlay qrc__frame-overlay--processing">
-                <v-progress-circular
-                  indeterminate
-                  size="40"
-                  width="3"
-                  color="primary"
-                />
+                <v-progress-circular indeterminate size="40" width="3" color="primary" />
                 <span>Cerrando cita…</span>
               </div>
 
@@ -151,6 +143,25 @@
 
             <div class="qrc__side">
               <div v-if="cameraActive" class="qrc__controls">
+                <div
+                  v-if="zoomOptions.length > 1"
+                  class="qrc__zoom"
+                  role="group"
+                  aria-label="Lente de la cámara"
+                >
+                  <button
+                    v-for="option in zoomOptions"
+                    :key="option"
+                    type="button"
+                    class="qrc__zoom-btn"
+                    :class="{ 'qrc__zoom-btn--on': isActiveZoom(option) }"
+                    :aria-pressed="isActiveZoom(option)"
+                    :aria-label="`Lente ${formatZoom(option)}`"
+                    @click="setZoom(option)"
+                  >
+                    {{ formatZoom(option) }}
+                  </button>
+                </div>
                 <v-btn
                   class="qrc__ctrl-btn"
                   variant="tonal"
@@ -221,6 +232,52 @@
             </div>
           </div>
         </template>
+
+        <!-- Código (desktop): sin cámara, solo ingreso manual -->
+        <div v-else class="qrc__code">
+          <span class="qrc__code-icon" aria-hidden="true">
+            <v-icon size="30">mdi-keyboard-outline</v-icon>
+          </span>
+          <div class="qrc__code-head">
+            <h3 class="qrc__code-title">Ingresa el código de la cita</h3>
+            <p class="qrc__code-desc">
+              Está en el QR del cliente. Escríbelo o pégalo tal cual: la cita se cerrará y la
+              asistencia quedará registrada.
+            </p>
+          </div>
+          <form class="qrc__manual-form qrc__code-form" @submit.prevent="submitManual">
+            <v-text-field
+              ref="codeInputRef"
+              v-model="manualCode"
+              class="qrc__manual-input"
+              density="comfortable"
+              variant="outlined"
+              hide-details
+              placeholder="Código de la cita"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              autofocus
+              :disabled="processing"
+              @keydown.enter.prevent="submitManual"
+            />
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="flat"
+              size="large"
+              prepend-icon="mdi-check"
+              :loading="processing"
+              :disabled="!manualCode.trim()"
+            >
+              Cerrar cita
+            </v-btn>
+          </form>
+          <p v-if="errorMsg && !processing" class="qrc__code-error" role="alert">
+            <v-icon size="18" aria-hidden="true">mdi-alert-circle</v-icon>
+            <span>{{ errorMsg }}</span>
+          </p>
+        </div>
       </div>
 
       <canvas ref="canvasRef" class="qrc__canvas" aria-hidden="true" />
@@ -247,6 +304,16 @@ const emit = defineEmits<{
 
 type ScannerView = 'scan' | 'success' | 'already';
 
+interface ZoomRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
+/** Lentes que suelen exponer los teléfonos vía la capacidad de zoom. */
+const ZOOM_PRESETS = [0.5, 0.6, 1, 2] as const;
+const ZOOM_STORAGE_KEY = 'nexo.qr.zoom';
+
 const bookingStore = useBookingStore();
 const { mdAndUp } = useDisplay();
 
@@ -262,9 +329,17 @@ const torchOn = ref(false);
 const supportsTorch = ref(false);
 const hasMultipleCameras = ref(false);
 const facingMode = ref<'environment' | 'user'>('environment');
+/** Rango de zoom (lentes) que reporta la cámara activa, si lo soporta. */
+const zoomRange = ref<ZoomRange | null>(null);
+const zoomValue = ref(1);
 
 const videoRef = ref<HTMLVideoElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
+const codeInputRef = ref<{ focus: () => void } | null>(null);
+
+function focusCodeInput() {
+  void nextTick(() => codeInputRef.value?.focus?.());
+}
 
 type JsQrDecode = (
   data: Uint8ClampedArray,
@@ -279,6 +354,111 @@ let jsQRDecoder: JsQrDecode | null = null;
 
 const resultDateLabel = computed(() => (result.value?.date ? formatDate(result.value.date) : ''));
 const resultTimeLabel = computed(() => result.value?.start_time?.slice(0, 5) ?? '');
+
+/** Lentes disponibles: el más amplio que reporte la cámara + presets en rango. */
+const zoomOptions = computed<number[]>(() => {
+  const range = zoomRange.value;
+  if (!range) return [];
+
+  const options = new Set<number>([snapZoom(range.min, range)]);
+  for (const preset of ZOOM_PRESETS) {
+    const value = snapZoom(preset, range);
+    // Solo si el preset cae dentro del rango real (sin quedar pegado al mínimo).
+    if (preset <= range.max + 0.001 && Math.abs(value - preset) <= 0.051) {
+      options.add(value);
+    }
+  }
+  return [...options].sort((a, b) => a - b);
+});
+
+function formatZoom(value: number): string {
+  return `${value}×`;
+}
+
+function isActiveZoom(value: number): boolean {
+  return Math.abs(zoomValue.value - value) < 0.001;
+}
+
+/** Ajusta el valor al rango y al paso que acepta el track. */
+function snapZoom(value: number, range: ZoomRange | null = zoomRange.value): number {
+  if (!range) return value;
+  const clamped = Math.min(range.max, Math.max(range.min, value));
+  if (range.step <= 0) return clamped;
+  const steps = Math.round((clamped - range.min) / range.step);
+  const snapped = range.min + steps * range.step;
+  return Math.round(Math.min(range.max, Math.max(range.min, snapped)) * 100) / 100;
+}
+
+function readStoredZoom(): number | null {
+  try {
+    const raw = window.localStorage.getItem(ZOOM_STORAGE_KEY);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeZoom(value: number) {
+  try {
+    window.localStorage.setItem(ZOOM_STORAGE_KEY, String(value));
+  } catch {
+    // Preferencia opcional: si el navegador bloquea storage, seguimos sin persistir.
+  }
+}
+
+async function applyZoom(value: number, options: { persist?: boolean } = {}) {
+  const track = stream?.getVideoTracks()[0];
+  const range = zoomRange.value;
+  if (!track || !range) return;
+
+  const next = snapZoom(value, range);
+  try {
+    await track.applyConstraints({
+      advanced: [{ zoom: next } as unknown as MediaTrackConstraintSet],
+    } as MediaTrackConstraints);
+    zoomValue.value = next;
+    if (options.persist !== false) storeZoom(next);
+  } catch {
+    // El dispositivo rechazó el zoom: ocultamos los lentes y seguimos con la cámara normal.
+    zoomRange.value = null;
+    zoomValue.value = 1;
+  }
+}
+
+function setZoom(value: number) {
+  void applyZoom(value);
+}
+
+/** Lee las capacidades de zoom del track y aplica el lente inicial. */
+async function setupZoom(
+  track: MediaStreamTrack | undefined,
+  zoom?: { min?: number; max?: number; step?: number },
+) {
+  const min = zoom?.min;
+  const max = zoom?.max;
+  if (!track || typeof min !== 'number' || typeof max !== 'number' || max <= min) {
+    zoomRange.value = null;
+    zoomValue.value = 1;
+    return;
+  }
+
+  const range: ZoomRange = {
+    min,
+    max,
+    step: typeof zoom.step === 'number' && zoom.step > 0 ? zoom.step : 0.1,
+  };
+  zoomRange.value = range;
+
+  // Recordamos el último lente elegido; si no hay, arrancamos en el más amplio
+  // (útil en cámaras donde solo el ultra gran angular enfoca bien el QR).
+  const stored = readStoredZoom();
+  const fallback = min < 1 ? min : 1;
+  const preferred = stored !== null && stored >= min && stored <= max ? stored : fallback;
+  zoomValue.value = snapZoom(preferred, range);
+  await applyZoom(zoomValue.value, { persist: false });
+}
 
 function onDialogUpdate(value: boolean) {
   if (!value) {
@@ -330,9 +510,13 @@ function stopCamera() {
   cameraActive.value = false;
   supportsTorch.value = false;
   torchOn.value = false;
+  zoomRange.value = null;
+  zoomValue.value = 1;
 }
 
 async function startCamera() {
+  // En desktop este diálogo es solo de código: nunca se abre la cámara.
+  if (mdAndUp.value) return;
   stopCamera();
   cameraError.value = null;
 
@@ -372,8 +556,10 @@ async function startCamera() {
   cameraActive.value = true;
 
   const track = stream.getVideoTracks()[0];
-  const caps = track?.getCapabilities() as { torch?: boolean } | undefined;
+  const caps = track?.getCapabilities() as
+    { torch?: boolean; zoom?: { min?: number; max?: number; step?: number } } | undefined;
   supportsTorch.value = !!caps?.torch;
+  await setupZoom(track, caps?.zoom);
 
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
@@ -472,6 +658,10 @@ function submitManual() {
 
 function scanAnother() {
   resetState();
+  if (mdAndUp.value) {
+    focusCodeInput();
+    return;
+  }
   void nextTick(() => startCamera());
 }
 
@@ -498,7 +688,7 @@ function onVisibilityChange() {
   if (!props.modelValue) return;
   if (document.hidden) {
     stopCamera();
-  } else if (view.value === 'scan') {
+  } else if (view.value === 'scan' && !mdAndUp.value) {
     void startCamera();
   }
 }
@@ -509,12 +699,23 @@ watch(
     if (open) {
       resetState();
       await nextTick();
-      void startCamera();
+      if (mdAndUp.value) focusCodeInput();
+      else void startCamera();
     } else {
       stopCamera();
     }
   },
 );
+
+// Si la ventana cambia de tamaño mientras el diálogo está abierto:
+// desktop apaga la cámara; móvil la enciende si toca mostrar el escáner.
+watch(mdAndUp, (desktop) => {
+  if (desktop) {
+    stopCamera();
+  } else if (props.modelValue && view.value === 'scan') {
+    void startCamera();
+  }
+});
 
 document.addEventListener('visibilitychange', onVisibilityChange);
 onUnmounted(() => {
@@ -576,7 +777,7 @@ onUnmounted(() => {
   min-height: 0;
   overflow: hidden;
   width: 100%;
-  max-width: 560px;
+  max-width: 620px;
   margin: 0 auto;
   padding: 18px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   display: flex;
@@ -770,6 +971,49 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+/* Lentes (zoom) disponibles en la cámara. Ocupan una fila completa. */
+.qrc__zoom {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
+  gap: 6px;
+}
+
+.qrc__zoom-btn {
+  min-width: 48px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.16);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.qrc__zoom-btn:hover {
+  border-color: rgb(var(--v-theme-primary), 0.55);
+}
+
+.qrc__zoom-btn--on {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+
+.qrc__zoom-btn:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
 /* Error como chip sobre el video: no empuja el layout. */
 .qrc__error-chip {
   position: absolute;
@@ -895,6 +1139,82 @@ onUnmounted(() => {
   border-radius: 999px;
   min-height: 52px;
   font-weight: 700;
+}
+
+/* ═══ Modo código (desktop, sin cámara) ═══ */
+.qrc__code {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 6px;
+}
+
+.qrc__code-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+}
+
+.qrc__code-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qrc__code-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.qrc__code-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgb(var(--v-theme-on-surface), 0.65);
+}
+
+.qrc__code-form {
+  gap: 12px;
+}
+
+.qrc__code-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--v-theme-error), 0.35);
+  border-radius: 14px;
+  background: rgb(var(--v-theme-error), 0.1);
+  color: rgb(var(--v-theme-error));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Más aire en desktop: el diálogo ya no es un escáner a pantalla. */
+@media (min-width: 960px) {
+  .qrc__head {
+    padding: 20px 20px 20px 28px;
+  }
+
+  .qrc__title {
+    font-size: 22px;
+  }
+
+  .qrc__body {
+    gap: 22px;
+    padding: 26px 28px 30px;
+  }
+
+  .qrc__poster {
+    padding-top: 22px;
+  }
 }
 
 .qrc__canvas {

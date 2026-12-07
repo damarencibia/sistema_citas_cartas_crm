@@ -56,11 +56,17 @@ export function useSidebarNav() {
     return [
       { key: 'reservas', label: 'Reservas', to: '/appointments/agenda?tab=reservas' },
       { key: 'mi-horario', label: 'Horario', to: '/appointments/schedules' },
-      {
-        key: 'servicios',
-        label: 'Servicios',
-        to: workspaceStore.isWorkMode ? '/appointments/my-services' : '/appointments/catalog',
-      },
+      workspaceStore.isWorkMode
+        ? {
+            key: 'servicios',
+            label: 'Servicios',
+            to: '/appointments/my-services',
+          }
+        : {
+            key: 'negocio',
+            label: 'Negocio',
+            to: '/settings/business',
+          },
     ];
   });
 
@@ -69,6 +75,7 @@ export function useSidebarNav() {
     const path = route.path;
     if (path === '/appointments/schedules') return 'mi-horario';
     if (path === '/appointments/my-services' || path === '/appointments/catalog') return 'servicios';
+    if (!workspaceStore.isWorkMode && path === '/settings/business') return 'negocio';
     if (path.startsWith('/appointments/agenda')) {
       if (workspaceStore.isWorkMode && route.query.tab === 'espera') return '';
       return 'reservas';

@@ -5,7 +5,8 @@
       <span>
         {{ isOffline ? 'Sin conexión: trabajando con datos locales' : 'Sincronizando cambios…' }}
         <template v-if="pendingOpsCount > 0">
-          · {{ pendingOpsCount }} {{ pendingOpsCount === 1 ? 'cambio por sincronizar' : 'cambios por sincronizar' }}
+          · {{ pendingOpsCount }}
+          {{ pendingOpsCount === 1 ? 'cambio por sincronizar' : 'cambios por sincronizar' }}
         </template>
       </span>
     </div>
@@ -75,12 +76,14 @@
                 :closed-dates="monthClosedDates"
                 :selected-date="filters.date"
                 :loading="monthLoading"
+                :refreshing="refreshing"
                 @select-date="onSelectUnifiedDay"
                 @prev-month="shiftMonth(-1)"
                 @next-month="shiftMonth(1)"
                 @prev-year="shiftYear(-1)"
                 @next-year="shiftYear(1)"
                 @today="goToTodayMonth"
+                @refresh="refreshAgenda"
               />
             </div>
           </template>
@@ -97,12 +100,22 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :extras="dayExtras"
+        :employee-id="filters.employee_id"
+        :tenant-id="tenantId"
+        :waitlist-counts="waitlistCounts"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
         @scan-qr="showQrScanner = true"
+        @close-booking="onPanelCloseBooking"
+        @no-show-booking="onPanelNoShowBooking"
+        @remove-extra="onPanelRemoveExtra"
+        @extras-changed="loadDayExtras"
+        @close-day="onPanelCloseDay"
+        @reopen-closure="onPanelReopen"
       />
     </div>
 
@@ -164,12 +177,22 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :extras="dayExtras"
+        :employee-id="filters.employee_id"
+        :tenant-id="tenantId"
+        :waitlist-counts="waitlistCounts"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
         @scan-qr="showQrScanner = true"
+        @close-booking="onPanelCloseBooking"
+        @no-show-booking="onPanelNoShowBooking"
+        @remove-extra="onPanelRemoveExtra"
+        @extras-changed="loadDayExtras"
+        @close-day="onPanelCloseDay"
+        @reopen-closure="onPanelReopen"
         @close="dayDialogOpen = false"
       />
     </v-dialog>
@@ -238,6 +261,7 @@ import MonthlyAgendaBoard from '../components/MonthlyAgendaBoard.vue';
 import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
 import { dailyExtrasRepository } from '../repositories/daily-extras.repository';
 import { dailyClosureRepository } from '../repositories/daily-closure.repository';
+import { computeClosureTotals } from '../utils/closureTotals';
 import { bookingRepository } from '../repositories/booking.repository';
 import { isOffline, pendingOpsCount } from '@/shared/offline/sync';
 import { blockedSlotsRepository } from '../repositories/blocked-slots.repository';
@@ -267,6 +291,8 @@ const { smAndDown } = useDisplay();
 
 const monthAnchor = ref(new Date().toISOString().split('T')[0]);
 const monthLoading = ref(false);
+/** Sincronización manual (botón refresh): no muestra el esqueleto de la grilla. */
+const refreshing = ref(false);
 /** Reservas del mes visible (para la grilla y el panel del día) */
 const monthBookings = ref<Booking[]>([]);
 /** Fechas del mes visible con cierre vigente */
@@ -422,6 +448,30 @@ const waitlistBySlot = computed<Record<string, WaitlistEntry[]>>(() => {
   return map;
 });
 
+/** Extras sin cita del empleado/día seleccionados (para el panel del día). */
+const dayExtras = ref<DailyExtra[]>([]);
+
+async function loadDayExtras() {
+  if (!filters.employee_id || !filters.date) {
+    dayExtras.value = [];
+    return;
+  }
+  try {
+    dayExtras.value = await dailyExtrasRepository.getByEmployeeAndDate(
+      filters.employee_id,
+      filters.date,
+    );
+  } catch {
+    dayExtras.value = [];
+  }
+}
+
+const waitlistCounts = computed<Record<string, number>>(() =>
+  Object.fromEntries(
+    Object.entries(waitlistBySlot.value).map(([id, entries]) => [id, entries.length]),
+  ),
+);
+
 async function loadDayBlocks() {
   if (!tenantId.value || !filters.employee_id || !filters.date) {
     dayBlocks.value = [];
@@ -487,8 +537,8 @@ const monthDates = computed(() => {
 });
 
 /** Reservas del mes visible para la grilla mensual y su panel de día */
-async function loadMonthData() {
-  monthLoading.value = true;
+async function loadMonthData(silent = false) {
+  if (!silent) monthLoading.value = true;
   try {
     const [start, end] = monthRange.value;
     monthBookings.value = await bookingRepository.getByFilters({
@@ -497,7 +547,7 @@ async function loadMonthData() {
       employee_id: filters.employee_id,
     });
   } finally {
-    monthLoading.value = false;
+    if (!silent) monthLoading.value = false;
   }
 }
 
@@ -636,6 +686,31 @@ async function loadForTab(tab: string) {
     });
     await loadMonthData();
     await loadMonthClosedDates();
+  }
+}
+
+/**
+ * Refresco manual de la agenda (botón del calendario): vuelve a traer los
+ * turnos del mes y del día, extras, bloqueos, cierres y lista de espera.
+ */
+async function refreshAgenda() {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  try {
+    await Promise.all([
+      bookingStore.fetchBookings({
+        date: filters.date ?? undefined,
+        employee_id: filters.employee_id,
+      }),
+      loadMonthData(true),
+      loadMonthClosedDates(),
+      loadDayClosed(),
+      loadDayExtras(),
+      loadDayBlocks(),
+      bookingStore.fetchWaitlist(),
+    ]);
+  } finally {
+    refreshing.value = false;
   }
 }
 
@@ -817,6 +892,65 @@ async function onRemoveExtra(extra: DailyExtra) {
     notification.error((e as Error).message || 'Error al eliminar extra');
   }
 }
+
+// ─── Panel del día: cierre rápido, extras, cierre/reapertura ───
+async function onPanelCloseBooking(booking: Booking) {
+  await onMarkAttended(booking);
+  await loadMonthData();
+}
+
+async function onPanelNoShowBooking(booking: Booking) {
+  await onMarkNoShow(booking);
+  await loadMonthData();
+}
+
+async function onPanelRemoveExtra(extra: DailyExtra) {
+  await onRemoveExtra(extra);
+  await loadDayExtras();
+}
+
+async function onPanelCloseDay() {
+  if (!filters.employee_id || !filters.date) return;
+  try {
+    const dayBookings = monthBookings.value.filter(
+      (b) => b.employee_id === filters.employee_id && b.date === filters.date,
+    );
+    const totals = computeClosureTotals(dayBookings, dayExtras.value);
+    await dailyClosureRepository.close(tenantId.value, {
+      employee_id: filters.employee_id,
+      date: filters.date,
+      closed_by: authStore.user?.id ?? null,
+      total_bookings: totals.total,
+      attended: totals.attended,
+      no_shows: totals.noShows,
+      extras: totals.extras,
+      total_attended: totals.totalAttended,
+    });
+    notification.success('Día cerrado');
+    await loadMonthClosedDates();
+  } catch (e) {
+    notification.error((e as Error).message || 'Error al cerrar el día');
+  }
+}
+
+async function onPanelReopen() {
+  if (!filters.employee_id || !filters.date) return;
+  try {
+    await dailyClosureRepository.reopen(filters.employee_id, filters.date);
+    notification.success('Cierre reabierto');
+    await loadMonthClosedDates();
+  } catch (e) {
+    notification.error((e as Error).message || 'Error al reabrir el cierre');
+  }
+}
+
+watch(
+  () => [filters.employee_id, filters.date],
+  () => {
+    void loadDayExtras();
+  },
+  { immediate: true },
+);
 </script>
 
 <style scoped>
@@ -851,8 +985,8 @@ async function onRemoveExtra(extra: DailyExtra) {
 }
 
 .agenda__panel {
-  flex: 0 0 304px;
-  width: 304px;
+  flex: 0 0 380px;
+  width: 380px;
   min-height: 0;
   border-left: 1px solid rgb(var(--v-theme-on-surface), 0.12);
 }
@@ -935,8 +1069,8 @@ async function onRemoveExtra(extra: DailyExtra) {
 /* ═══ Responsive ═══ */
 @media (max-width: 1279px) {
   .agenda__panel {
-    flex-basis: 288px;
-    width: 288px;
+    flex-basis: 340px;
+    width: 340px;
   }
 
   .agenda__context {

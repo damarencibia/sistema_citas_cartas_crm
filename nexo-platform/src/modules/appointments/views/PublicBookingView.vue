@@ -1,848 +1,394 @@
-<!-- eslint-disable vue/valid-v-slot -->
 <template>
-  <div class="public-layout">
-    <v-container class="py-8" max-width="1180">
-      <div class="text-center mb-6">
-        <div v-if="tenant" class="d-flex align-center justify-center ga-2 mb-3">
-          <v-avatar v-if="tenant.logo_url" :image="tenant.logo_url" size="40" />
-          <v-avatar v-else color="primary" size="40">
-            <span class="text-white font-weight-bold">{{ (tenant.name || 'N')[0] }}</span>
-          </v-avatar>
-          <span class="font-weight-bold text-body-1">{{ tenant.name }}</span>
-        </div>
-        <h1 class="text-h4 font-weight-bold portal-display">Reserva tu Cita</h1>
-        <p class="text-body-1 text-medium-emphasis">
-          {{ portalTagline || 'En pocos pasos, sin complicaciones.' }}
-        </p>
-        <div v-if="!confirmed" class="booking-stepper-track mx-auto mt-4">
-          <div class="booking-stepper-line">
-            <div class="booking-stepper-fill" :style="{ width: `${progressFraction * 100}%` }" />
-          </div>
-          <div class="booking-stepper-steps">
-            <div
-              v-for="(label, i) in steps"
-              :key="label"
-              class="booking-step"
-              :class="{
-                'is-done': step > i + 1,
-                'is-active': step === i + 1,
-              }"
-            >
-              <div class="booking-step-dot">
-                <v-icon v-if="step > i + 1" size="14">mdi-check</v-icon>
-                <span v-else>{{ i + 1 }}</span>
-              </div>
-              <span class="booking-step-label">{{ label }}</span>
-            </div>
-          </div>
-        </div>
+  <div class="booking-page">
+    <v-container max-width="1180" class="booking-page__container">
+      <div v-if="loading" class="booking-state">
+        <v-progress-circular indeterminate color="primary" size="34" />
+        <p>Cargando disponibilidad…</p>
       </div>
 
-      <div
-        v-if="!confirmed && (selectedService || selectedTime)"
-        class="booking-summary-bar"
-        aria-label="Resumen de tu reserva"
-      >
-        <span v-if="selectedService" class="booking-summary-bar__chip">
-          <v-icon size="14">mdi-spa-outline</v-icon>
-          {{ selectedService.name }} ·
-          {{ formatPrice(selectedService.price, selectedService.currency) }}
-        </span>
-        <span class="booking-summary-bar__chip">
-          <v-icon size="14">mdi-calendar</v-icon>
-          {{ formatDate(selectedDate) }}
-        </span>
-        <span v-if="selectedTime" class="booking-summary-bar__chip">
-          <v-icon size="14">mdi-clock-outline</v-icon>
-          {{ selectedTime.slice(0, 5) }}
-        </span>
+      <div v-else-if="failedInit || portalNotFound" class="booking-state">
+        <v-icon size="44" color="medium-emphasis">mdi-store-off-outline</v-icon>
+        <h1>No encontramos este negocio</h1>
+        <p>Revisa el enlace o contacta directamente con el negocio.</p>
       </div>
 
-      <div class="booking-layout">
-        <div class="booking-layout__main">
-          <v-alert
-            v-if="pendingEmployeeName"
-            type="info"
-            variant="tonal"
-            class="mb-4"
-            closable
-            @click:close="pendingEmployeeId = null"
-          >
-            Reservando con <strong>{{ pendingEmployeeName }}</strong>.
-          </v-alert>
-
-          <v-alert
-            v-if="bookingError"
-            type="error"
-            variant="tonal"
-            class="mb-4"
-            closable
-            @click:close="bookingError = null"
-          >
-            {{ bookingError }}
-          </v-alert>
-
-          <v-stepper
-            v-if="!confirmed"
-            v-model="step"
-            :items="steps"
-            alt-labels
-            non-linear
-          >
-            <template #item.1>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una categoría</h3>
-                <div v-if="loading" class="text-center pa-4">
-                  <v-progress-circular indeterminate color="primary" />
-                </div>
-                <v-row v-else>
-                  <v-col
-                    v-for="cat in categoryOptions"
-                    :key="cat.id"
-                    cols="12"
-                    sm="6"
-                    md="4"
-                  >
-                    <v-card
-                      class="mb-3 rounded-xl service-select-card position-relative h-100"
-                      :class="{
-                        'hover-lift': selectedCategory !== cat.id,
-                        'is-selected': selectedCategory === cat.id,
-                      }"
-                      :variant="selectedCategory === cat.id ? 'flat' : 'outlined'"
-                      :color="selectedCategory === cat.id ? 'primary' : undefined"
-                      @click="selectCategory(cat.id)"
-                    >
-                      <v-card-text class="text-center pa-5">
-                        <span v-if="selectedCategory === cat.id" class="select-check" aria-hidden="true">
-                          <v-icon size="15">mdi-check</v-icon>
-                        </span>
-                        <v-avatar
-                          :color="`rgba(var(--v-theme-primary), 0.12)`"
-                          size="56"
-                          class="mx-auto mb-3"
-                        >
-                          <v-icon size="26" color="primary">{{ cat.icon }}</v-icon>
-                        </v-avatar>
-                        <div class="text-subtitle-1 font-weight-medium">{{ cat.name }}</div>
-                        <v-chip
-                          size="x-small"
-                          variant="tonal"
-                          label
-                          class="mt-2"
-                        >
-                          {{ cat.serviceCount }} {{ cat.serviceCount === 1 ? 'servicio' : 'servicios' }}
-                        </v-chip>
-                      </v-card-text>
-                    </v-card>
-                  </v-col>
-                </v-row>
-              </div>
-            </template>
-
-            <template #item.2>
-              <div class="pa-4">
-                <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
-                  <h3 class="text-subtitle-1 font-weight-medium mb-0">
-                    Servicios de {{ selectedCategoryName }}
-                  </h3>
-                  <v-btn
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    @click="step = 1"
-                  >
-                    <v-icon start size="16">mdi-swap-horizontal</v-icon>
-                    Cambiar categoría
-                  </v-btn>
-                </div>
-                <v-card
-                  v-for="svc in servicesInCategory"
-                  :key="svc.id"
-                  class="mb-3 rounded-xl service-select-card position-relative"
-                  :class="{
-                    'hover-lift': selectedService?.id !== svc.id,
-                    'is-selected': selectedService?.id === svc.id,
-                  }"
-                  :variant="selectedService?.id === svc.id ? 'flat' : 'outlined'"
-                  :color="selectedService?.id === svc.id ? 'primary' : undefined"
-                  @click="selectService(svc)"
-                >
-                  <v-card-text class="d-flex align-center ga-3">
-                    <span v-if="selectedService?.id === svc.id" class="select-check" aria-hidden="true">
-                      <v-icon size="15">mdi-check</v-icon>
-                    </span>
-                    <span class="service-tile" :style="{ backgroundColor: svc.color }">
-                      <img
-                        v-if="svc.image_url"
-                        :src="svc.image_url"
-                        alt=""
-                        class="service-tile__img"
-                      >
-                      <v-icon v-else size="22" color="white">mdi-spa</v-icon>
-                    </span>
-                    <div class="flex-grow-1">
-                      <div class="text-subtitle-1 font-weight-medium">{{ svc.name }}</div>
-                      <div v-if="svc.description" class="text-caption text-medium-emphasis">
-                        {{ svc.description }}
-                      </div>
-                      <div class="text-caption text-medium-emphasis">
-                        {{ svc.duration_minutes }} min
-                      </div>
-                    </div>
-                    <div class="text-end">
-                      <div class="text-subtitle-2 font-weight-bold">{{ formatPrice(svc.price, svc.currency) }}</div>
-                      <v-icon v-if="selectedService?.id === svc.id" size="20" class="mt-1">
-                        mdi-check-circle
-                      </v-icon>
-                    </div>
-                  </v-card-text>
-                </v-card>
-                <v-empty
-                  v-if="!servicesInCategory.length"
-                  icon="mdi-spa-off-outline"
-                  text="No hay servicios disponibles en esta categoría."
-                />
-              </div>
-            </template>
-
-            <template #item.3>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona un empleado</h3>
-                <v-alert
-                  color="info"
-                  variant="tonal"
-                  class="mb-4"
-                  icon="mdi-account-check-outline"
-                >
-                  El sistema puede asignar cualquier empleado disponible para este servicio
-                </v-alert>
-
-                <v-card
-                  v-if="employeesForService.length"
-                  class="mb-3 rounded-xl service-select-card position-relative"
-                  :class="{ 'is-selected': autoAssign, 'hover-lift': !autoAssign }"
-                  :variant="autoAssign ? 'flat' : 'outlined'"
-                  :color="autoAssign ? 'primary' : undefined"
-                  @click="selectAutoAssign"
-                >
-                  <v-card-text class="d-flex align-center ga-3">
-                    <span v-if="autoAssign" class="select-check" aria-hidden="true">
-                      <v-icon size="15">mdi-check</v-icon>
-                    </span>
-                    <v-avatar
-                      color="primary"
-                      variant="tonal"
-                      size="48"
-                      class="employee-avatar"
-                    >
-                      <v-icon size="24">mdi-account-switch-outline</v-icon>
-                    </v-avatar>
-                    <div class="flex-grow-1 min-width-0">
-                      <div class="font-weight-medium">Primer especialista disponible</div>
-                      <div class="text-caption text-medium-emphasis">
-                        Te asignamos según la disponibilidad del horario que elijas.
-                      </div>
-                    </div>
-                  </v-card-text>
-                </v-card>
-
-                <v-empty
-                  v-if="!employeesForService.length"
-                  icon="mdi-account-off-outline"
-                  text="Ningún especialista ofrece este servicio aún. Elige otro servicio."
-                />
-                <v-card
-                  v-for="employee in employeesForService"
-                  :key="employee.id"
-                  class="mb-3 rounded-xl service-select-card position-relative"
-                  :class="{
-                    'hover-lift': selectedEmployee?.id !== employee.id,
-                    'is-selected': selectedEmployee?.id === employee.id,
-                  }"
-                  :variant="selectedEmployee?.id === employee.id ? 'flat' : 'outlined'"
-                  :color="selectedEmployee?.id === employee.id ? 'primary' : undefined"
-                  @click="selectEmployee(employee)"
-                >
-                  <v-card-text class="d-flex align-center ga-3">
-                    <span v-if="selectedEmployee?.id === employee.id" class="select-check" aria-hidden="true">
-                      <v-icon size="15">mdi-check</v-icon>
-                    </span>
-                    <v-avatar :color="employee.color" size="48" class="employee-avatar">
-                      <span class="text-white text-body-2">
-                        {{ (employee.first_name || '')[0] }}{{ (employee.last_name || '')[0] }}
-                      </span>
-                    </v-avatar>
-                    <div class="flex-grow-1 min-width-0">
-                      <div class="font-weight-medium">{{ employee.first_name }} {{ employee.last_name }}</div>
-                      <div class="text-caption text-medium-emphasis">{{ employee.role || 'Especialista' }}</div>
-                    </div>
-                  </v-card-text>
-                </v-card>
-              </div>
-            </template>
-
-            <template #item.4>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una fecha</h3>
-                <v-date-picker
-                  v-model="selectedDate"
-                  :min="minDate"
-                  show-current
-                  max="2035-12-31"
-                  class="booking-date-picker"
-                />
-                <div class="booking-date-selected">
-                  <span class="booking-date-selected__chip">
-                    <v-icon size="16">mdi-calendar-check</v-icon>
-                    {{ selectedDateLabel }}
-                  </span>
-                </div>
-              </div>
-            </template>
-
-            <template #item.5>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Selecciona una hora</h3>
-                <div v-if="slotsLoading" class="text-center pa-4">
-                  <v-progress-circular indeterminate color="primary" />
-                </div>
-                <v-alert
-                  v-if="showNoSlotsHelp"
-                  type="info"
-                  variant="tonal"
-                  class="mb-4"
-                  icon="mdi-calendar-search"
-                >
-                  No hay horarios para este día.
-                  <v-btn
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    class="ml-2"
-                    @click="findNextAvailableDay"
-                  >
-                    Buscar siguiente día disponible
-                  </v-btn>
-                </v-alert>
-
-                <TimeSlotPicker
-                  v-else
-                  v-model="selectedTime"
-                  v-model:waitlist-times="waitlistTimes"
-                  :slots="availability.slots.value"
-                  :date="selectedDate"
-                  label="Horarios disponibles"
-                />
-              </div>
-            </template>
-
-            <template #item.6>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Tus datos</h3>
-                <v-form ref="formRef">
-                  <v-text-field
-                    v-model="customerName"
-                    label="Nombre completo *"
-                    prepend-inner-icon="mdi-account-outline"
-                    :rules="[rules.required]"
-                  />
-                  <div class="booking-form-grid">
-                    <v-text-field
-                      v-model="customerEmail"
-                      label="Email *"
-                      prepend-inner-icon="mdi-email-outline"
-                      type="email"
-                      :rules="[rules.required, rules.email]"
-                    />
-                    <v-text-field
-                      v-model="customerPhone"
-                      label="Teléfono *"
-                      prepend-inner-icon="mdi-phone-outline"
-                      :rules="[rules.required, rules.phone]"
-                    />
-                  </div>
-                  <v-textarea v-model="customerNotes" label="Notas (opcional)" rows="2" />
-                  <v-checkbox
-                    v-if="!joiningWaitlist"
-                    v-model="whatsappConsent"
-                    color="primary"
-                    density="compact"
-                    hide-details
-                    class="mt-1"
-                  >
-                    <template #label>
-                      <span class="text-caption">
-                        Quiero recibir confirmaciones y recordatorios por WhatsApp
-                      </span>
-                    </template>
-                  </v-checkbox>
-                </v-form>
-
-                <p v-if="!canProceed" class="text-caption text-medium-emphasis mt-2">
-                  Completa nombre, email y teléfono válidos para continuar.
-                </p>
-              </div>
-            </template>
-
-            <template #item.7>
-              <div class="pa-4">
-                <h3 class="text-subtitle-1 font-weight-medium mb-4">Confirma tu reserva</h3>
-                <v-alert
-                  v-if="joiningWaitlist"
-                  type="info"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  icon="mdi-clock-outline"
-                >
-                  Te unirás a la lista de espera para:
-                  <strong>{{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}</strong>. Te avisaremos cuando alguno se libere.
-                </v-alert>
-                <v-card variant="outlined" class="rounded-xl overflow-hidden mb-4">
-                  <div class="d-flex flex-column">
-                    <div
-                      class="confirm-band pa-5 d-flex align-center ga-4"
-                      :class="{ 'public-gradient': !selectedService?.color }"
-                      :style="selectedService?.color ? { backgroundImage: `linear-gradient(135deg, ${selectedService.color}, ${selectedService.color}b3)` } : undefined"
-                    >
-                      <v-avatar size="52" class="confirm-band__avatar">
-                        <v-icon size="26" color="white">mdi-spa</v-icon>
-                      </v-avatar>
-                      <div class="flex-grow-1 min-width-0">
-                        <div class="confirm-band__name portal-display">{{ selectedService?.name }}</div>
-                        <div class="confirm-band__sub">
-                          {{ confirmEmployeeName }}
-                        </div>
-                      </div>
-                      <div class="confirm-band__price portal-display">
-                        {{ formatPrice(selectedService?.price ?? 0, selectedService?.currency ?? 'CUP') }}
-                      </div>
-                    </div>
-                    <v-divider />
-                    <div class="pa-4 d-flex flex-column ga-3">
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-calendar</v-icon>Fecha
-                        </span>
-                        <span class="text-body-2 font-weight-medium">{{
-                          formatDate(selectedDate)
-                        }}</span>
-                      </div>
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-clock-outline</v-icon>Hora
-                        </span>
-                        <span v-if="!joiningWaitlist" class="text-body-2 font-weight-medium">{{
-                          selectedTime?.slice(0, 5)
-                        }}</span>
-                        <span v-else class="text-body-2 font-weight-medium text-end">
-                          {{ waitlistTimes.map((t) => t.slice(0, 5)).join(', ') }}
-                        </span>
-                      </div>
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-timer-outline</v-icon>Duración
-                        </span>
-                        <span class="text-body-2 font-weight-medium">{{ selectedService?.duration_minutes }} min</span>
-                      </div>
-                      <v-divider />
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-account</v-icon>Nombre
-                        </span>
-                        <span class="text-body-2 font-weight-medium text-end">{{ customerName }}</span>
-                      </div>
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-email-outline</v-icon>Email
-                        </span>
-                        <span class="text-body-2 font-weight-medium text-end">{{ customerEmail }}</span>
-                      </div>
-                      <div class="d-flex justify-space-between">
-                        <span class="text-body-2 text-medium-emphasis d-flex align-center ga-1 confirm-label">
-                          <v-icon size="16">mdi-phone-outline</v-icon>Teléfono
-                        </span>
-                        <span class="text-body-2 font-weight-medium text-end">{{ customerPhone }}</span>
-                      </div>
-                    </div>
-                  </div>
-                </v-card>
-              </div>
-            </template>
-
-            <template #actions>
-              <div class="booking-actions pa-4">
-                <v-btn
-                  v-if="step > 1"
-                  variant="text"
-                  size="large"
-                  rounded="pill"
-                  @click="goBack"
-                >
-                  <v-icon start>mdi-arrow-left</v-icon>
-                  Atrás
-                </v-btn>
-                <v-spacer />
-                <v-btn
-                  v-if="step < 7"
-                  color="primary"
-                  variant="flat"
-                  size="large"
-                  rounded="pill"
-                  class="booking-actions__next"
-                  :disabled="!canProceed"
-                  @click="step++"
-                >
-                  Siguiente
-                  <v-icon end>mdi-arrow-right</v-icon>
-                </v-btn>
-                <v-btn
-                  v-else
-                  color="success"
-                  variant="flat"
-                  size="large"
-                  rounded="pill"
-                  class="booking-actions__next"
-                  :loading="submitting"
-                  :disabled="submitting"
-                  @click="onConfirm"
-                >
-                  <v-icon start>mdi-check</v-icon>
-                  {{ joiningWaitlist ? 'Unirse a Lista de Espera' : 'Confirmar Reserva' }}
-                </v-btn>
-              </div>
-            </template>
-          </v-stepper>
-        </div>
-
-        <aside v-if="!confirmed" class="booking-summary" aria-label="Resumen de tu reserva">
-          <div class="booking-summary__cover" :style="summaryCoverStyle">
-            <v-avatar
-              v-if="tenant?.logo_url"
-              :image="tenant.logo_url"
-              size="44"
-              class="booking-summary__avatar"
-            />
-            <v-avatar
-              v-else
-              color="primary"
-              size="44"
-              class="booking-summary__avatar"
-            >
-              <span class="text-white font-weight-bold">{{ (tenant?.name || 'N')[0] }}</span>
-            </v-avatar>
-            <span class="booking-summary__brand">{{ tenant?.name }}</span>
+      <template v-else-if="confirmed">
+        <section class="confirmation">
+          <div class="confirmation__hero">
+            <span class="confirmation__icon" :class="`is-${confirmationTone}`">
+              <v-icon size="30">{{ confirmationIcon }}</v-icon>
+            </span>
+            <h1 class="confirmation__title portal-display">{{ confirmationTitle }}</h1>
+            <p class="confirmation__body">{{ confirmationBody }}</p>
           </div>
 
-          <div class="pa-5">
-            <div class="booking-summary__title-row">
-              <h2 class="booking-summary__title portal-display">Tu reserva</h2>
-              <v-chip
-                size="x-small"
-                variant="tonal"
+          <div class="confirmation__grid">
+            <v-card class="confirmation__card" variant="outlined">
+              <h2 class="confirmation__card-title">Tu cita</h2>
+              <div class="confirmation__rows">
+                <div class="confirmation__row">
+                  <span>Servicio</span>
+                  <strong>{{ selectedService?.name }}</strong>
+                </div>
+                <div class="confirmation__row">
+                  <span>Especialista</span>
+                  <strong>{{ assignedEmployeeName }}</strong>
+                </div>
+                <div class="confirmation__row">
+                  <span>Fecha</span>
+                  <strong>{{ dateLabel }}</strong>
+                </div>
+                <div class="confirmation__row">
+                  <span>{{ waitlistJoined ? 'Horarios pedidos' : 'Hora' }}</span>
+                  <strong>{{ waitlistJoined ? waitlistLabel : timeLabel }}</strong>
+                </div>
+                <div class="confirmation__row">
+                  <span>Duración</span>
+                  <strong>{{ selectedService?.duration_minutes }} min</strong>
+                </div>
+                <div class="confirmation__row">
+                  <span>Total</span>
+                  <strong>{{ totalLabel }}</strong>
+                </div>
+              </div>
+
+              <div v-if="tenant?.address" class="confirmation__contact">
+                <v-icon size="16">mdi-map-marker-outline</v-icon>
+                <a :href="tenantMapsUrl" target="_blank" rel="noopener">{{ tenant.address }}</a>
+              </div>
+              <div v-if="tenant?.phone" class="confirmation__contact">
+                <v-icon size="16">mdi-phone-outline</v-icon>
+                <a :href="`tel:${tenant.phone}`">{{ tenant.phone }}</a>
+              </div>
+            </v-card>
+
+            <div class="confirmation__side">
+              <v-btn
+                v-if="!waitlistJoined && isConfirmedBooking"
                 color="primary"
-                label
+                size="large"
+                rounded="lg"
+                block
+                :loading="calendarBusy"
+                :disabled="calendarBusy"
+                @click="openCalendar"
               >
-                Paso {{ step }} de 7
-              </v-chip>
+                <v-icon start>mdi-calendar-check</v-icon>
+                Añadir a mi calendario
+              </v-btn>
+              <v-btn
+                v-if="!waitlistJoined && isConfirmedBooking && googleCalendarUrl"
+                color="primary"
+                variant="tonal"
+                size="large"
+                rounded="lg"
+                block
+                :href="googleCalendarUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                <v-icon start>mdi-google</v-icon>
+                Google Calendar
+              </v-btn>
+              <v-btn
+                v-if="waSummaryUrl"
+                color="green"
+                variant="tonal"
+                size="large"
+                rounded="lg"
+                block
+                :href="waSummaryUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                <v-icon start>mdi-whatsapp</v-icon>
+                Avisar al especialista
+              </v-btn>
+              <v-btn
+                variant="text"
+                size="large"
+                rounded="lg"
+                block
+                @click="resetForm"
+              >
+                <v-icon start>mdi-calendar-plus</v-icon>
+                Reservar otra cita
+              </v-btn>
             </div>
-            <div class="booking-summary__progress" aria-hidden="true">
-              <span :style="{ width: `${progressFraction * 100}%` }" />
-            </div>
-
-            <div class="booking-summary__rows">
-              <div
-                class="booking-summary__row"
-                :class="{ 'is-done': !!selectedService, 'is-clickable': !!selectedService }"
-                @click="goToStep(2, !!selectedService)"
-              >
-                <v-icon size="19" class="booking-summary__row-icon">
-                  {{ selectedService ? 'mdi-check-circle' : 'mdi-spa-outline' }}
-                </v-icon>
-                <span class="booking-summary__row-copy">
-                  <span class="booking-summary__row-label">Servicio</span>
-                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedService }">
-                    {{ selectedService?.name || 'Por elegir' }}
-                  </span>
-                </span>
-              </div>
-
-              <div
-                class="booking-summary__row"
-                :class="{ 'is-done': !!selectedEmployee || autoAssign, 'is-clickable': !!selectedEmployee || autoAssign }"
-                @click="goToStep(3, !!selectedEmployee || autoAssign)"
-              >
-                <v-icon size="19" class="booking-summary__row-icon">
-                  {{ selectedEmployee || autoAssign ? 'mdi-check-circle' : 'mdi-account-outline' }}
-                </v-icon>
-                <span class="booking-summary__row-copy">
-                  <span class="booking-summary__row-label">Especialista</span>
-                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedEmployee && !autoAssign }">
-                    {{ selectedEmployee ? `${selectedEmployee.first_name} ${selectedEmployee.last_name}` : autoAssign ? 'Primer disponible' : 'Por elegir' }}
-                  </span>
-                </span>
-              </div>
-
-              <div
-                class="booking-summary__row"
-                :class="{ 'is-done': step > 4, 'is-clickable': step > 4 }"
-                @click="goToStep(4, step > 4)"
-              >
-                <v-icon size="19" class="booking-summary__row-icon">
-                  {{ step > 4 ? 'mdi-check-circle' : 'mdi-calendar-outline' }}
-                </v-icon>
-                <span class="booking-summary__row-copy">
-                  <span class="booking-summary__row-label">Fecha</span>
-                  <span class="booking-summary__row-value" :class="{ 'is-empty': step < 4 }">
-                    {{ step >= 4 ? formatDate(selectedDate) : 'Por elegir' }}
-                  </span>
-                </span>
-              </div>
-
-              <div
-                class="booking-summary__row"
-                :class="{ 'is-done': step > 5 || !!selectedTime, 'is-clickable': !!selectedTime }"
-                @click="goToStep(5, !!selectedTime)"
-              >
-                <v-icon size="19" class="booking-summary__row-icon">
-                  {{ selectedTime || step > 5 ? 'mdi-check-circle' : 'mdi-clock-outline' }}
-                </v-icon>
-                <span class="booking-summary__row-copy">
-                  <span class="booking-summary__row-label">Hora</span>
-                  <span class="booking-summary__row-value" :class="{ 'is-empty': !selectedTime && !waitlistTimes.length }">
-                    {{ selectedTime ? selectedTime.slice(0, 5) : waitlistTimes.length ? waitlistTimes.map((t) => t.slice(0, 5)).join(', ') : 'Por elegir' }}
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <template v-if="selectedService">
-              <v-divider class="my-4" />
-              <div class="booking-summary__total">
-                <span class="booking-summary__total-label">
-                  Total
-                  <small>{{ selectedService.duration_minutes }} min</small>
-                </span>
-                <span class="booking-summary__total-value portal-display">
-                  {{ formatPrice(selectedService.price, selectedService.currency) }}
-                </span>
-              </div>
-            </template>
-
-            <p class="booking-summary__secure">
-              <v-icon size="15">mdi-lock-outline</v-icon>
-              Tus datos están seguros
-            </p>
           </div>
-        </aside>
-      </div>
 
-      <v-card v-if="confirmed" class="mt-4 pa-8 text-center rounded-xl confirmation-card">
-        <div class="success-badge">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle
-              class="s-circle"
-              cx="60"
-              cy="60"
-              r="52"
+          <div v-if="createdQrToken && isConfirmedBooking" class="confirmation__qr">
+            <BookingQrCard
+              :token="createdQrToken"
+              :customer-name="customerName"
+              :service-name="selectedService?.name"
+              :date-label="dateLabel"
+              :time-label="timeLabel"
             />
-            <path class="s-check" d="M38 61 L54 78 L84 44" fill="none" />
-          </svg>
-          <span
-            v-for="p in confetti"
-            :key="p.id"
-            class="confetti-piece"
-            :style="{
-              '--dx': `${p.dx}px`,
-              '--dy': `${p.dy}px`,
-              '--rot': `${p.rot}deg`,
-              '--delay': `${p.delay}s`,
-              backgroundColor: p.color,
-            }"
-          />
-        </div>
-
-        <h2
-          v-if="!waitlistJoined"
-          class="text-h5 font-weight-bold mb-2 conf-step"
-          style="animation-delay: 0.45s"
-        >
-          ¡Solicitud recibida!
-        </h2>
-        <h2 v-else class="text-h5 font-weight-bold mb-2 conf-step" style="animation-delay: 0.45s">
-          ¡Estás en la lista de espera!
-        </h2>
-
-        <template v-if="!waitlistJoined">
-          <p class="text-body-1 text-medium-emphasis mb-0 conf-step" style="animation-delay: 0.6s">
-            Tu solicitud está en revisión. El negocio la confirmará próximamente y te notificaremos.
-          </p>
-          <p
-            v-if="waSummaryUrl && selectedEmployee"
-            class="text-body-1 text-medium-emphasis mt-2 mb-0 conf-step"
-            style="animation-delay: 0.75s"
-          >
-            Para notificar tu entrada al sistema, envía el resumen a
-            <strong>{{ selectedEmployee.first_name }} {{ selectedEmployee.last_name }}</strong>
-            por WhatsApp con el botón de abajo.
-          </p>
-          <p
-            class="text-subtitle-1 font-weight-bold mt-5 mb-0 success-thanks conf-step"
-            style="animation-delay: 0.9s"
-          >
-            ¡Muchas gracias por preferirnos!
-          </p>
-        </template>
-        <p
-          v-else
-          class="text-body-1 text-medium-emphasis mb-0 conf-step"
-          style="animation-delay: 0.6s"
-        >
-          Te notificaremos a <strong>{{ customerEmail }}</strong> cuando alguno de tus horarios
-          seleccionados se libere.
-        </p>
-
-        <v-card
-          v-if="!waitlistJoined && myBookingsUrl"
-          variant="tonal"
-          color="primary"
-          class="mt-6 text-left pa-4 conf-step"
-          style="animation-delay: 0.95s"
-        >
-          <div class="text-subtitle-2 font-weight-bold mb-2 d-flex align-center">
-            <v-icon start>mdi-history</v-icon>
-            Sigue tus reservas
           </div>
-          <p class="text-body-2 text-medium-emphasis mb-3">
-            Guarda este enlace para consultar el estado de tus reservas en cualquier momento.
-          </p>
-          <div class="d-flex align-center ga-2">
-            <v-text-field
-              :model-value="myBookingsUrl"
-              readonly
-              density="compact"
-              variant="outlined"
-              hide-details
-              class="my-bookings-link"
-            />
-            <v-btn color="primary" variant="flat" @click="copyMyBookingsLink">
-              <v-icon start>mdi-content-copy</v-icon>
-              Copiar
-            </v-btn>
-          </div>
-          <v-btn
-            v-if="!waitlistJoined && sendMyBookingsLinkUrl"
-            color="green"
-            variant="outlined"
-            :href="sendMyBookingsLinkUrl"
-            target="_blank"
-            rel="noopener"
-            prepend-icon="mdi-whatsapp"
-            class="mt-3"
+          <p
+            v-else-if="createdQrToken && createdBookingStatus === 'pending_approval'"
+            class="confirmation__qr-note"
           >
-            Enviarme el enlace por WhatsApp
-          </v-btn>
-        </v-card>
+            <v-icon size="17">mdi-qrcode</v-icon>
+            Cuando el negocio confirme tu cita, aquí aparecerá tu código QR de llegada.
+          </p>
 
-        <div
-          v-if="
-            !waitlistJoined &&
-              createdQrToken &&
-              (createdBookingStatus === 'confirmed' || createdBookingStatus === 'in_progress')
-          "
-          class="mt-8 d-flex justify-center conf-step"
-          style="animation-delay: 1s"
-        >
-          <BookingQrCard
-            :token="createdQrToken"
-            :customer-name="customerName"
-            :service-name="selectedService?.name"
-            :date-label="formatDate(selectedDate)"
-            :time-label="selectedTime.slice(0, 5)"
-          />
-        </div>
-        <p
-          v-else-if="!waitlistJoined && createdQrToken && createdBookingStatus === 'pending_approval'"
-          class="text-body-2 text-medium-emphasis mt-6 mb-0 conf-step"
-          style="animation-delay: 1s"
-        >
-          <v-icon start size="18">mdi-qrcode</v-icon>
-          Cuando el negocio confirme tu cita, aquí estará tu código QR de llegada. También podrás
-          verlo luego en «Mis reservas».
-        </p>
-
-        <div
-          class="d-flex flex-column align-center mt-6 ga-3 conf-step"
-          style="animation-delay: 1.05s"
-        >
-          <v-btn
-            v-if="!waitlistJoined && waSummaryUrl"
-            color="green"
+          <v-card
+            v-if="myBookingsUrl && !waitlistJoined"
             variant="tonal"
-            :href="waSummaryUrl"
-            target="_blank"
-            rel="noopener"
-            prepend-icon="mdi-whatsapp"
-          >
-            Enviar resumen por WhatsApp
-          </v-btn>
-          <v-btn
-            v-if="!waitlistJoined && isAndroid && googleCalendarUrl"
             color="primary"
-            variant="flat"
-            :href="googleCalendarUrl"
-            target="_blank"
-            rel="noopener"
-            prepend-icon="mdi-google"
+            class="confirmation__bookings"
           >
-            Agregar a Google Calendar
-          </v-btn>
-          <v-btn
-            v-if="!waitlistJoined"
-            color="primary"
-            :variant="isAndroid ? 'outlined' : 'flat'"
-            :loading="calendarBusy"
-            :disabled="calendarBusy"
-            prepend-icon="mdi-calendar-check"
-            @click="openCalendar"
-          >
-            Agregar a mi calendario
-          </v-btn>
-          <v-btn
-            v-if="!waitlistJoined && !isAndroid && googleCalendarUrl"
-            color="primary"
-            variant="text"
-            :href="googleCalendarUrl"
-            target="_blank"
-            rel="noopener"
-            prepend-icon="mdi-google"
-          >
-            Agregar a Google Calendar
-          </v-btn>
-          <v-btn color="primary" variant="flat" @click="resetForm">
-            <v-icon start>mdi-calendar-plus</v-icon>
-            Reservar otra cita
-          </v-btn>
+            <div class="confirmation__bookings-head">
+              <v-icon size="20">mdi-history</v-icon>
+              <strong>Sigue tus reservas</strong>
+            </div>
+            <p>
+              Guarda este enlace para consultar el estado de tus citas cuando quieras.
+            </p>
+            <div class="confirmation__bookings-actions">
+              <v-btn color="primary" variant="flat" :to="myBookingsUrl">
+                Ver mis reservas
+              </v-btn>
+              <v-btn variant="tonal" color="primary" @click="copyMyBookingsLink">
+                Copiar enlace
+              </v-btn>
+              <v-btn
+                v-if="sendMyBookingsLinkUrl"
+                color="green"
+                variant="text"
+                :href="sendMyBookingsLinkUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                <v-icon start>mdi-whatsapp</v-icon>
+                Enviar por WhatsApp
+              </v-btn>
+            </div>
+          </v-card>
+        </section>
+      </template>
+
+      <template v-else>
+        <header class="booking-head">
+          <router-link :to="`/${slug}`" class="booking-head__brand">
+            <v-avatar v-if="tenant?.logo_url" :image="tenant.logo_url" size="34" />
+            <v-avatar v-else color="primary" size="34">
+              <span class="text-white text-body-2 font-weight-bold">
+                {{ (tenant?.name || 'N')[0] }}
+              </span>
+            </v-avatar>
+            <span>{{ tenant?.name }}</span>
+          </router-link>
+          <h1 class="booking-head__title portal-display">Reserva tu cita</h1>
+          <p class="booking-head__sub">
+            {{ portalTagline || 'Elige servicio, día y hora en pocos pasos.' }}
+          </p>
+        </header>
+
+        <v-alert
+          v-if="bookingError"
+          type="error"
+          variant="tonal"
+          class="booking-error"
+          closable
+          @click:close="bookingError = null"
+        >
+          {{ bookingError }}
+        </v-alert>
+
+        <div class="booking-shell">
+          <main class="booking-main">
+            <nav class="booking-progress" aria-label="Progreso de la reserva">
+              <ol class="booking-progress__list">
+                <li
+                  v-for="item in stepItems"
+                  :key="item.number"
+                  class="booking-progress__item"
+                  :class="{
+                    'is-active': step === item.number,
+                    'is-done': step > item.number,
+                  }"
+                >
+                  <span class="booking-progress__dot">
+                    <v-icon v-if="step > item.number" size="13">mdi-check</v-icon>
+                    <span v-else>{{ item.number }}</span>
+                  </span>
+                  <span class="booking-progress__label">{{ item.label }}</span>
+                </li>
+              </ol>
+              <div class="booking-progress__bar" aria-hidden="true">
+                <span :style="{ width: `${progress}%` }" />
+              </div>
+            </nav>
+
+            <div class="booking-step-head">
+              <h2 class="booking-step-title portal-display">{{ currentTitle }}</h2>
+              <span v-if="step === 2 && selectedService" class="booking-step-sub">
+                {{ selectedService.name }} · {{ selectedService.duration_minutes }} min
+              </span>
+            </div>
+
+            <v-progress-linear
+              v-if="serviceLoading"
+              indeterminate
+              color="primary"
+              class="mb-4"
+            />
+
+            <BookingServiceStep
+              v-if="step === 1"
+              :groups="groups"
+              :selected-id="selectedService?.id"
+              :loading="loading"
+              @select="handleServiceSelect"
+            />
+
+            <BookingScheduleStep
+              v-else-if="step === 2 && selectedService"
+              :service="selectedService"
+              :employees="employeesForService"
+              :scope="scope"
+              :dates="dates"
+              :days="dayData"
+              :selected-date="selectedDate"
+              :selected-time="selectedTime"
+              :waitlist-mode="waitlistMode"
+              :waitlist-times="waitlistTimes"
+              :occupied="selectedDayOccupied"
+              :occupied-loading="occupiedLoading"
+              :auto-advanced="autoAdvanced"
+              @update:scope="onScopeChange"
+              @update:selected-date="onSelectDate"
+              @select-time="onSelectTime"
+              @update:waitlist-times="onWaitlistTimesChange"
+              @open-waitlist="openWaitlist"
+              @close-waitlist="closeWaitlist"
+              @select-next="selectNextDay"
+              @change-service="goToStep(1)"
+              @retry="loadDay(selectedDate)"
+            />
+
+            <BookingDetailsStep
+              v-else-if="selectedService"
+              v-model:name="customerName"
+              v-model:email="customerEmail"
+              v-model:phone="customerPhone"
+              v-model:notes="customerNotes"
+              v-model:consent="whatsappConsent"
+              :service="selectedService"
+              :employee-name="assignedEmployeeName"
+              :date-label="dateLabel"
+              :time-label="timeLabel"
+              :waitlist-mode="waitlistMode"
+              :waitlist-times="waitlistTimes"
+              :business-name="tenant?.name"
+              :business-address="tenant?.address"
+              :business-phone="tenant?.phone"
+              :valid="detailsValid"
+            />
+
+            <div class="booking-actions">
+              <v-btn
+                v-if="step > 1"
+                variant="text"
+                size="large"
+                rounded="lg"
+                @click="goBack"
+              >
+                <v-icon start>mdi-arrow-left</v-icon>
+                Atrás
+              </v-btn>
+              <v-spacer />
+              <v-btn
+                v-if="step === 1"
+                color="primary"
+                variant="flat"
+                size="large"
+                rounded="lg"
+                :disabled="!selectedService"
+                @click="goToStep(2)"
+              >
+                Continuar
+                <v-icon end>mdi-arrow-right</v-icon>
+              </v-btn>
+              <v-btn
+                v-else-if="step === 2"
+                color="primary"
+                variant="flat"
+                size="large"
+                rounded="lg"
+                :disabled="!canLeaveSchedule"
+                @click="goToStep(3)"
+              >
+                Continuar
+                <v-icon end>mdi-arrow-right</v-icon>
+              </v-btn>
+              <v-btn
+                v-else
+                color="primary"
+                variant="flat"
+                size="large"
+                rounded="lg"
+                :loading="submitting"
+                :disabled="!canSubmit"
+                @click="onConfirm"
+              >
+                <v-icon start>{{ waitlistMode ? 'mdi-clock-outline' : 'mdi-check' }}</v-icon>
+                {{ submitLabel }}
+              </v-btn>
+            </div>
+          </main>
+
+          <div class="booking-side">
+            <BookingReceipt
+              :tenant="tenant"
+              :service="selectedService"
+              :employee-name="assignedEmployeeName"
+              :date-label="dateLabel"
+              :time-label="timeLabel"
+              :waitlist-times="waitlistTimes"
+              :requires-approval="requiresApproval"
+              :total-label="totalLabel"
+              @edit="goToStep"
+            />
+          </div>
         </div>
-      </v-card>
+      </template>
     </v-container>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
-import { useServiceStore } from '../stores/service.store';
-import { useEmployeeStore } from '../stores/employee.store';
-import { useServiceCategoryStore } from '../stores/service-category.store';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { usePublicPortalData } from '../composables/usePublicPortalData';
+import { useBookingAvailability } from '../composables/useBookingAvailability';
+import type {
+  BookableSlot,
+  DayAvailability,
+  OccupiedSlot,
+} from '../composables/useBookingAvailability';
 import { useBookingStore } from '../stores/booking.store';
-import { useTenantStore } from '@/shared/stores/tenant.store';
-import { resolvePortalConfig } from '@/shared/types/portal.types';
-import { useAvailability } from '../composables/useAvailability';
-import TimeSlotPicker from '../components/TimeSlotPicker.vue';
-import BookingQrCard from '../components/BookingQrCard.vue';
+import { useEmployeeStore } from '../stores/employee.store';
 import { useUiStore } from '@/shared/stores/ui.store';
+import { resolvePortalConfig } from '@/shared/types/portal.types';
+import BookingServiceStep from '../components/booking/BookingServiceStep.vue';
+import BookingScheduleStep from '../components/booking/BookingScheduleStep.vue';
+import BookingDetailsStep from '../components/booking/BookingDetailsStep.vue';
+import BookingReceipt from '../components/booking/BookingReceipt.vue';
+import BookingQrCard from '../components/BookingQrCard.vue';
+import type { Service } from '../types/service.types';
+import type { Employee } from '../types/employee.types';
+import {
+  addDaysIso,
+  formatLongDate,
+  formatMoney,
+  formatTime,
+  timeToMinutes,
+  toLocalIso,
+} from '../utils/booking-date';
 import {
   buildBookingIcs,
   buildGoogleCalendarUrl,
@@ -850,166 +396,630 @@ import {
   getIcsBlob,
   shareIcs,
 } from '../utils/ics';
-import type { Service } from '../types/service.types';
-import type { Employee } from '../types/employee.types';
-import type { AvailableSlot } from '../types/booking.types';
-import { bookingRepository } from '../repositories/booking.repository';
 
 const route = useRoute();
-const serviceStore = useServiceStore();
-const employeeStore = useEmployeeStore();
-const categoryStore = useServiceCategoryStore();
-const bookingStore = useBookingStore();
-const tenantStore = useTenantStore();
-const availability = useAvailability();
+const router = useRouter();
 const uiStore = useUiStore();
+const bookingStore = useBookingStore();
+const employeeStore = useEmployeeStore();
+const availability = useBookingAvailability();
+const {
+  data: portalData,
+  loading: portalLoading,
+  notFound: portalNotFound,
+  fetch: fetchPortal,
+} = usePublicPortalData();
 
-const step = ref(1);
-const loading = ref(false);
+const step = ref<1 | 2 | 3>(1);
+const serviceLoading = ref(false);
+const selectedService = ref<Service | null>(null);
+const employeesForService = ref<Employee[]>([]);
+const scope = ref<string | null>(null);
+const selectedDate = ref(toLocalIso());
+const selectedTime = ref('');
+const waitlistMode = ref(false);
+const waitlistTimes = ref<string[]>([]);
+const dayData = reactive<Record<string, DayAvailability>>({});
+const occupiedByDate = reactive<Record<string, OccupiedSlot[]>>({});
+const occupiedLoading = ref(false);
+const dateTouched = ref(false);
+const autoAdvanced = ref(false);
+const failedInit = ref(false);
+const initialized = ref(false);
+
+let dayToken = 0;
+let occupiedToken = 0;
+
+const bookingError = ref<string | null>(null);
 const submitting = ref(false);
 const confirmed = ref(false);
-const calendarBusy = ref(false);
-const bookingError = ref<string | null>(null);
+const waitlistJoined = ref(false);
 const createdBookingId = ref<string | null>(null);
 const createdQrToken = ref<string | null>(null);
 const createdBookingStatus = ref<string | null>(null);
 const customerAccessToken = ref<string | null>(null);
-const formRef = ref();
+const calendarBusy = ref(false);
 
-const selectedCategory = ref<string | null>(null);
-const selectedService = ref<Service | null>(null);
-const selectedEmployee = ref<Employee | null>(null);
-const autoAssign = ref(false);
-const autoSlotMap = ref<Record<string, string>>({});
-const selectedDate = ref(todayLocalIso());
-const selectedTime = ref('');
-const waitlistTimes = ref<string[]>([]);
-const waitlistJoined = ref(false);
-const pendingEmployeeId = ref<string | null>(null);
 const customerName = ref('');
 const customerEmail = ref('');
 const customerPhone = ref('');
 const customerNotes = ref('');
 const whatsappConsent = ref(false);
 
-const tenant = computed(() => tenantStore.tenant);
+const tenant = computed(() => portalData.value?.tenant ?? null);
+const groups = computed(() => portalData.value?.groups ?? []);
+const loading = computed(() => portalLoading.value || !initialized.value);
+const slug = computed(() => route.params.slug as string);
 
 const portalConfig = computed(() =>
-  resolvePortalConfig(
-    (tenantStore.tenant as { config?: Record<string, unknown> } | null)?.config?.portal,
-  ),
+  resolvePortalConfig(tenant.value?.config?.portal),
+);
+const portalTagline = computed(() => (portalConfig.value.hero.tagline ?? '').trim());
+
+const dates = computed(() =>
+  Array.from({ length: 14 }, (_, index) => addDaysIso(toLocalIso(), index)),
 );
 
-const portalTagline = computed(() => portalConfig.value.hero.tagline.trim() || '');
+const stepItems = [
+  { number: 1 as const, label: 'Servicio' },
+  { number: 2 as const, label: 'Día y hora' },
+  { number: 3 as const, label: 'Tus datos' },
+];
 
-const confirmEmployeeName = computed(() =>
-  selectedEmployee.value
-    ? `${selectedEmployee.value.first_name} ${selectedEmployee.value.last_name}`.trim()
-    : autoAssign.value
-      ? 'Primer especialista disponible'
-      : '',
-);
+const progress = computed(() => ((step.value - 1) / (stepItems.length - 1)) * 100);
 
-const showNoSlotsHelp = computed(
-  () => step.value === 5 && !slotsLoading.value && availability.slots.value.length === 0,
-);
-
-const selectedDateLabel = computed(() => {
-  const label = new Date(`${selectedDate.value}T12:00:00`).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
+const currentTitle = computed(() => {
+  if (step.value === 1) return 'Elige tu servicio';
+  if (step.value === 2) return 'Elige día y hora';
+  return 'Confirma tus datos';
 });
 
-const summaryCoverStyle = computed(() => {
-  const cover = portalConfig.value.hero.coverUrl;
-  return cover
-    ? { backgroundImage: `url(${cover})` }
-    : {
-        backgroundImage:
-          'linear-gradient(135deg, rgb(var(--v-theme-primary)), rgb(var(--v-theme-secondary)))',
-      };
-});
+const selectedDaySlots = computed<BookableSlot[]>(
+  () => dayData[selectedDate.value]?.slots ?? [],
+);
 
-function goToStep(target: number, enabled: boolean) {
-  if (enabled) step.value = target;
+const selectedDayOccupied = computed<OccupiedSlot[]>(
+  () => occupiedByDate[selectedDate.value] ?? [],
+);
+
+function windowFits(time: string, slot: BookableSlot): boolean {
+  const start = timeToMinutes(slot.start_time);
+  const end = timeToMinutes(slot.end_time);
+  const value = timeToMinutes(time);
+  const duration = selectedService.value?.duration_minutes ?? 0;
+  return value >= start && value + duration <= end;
 }
 
-const isIOS =
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isAndroid = /Android/.test(navigator.userAgent);
-
-const pendingEmployeeName = computed(() => {
-  if (!pendingEmployeeId.value) return '';
+const selectedSlot = computed<BookableSlot | null>(() => {
+  if (!selectedTime.value) return null;
   return (
-    employeeStore.activeEmployees.find((e) => e.id === pendingEmployeeId.value)?.first_name ?? ''
+    selectedDaySlots.value.find((slot) =>
+      slot.slot_type === 'window'
+        ? windowFits(selectedTime.value, slot)
+        : formatTime(slot.start_time) === formatTime(selectedTime.value),
+    ) ?? null
   );
 });
 
-const waSummaryUrl = computed(() => {
-  const digits = (selectedEmployee.value?.phone || '').replace(/\D/g, '');
-  if (!digits) return '';
-  const workerName = selectedEmployee.value
-    ? `${selectedEmployee.value.first_name} ${selectedEmployee.value.last_name}`.trim()
-    : '';
-  const text = [
-    `Hola ${workerName}, confirmo mi cita`,
-    selectedService.value?.name ? ` de ${selectedService.value.name}` : '',
-    selectedDate.value ? ` el ${formatDate(selectedDate.value)}` : '',
-    selectedTime.value ? ` a las ${selectedTime.value.slice(0, 5)}` : '',
-    customerName.value ? `. Soy ${customerName.value}` : '.',
-  ].join('');
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+const resolvedEmployee = computed<Employee | null>(() => {
+  if (scope.value) {
+    return employeesForService.value.find((employee) => employee.id === scope.value) ?? null;
+  }
+  if (waitlistMode.value) {
+    const first = waitlistTimes.value[0];
+    const occupiedSlot = selectedDayOccupied.value.find((slot) => slot.start_time === first);
+    return (
+      employeesForService.value.find((employee) => employee.id === occupiedSlot?.employee_id)
+      ?? employeesForService.value[0]
+      ?? null
+    );
+  }
+  const employeeId = selectedSlot.value?.employee_id;
+  return (
+    employeesForService.value.find((employee) => employee.id === employeeId) ?? null
+  );
 });
 
-const bookingEvent = computed(() => {
+const assignedEmployeeName = computed(() => {
+  if (waitlistMode.value && !scope.value) return 'Cualquiera disponible';
+  if (resolvedEmployee.value) {
+    return `${resolvedEmployee.value.first_name} ${resolvedEmployee.value.last_name ?? ''}`.trim();
+  }
+  return 'Cualquiera';
+});
+
+const dateLabel = computed(() =>
+  selectedService.value ? formatLongDate(selectedDate.value) : '',
+);
+
+const timeLabel = computed(() =>
+  selectedTime.value && !waitlistMode.value ? formatTime(selectedTime.value) : '',
+);
+
+const waitlistLabel = computed(() =>
+  waitlistTimes.value.map((time) => formatTime(time)).join(', '),
+);
+
+const requiresApproval = computed(() => !!selectedService.value?.requires_approval);
+
+const totalLabel = computed(() =>
+  selectedService.value
+    ? formatMoney(selectedService.value.price, selectedService.value.currency)
+    : '',
+);
+
+const canLeaveSchedule = computed(() => {
+  if (!employeesForService.value.length) return false;
+  if (waitlistMode.value) return waitlistTimes.value.length > 0;
+  return !!selectedTime.value;
+});
+
+const detailsValid = computed(
+  () =>
+    customerName.value.trim().length > 1
+    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.value)
+    && /^\+?[\d\s\-()]{7,15}$/.test(customerPhone.value),
+);
+
+const canSubmit = computed(() => detailsValid.value && !submitting.value);
+
+const submitLabel = computed(() => {
+  if (waitlistMode.value) return 'Unirme a la lista de espera';
+  return requiresApproval.value ? 'Solicitar cita' : 'Confirmar cita';
+});
+
+function resetDays(date = toLocalIso()): void {
+  dayToken += 1;
+  occupiedToken += 1;
+  Object.keys(dayData).forEach((key) => delete dayData[key]);
+  Object.keys(occupiedByDate).forEach((key) => delete occupiedByDate[key]);
+  selectedDate.value = date;
+  selectedTime.value = '';
+  waitlistMode.value = false;
+  waitlistTimes.value = [];
+  dateTouched.value = false;
+  autoAdvanced.value = false;
+  occupiedLoading.value = false;
+}
+
+async function chooseService(
+  service: Service,
+  options: { employeeId?: string; initialDate?: string; defer?: boolean } = {},
+): Promise<void> {
+  selectedService.value = service;
+  scope.value = null;
+  employeesForService.value = [];
+  resetDays(options.initialDate ?? toLocalIso());
+  bookingError.value = null;
+
+  try {
+    employeesForService.value = await employeeStore.getEmployeesByService(service.id);
+  } catch {
+    employeesForService.value = [];
+    bookingError.value = 'No pudimos cargar los especialistas de este servicio. Intenta de nuevo.';
+  }
+
+  const requested = options.employeeId
+    ? employeesForService.value.find((employee) => employee.id === options.employeeId)
+    : null;
+  scope.value =
+    requested?.id
+    ?? (employeesForService.value.length === 1 ? employeesForService.value[0].id : null);
+
+  step.value = 2;
+
+  if (!options.defer) {
+    primeDays();
+    void findInitialDate();
+  }
+}
+
+async function handleServiceSelect(service: Service): Promise<void> {
+  if (serviceLoading.value) return;
   if (
-    !selectedService.value ||
-    !selectedEmployee.value ||
-    !selectedDate.value ||
-    !selectedTime.value
-  )
-    return null;
-  const workerName =
-    `${selectedEmployee.value.first_name} ${selectedEmployee.value.last_name ?? ''}`.trim();
-  const serviceName = selectedService.value.name;
-  const time = selectedTime.value.slice(0, 5);
-  const start = new Date(`${selectedDate.value}T${time}:00Z`);
-  const end = new Date(start.getTime() + (selectedService.value.duration_minutes ?? 0) * 60000);
-  const summary = serviceName + (workerName ? ` — ${workerName}` : '');
-  const description = [
-    `Cita: ${serviceName}`,
-    workerName ? `Especialista: ${workerName}` : '',
-    customerName.value ? `Cliente: ${customerName.value}` : '',
-    customerNotes.value ? `Notas: ${customerNotes.value}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const location = tenant.value?.address || tenant.value?.name || undefined;
-  return {
-    summary,
-    description,
-    location,
-    organizerName: tenant.value?.name,
-    organizerEmail: tenant.value?.email,
-    start,
-    end,
-    timezone: tenant.value?.timezone ?? 'America/Mexico_City',
+    selectedService.value?.id === service.id
+    && employeesForService.value.length
+    && step.value === 1
+  ) {
+    goToStep(2);
+    return;
+  }
+  serviceLoading.value = true;
+  try {
+    await chooseService(service);
+  } finally {
+    serviceLoading.value = false;
+  }
+}
+
+async function loadDay(date: string): Promise<BookableSlot[]> {
+  const service = selectedService.value;
+  const currentTenant = tenant.value;
+  if (!service || !currentTenant) return [];
+
+  const token = dayToken;
+  dayData[date] = { slots: dayData[date]?.slots ?? [], loading: true, error: null };
+
+  try {
+    const slots = await availability.getDay(
+      currentTenant.id,
+      service,
+      employeesForService.value,
+      scope.value,
+      date,
+    );
+    if (token !== dayToken) return [];
+    dayData[date] = { slots, loading: false, error: null };
+    if (date === selectedDate.value && slots.length === 0) {
+      void loadOccupied(date);
+    }
+    return slots;
+  } catch {
+    if (token !== dayToken) return [];
+    dayData[date] = {
+      slots: [],
+      loading: false,
+      error: 'No pudimos cargar los horarios de este día.',
+    };
+    return [];
+  }
+}
+
+function primeDays(): void {
+  const token = dayToken;
+  const queue = [...dates.value];
+
+  const worker = async (): Promise<void> => {
+    while (queue.length) {
+      if (token !== dayToken) return;
+      const date = queue.shift();
+      if (!date) return;
+      await loadDay(date);
+    }
   };
+
+  void Promise.all([worker(), worker()]);
+}
+
+async function findInitialDate(): Promise<void> {
+  const token = dayToken;
+  const first = selectedDate.value;
+  const firstSlots = await loadDay(first);
+  if (token !== dayToken || dateTouched.value) return;
+  if (firstSlots.length) return;
+
+  for (const date of dates.value) {
+    if (date === first) continue;
+    const slots = await loadDay(date);
+    if (token !== dayToken || dateTouched.value) return;
+    if (slots.length) {
+      selectedDate.value = date;
+      autoAdvanced.value = true;
+      return;
+    }
+  }
+}
+
+async function loadOccupied(date: string): Promise<void> {
+  const service = selectedService.value;
+  const currentTenant = tenant.value;
+  if (!service || !currentTenant) return;
+
+  const token = ++occupiedToken;
+  occupiedLoading.value = true;
+  try {
+    const list = await availability.getOccupied(
+      currentTenant.id,
+      service,
+      employeesForService.value,
+      scope.value,
+      date,
+    );
+    if (token !== occupiedToken) return;
+    occupiedByDate[date] = list;
+  } catch {
+    if (token !== occupiedToken) return;
+    occupiedByDate[date] = [];
+  } finally {
+    if (token === occupiedToken) occupiedLoading.value = false;
+  }
+}
+
+function onSelectDate(date: string): void {
+  if (date === selectedDate.value) return;
+  dateTouched.value = true;
+  autoAdvanced.value = false;
+  selectedDate.value = date;
+  selectedTime.value = '';
+  waitlistMode.value = false;
+  waitlistTimes.value = [];
+  occupiedLoading.value = false;
+  const day = dayData[date];
+  if (!day) {
+    void loadDay(date);
+    return;
+  }
+  if (!day.loading && day.slots.length === 0) {
+    void loadOccupied(date);
+  }
+}
+
+function onSelectTime(time: string): void {
+  selectedTime.value = time;
+  waitlistMode.value = false;
+  waitlistTimes.value = [];
+}
+
+function onWaitlistTimesChange(value: string[]): void {
+  waitlistTimes.value = value;
+}
+
+function onScopeChange(value: string | null): void {
+  if (scope.value === value) return;
+  scope.value = value;
+  const currentDate = selectedDate.value;
+  resetDays(currentDate);
+  primeDays();
+  void findInitialDate();
+}
+
+function openWaitlist(): void {
+  waitlistMode.value = true;
+  selectedTime.value = '';
+  waitlistTimes.value = [];
+  void loadOccupied(selectedDate.value);
+}
+
+function closeWaitlist(): void {
+  waitlistMode.value = false;
+  waitlistTimes.value = [];
+}
+
+async function selectNextDay(): Promise<void> {
+  const token = dayToken;
+  const start = Math.max(dates.value.indexOf(selectedDate.value) + 1, 0);
+  for (const date of dates.value.slice(start)) {
+    const slots = await loadDay(date);
+    if (token !== dayToken) return;
+    if (slots.length) {
+      dateTouched.value = true;
+      selectedDate.value = date;
+      autoAdvanced.value = true;
+      return;
+    }
+  }
+  uiStore.showNotification(
+    'No encontramos horarios en los próximos 14 días. Escríbenos por WhatsApp o prueba otra fecha.',
+    'info',
+  );
+}
+
+function goBack(): void {
+  step.value = step.value === 3 ? 2 : 1;
+  scrollTop();
+}
+
+function goToStep(target: 1 | 2 | 3): void {
+  if (target === 2 && !selectedService.value) return;
+  if (target === 3 && !canLeaveSchedule.value) return;
+  step.value = target;
+  scrollTop();
+}
+
+function scrollTop(): void {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function refreshAfterConflict(): Promise<void> {
+  const date = selectedDate.value;
+  availability.clear();
+  dayToken += 1;
+  occupiedToken += 1;
+  delete dayData[date];
+  await loadDay(date);
+  const stillAvailable = selectedTime.value
+    ? (dayData[date]?.slots ?? []).some((slot) =>
+        slot.slot_type === 'window'
+          ? windowFits(selectedTime.value, slot)
+          : formatTime(slot.start_time) === formatTime(selectedTime.value),
+      )
+    : false;
+  if (selectedTime.value && !stillAvailable) {
+    selectedTime.value = '';
+    waitlistMode.value = false;
+    waitlistTimes.value = [];
+  }
+  primeDays();
+}
+
+async function onConfirm(): Promise<void> {
+  const service = selectedService.value;
+  if (!service || !detailsValid.value) return;
+
+  bookingError.value = null;
+  submitting.value = true;
+  try {
+    const employee = resolvedEmployee.value;
+    if (!employee) {
+      bookingError.value =
+        'No pudimos asignar un especialista a ese horario. Elige otro horario.';
+      return;
+    }
+
+    if (waitlistMode.value) {
+      await bookingStore.joinWaitlist({
+        service_id: service.id,
+        employee_id: employee.id,
+        preferred_date: selectedDate.value,
+        preferred_times: waitlistTimes.value,
+        preferred_time_start: waitlistTimes.value[0],
+        customer_name: customerName.value.trim(),
+        customer_email: customerEmail.value.trim(),
+        customer_phone: customerPhone.value.trim(),
+        preference: 'exact',
+      });
+      waitlistJoined.value = true;
+      confirmed.value = true;
+      scrollTop();
+      return;
+    }
+
+    if (!selectedTime.value) {
+      bookingError.value = 'Elige una hora para continuar.';
+      return;
+    }
+
+    const created = await bookingStore.createBooking({
+      service_id: service.id,
+      employee_id: employee.id,
+      date: selectedDate.value,
+      start_time: selectedTime.value,
+      customer_name: customerName.value.trim(),
+      customer_email: customerEmail.value.trim(),
+      customer_phone: customerPhone.value.trim(),
+      notes: customerNotes.value.trim() || undefined,
+      source: 'online',
+      whatsapp_consent: whatsappConsent.value,
+    });
+
+    createdBookingId.value = created?.booking?.id ?? null;
+    createdQrToken.value = created?.booking?.qr_token ?? null;
+    createdBookingStatus.value = created?.booking?.status ?? null;
+    if (created?.accessToken) {
+      customerAccessToken.value = created.accessToken;
+      localStorage.setItem(`customerAccessToken:${slug.value}`, created.accessToken);
+    }
+    confirmed.value = true;
+    scrollTop();
+  } catch (error) {
+    bookingError.value =
+      error instanceof Error
+        ? error.message
+        : 'No pudimos procesar tu solicitud. Intenta de nuevo.';
+    await refreshAfterConflict();
+    scrollTop();
+  } finally {
+    submitting.value = false;
+  }
+}
+
+function resetForm(): void {
+  confirmed.value = false;
+  waitlistJoined.value = false;
+  createdBookingId.value = null;
+  createdQrToken.value = null;
+  createdBookingStatus.value = null;
+  bookingError.value = null;
+  submitting.value = false;
+  selectedService.value = null;
+  employeesForService.value = [];
+  scope.value = null;
+  customerName.value = '';
+  customerEmail.value = '';
+  customerPhone.value = '';
+  customerNotes.value = '';
+  whatsappConsent.value = false;
+  availability.clear();
+  resetDays();
+  step.value = 1;
+  void router.replace({ query: {} });
+  scrollTop();
+}
+
+function syncQuery(): void {
+  const query = { ...route.query };
+  if (selectedService.value) {
+    query.service_id = selectedService.value.id;
+    query.fecha = selectedDate.value;
+  } else {
+    delete query.service_id;
+    delete query.fecha;
+  }
+  if (scope.value) query.employee_id = scope.value;
+  else delete query.employee_id;
+  void router.replace({ query });
+}
+
+onMounted(async () => {
+  try {
+    availability.clear();
+    const snapshot = await fetchPortal(slug.value);
+    if (!snapshot) {
+      failedInit.value = true;
+      return;
+    }
+
+    customerAccessToken.value = localStorage.getItem(`customerAccessToken:${slug.value}`) ?? null;
+
+    const queryService = typeof route.query.service_id === 'string' ? route.query.service_id : '';
+    const queryEmployee = typeof route.query.employee_id === 'string' ? route.query.employee_id : '';
+    const queryDate = typeof route.query.fecha === 'string' ? route.query.fecha : '';
+    const initialDate = dates.value.includes(queryDate) ? queryDate : toLocalIso();
+
+    let service = snapshot.services.find((item) => item.id === queryService) ?? null;
+    if (!service && snapshot.services.length === 1) service = snapshot.services[0];
+    if (!service) {
+      step.value = 1;
+      return;
+    }
+
+    await chooseService(service, {
+      employeeId: queryEmployee,
+      initialDate,
+      defer: true,
+    });
+    if (queryDate) dateTouched.value = true;
+    await loadDay(selectedDate.value);
+    primeDays();
+    void findInitialDate();
+  } catch {
+    failedInit.value = true;
+  } finally {
+    initialized.value = true;
+  }
 });
 
-const googleCalendarUrl = computed(() => {
-  const ev = bookingEvent.value;
-  return ev ? buildGoogleCalendarUrl(ev) : '';
+watch([selectedService, scope, selectedDate], syncQuery);
+
+const isIOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const isConfirmedBooking = computed(
+  () =>
+    createdBookingStatus.value === 'confirmed'
+    || createdBookingStatus.value === 'in_progress',
+);
+
+const confirmationTone = computed(() => {
+  if (waitlistJoined.value) return 'waitlist';
+  return isConfirmedBooking.value ? 'success' : 'pending';
+});
+
+const confirmationIcon = computed(() => {
+  if (waitlistJoined.value) return 'mdi-clock-outline';
+  return isConfirmedBooking.value ? 'mdi-check' : 'mdi-send-outline';
+});
+
+const confirmationTitle = computed(() => {
+  if (waitlistJoined.value) return 'Estás en la lista de espera';
+  if (isConfirmedBooking.value) return 'Tu cita está confirmada';
+  return 'Solicitud enviada';
+});
+
+const confirmationBody = computed(() => {
+  if (waitlistJoined.value) {
+    return `Te avisaremos a ${customerEmail.value} si alguno de los horarios que elegiste se libera.`;
+  }
+  if (isConfirmedBooking.value) {
+    return 'Te esperamos. Guarda los detalles y añade la cita a tu calendario.';
+  }
+  return 'El negocio revisará tu solicitud y te avisará en cuanto la confirme.';
 });
 
 const myBookingsUrl = computed(() => {
   if (!customerAccessToken.value) return '';
-  const slug = route.params.slug as string;
-  return `/${slug}/reservas/${customerAccessToken.value}`;
+  return `/${slug.value}/reservas/${customerAccessToken.value}`;
 });
 
 const sendMyBookingsLinkUrl = computed(() => {
@@ -1017,23 +1027,77 @@ const sendMyBookingsLinkUrl = computed(() => {
   let digits = (customerPhone.value || '').replace(/\D/g, '');
   if (!digits) return '';
   if (digits.length === 8) digits = `53${digits}`;
-  const slug = route.params.slug as string;
-  const link = `${window.location.origin}/${slug}/reservas/${customerAccessToken.value}`;
+  const link = `${window.location.origin}/${slug.value}/reservas/${customerAccessToken.value}`;
   const text = ['Guarda este enlace para consultar el estado de tus reservas:', link].join('\n');
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 });
 
-function copyMyBookingsLink() {
+const tenantMapsUrl = computed(() =>
+  tenant.value?.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tenant.value.address)}`
+    : '',
+);
+
+const waSummaryUrl = computed(() => {
+  if (waitlistJoined.value || !resolvedEmployee.value) return '';
+  const digits = (resolvedEmployee.value.phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const workerName =
+    `${resolvedEmployee.value.first_name} ${resolvedEmployee.value.last_name ?? ''}`.trim();
+  const text = [
+    `Hola ${workerName}, acabo de reservar una cita`,
+    selectedService.value?.name ? ` de ${selectedService.value.name}` : '',
+    selectedDate.value ? ` el ${formatLongDate(selectedDate.value)}` : '',
+    selectedTime.value ? ` a las ${formatTime(selectedTime.value)}` : '',
+    customerName.value ? `. Soy ${customerName.value}` : '.',
+  ].join('');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+});
+
+const bookingEvent = computed(() => {
+  const service = selectedService.value;
+  const employee = resolvedEmployee.value;
+  if (!service || !employee || !selectedDate.value || !selectedTime.value) return null;
+
+  const workerName = `${employee.first_name} ${employee.last_name ?? ''}`.trim();
+  const time = formatTime(selectedTime.value);
+  const start = new Date(`${selectedDate.value}T${time}:00Z`);
+  const end = new Date(start.getTime() + service.duration_minutes * 60000);
+  const summary = workerName ? `${service.name} — ${workerName}` : service.name;
+  const description = [
+    `Cita: ${service.name}`,
+    workerName ? `Especialista: ${workerName}` : '',
+    customerName.value ? `Cliente: ${customerName.value}` : '',
+    customerNotes.value ? `Notas: ${customerNotes.value}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    summary,
+    description,
+    location: tenant.value?.address || tenant.value?.name || undefined,
+    organizerName: tenant.value?.name,
+    organizerEmail: tenant.value?.email,
+    start,
+    end,
+    timezone: tenant.value?.timezone || 'America/Mexico_City',
+  };
+});
+
+const googleCalendarUrl = computed(() => {
+  const event = bookingEvent.value;
+  return event ? buildGoogleCalendarUrl(event) : '';
+});
+
+function copyMyBookingsLink(): void {
   if (!myBookingsUrl.value) return;
   const url = window.location.origin + myBookingsUrl.value;
   if (navigator.clipboard?.writeText) {
     navigator.clipboard
       .writeText(url)
       .then(() =>
-        uiStore.showNotification(
-          'Enlace copiado. Guárdalo para consultar tus reservas.',
-          'success',
-        ),
+        uiStore.showNotification('Enlace copiado. Guárdalo para consultar tus reservas.', 'success'),
       )
       .catch(() => uiStore.showNotification('No se pudo copiar el enlace.', 'error'));
   } else {
@@ -1041,407 +1105,30 @@ function copyMyBookingsLink() {
   }
 }
 
-const steps = ['Categoría', 'Servicio', 'Empleado', 'Fecha', 'Hora', 'Tus datos', 'Confirmar'];
+async function openCalendar(): Promise<void> {
+  const event = bookingEvent.value;
+  if (!event) return;
 
-const confetti = [
-  { id: 1, dx: -64, dy: -62, rot: -40, delay: 0, color: '#FFB300' },
-  { id: 2, dx: 58, dy: -70, rot: 50, delay: 0.08, color: '#E53935' },
-  { id: 3, dx: 72, dy: -12, rot: 120, delay: 0.16, color: '#26A69A' },
-  { id: 4, dx: -74, dy: -8, rot: -100, delay: 0.05, color: '#7E57C2' },
-  { id: 5, dx: -12, dy: -84, rot: 70, delay: 0.12, color: '#43A047' },
-  { id: 6, dx: 34, dy: -78, rot: -140, delay: 0.2, color: '#FB8C00' },
-  { id: 7, dx: -44, dy: -70, rot: 90, delay: 0.14, color: '#EC407A' },
-  { id: 8, dx: 66, dy: -42, rot: -60, delay: 0.02, color: '#29B6F6' },
-  { id: 9, dx: -10, dy: -60, rot: 160, delay: 0.1, color: '#9CCC65' },
-  { id: 10, dx: 22, dy: -52, rot: -30, delay: 0.18, color: '#F4511E' },
-];
-
-const progressFraction = computed(() => {
-  if (steps.length <= 1) return 0;
-  return (step.value - 1) / (steps.length - 1);
-});
-
-const minDate = todayLocalIso();
-
-function todayLocalIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-const activeServices = computed(() => serviceStore.services.filter((s) => s.is_active));
-
-
-const categoryOptions = computed(() => {
-  const map = new Map<
-    string,
-    { id: string; name: string; icon: string; description: string | null; serviceCount: number }
-  >();
-  for (const svc of activeServices.value) {
-    const cat = categoryStore.categories.find((c) => c.id === svc.category_id);
-    const key = cat ? cat.id : '__general__';
-    if (!map.has(key)) {
-      map.set(key, {
-        id: key,
-        name: cat?.name ?? 'General',
-        icon: cat?.icon ?? 'mdi-tag-outline',
-        description: cat?.description ?? null,
-        serviceCount: 0,
-      });
-    }
-    map.get(key)!.serviceCount++;
-  }
-  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-});
-
-const selectedCategoryName = computed(
-  () => categoryOptions.value.find((c) => c.id === selectedCategory.value)?.name ?? '',
-);
-
-const servicesInCategory = computed(() => {
-  if (!selectedCategory.value) return [];
-  return activeServices.value.filter((svc) => {
-    const cat = categoryStore.categories.find((c) => c.id === svc.category_id);
-    return (cat ? cat.id : '__general__') === selectedCategory.value;
-  });
-});
-
-const employeesForService = ref<Employee[]>([]);
-
-const slotsLoading = computed(() => availability.loading.value);
-
-const joiningWaitlist = computed(() => waitlistTimes.value.length > 0);
-
-const rules = {
-  required: (v: string) => !!v?.trim() || 'Campo requerido',
-  email: (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'Email inválido',
-  phone: (v: string) => /^\+?[\d\s\-()]{7,15}$/.test(v) || 'Teléfono inválido',
-};
-
-const canProceed = computed(() => {
-  if (step.value === 1) return !!selectedCategory.value;
-  if (step.value === 2) return !!selectedService.value;
-  if (step.value === 3) return !!selectedEmployee.value || autoAssign.value;
-  if (step.value === 4) return !!selectedDate.value;
-  if (step.value === 5) return !!selectedTime.value || waitlistTimes.value.length > 0;
-  if (step.value === 6) {
-    return (
-      !!customerName.value?.trim() &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.value) &&
-      /^\+?[\d\s\-()]{7,15}$/.test(customerPhone.value)
-    );
-  }
-  return true;
-});
-
-onMounted(async () => {
-  loading.value = true;
-  const slug = route.params.slug as string;
-  customerAccessToken.value = localStorage.getItem(`customerAccessToken:${slug}`) ?? null;
-  await tenantStore.fetchTenantBySlug(slug);
-  await Promise.all([
-    serviceStore.fetchServices(tenantStore.tenant?.id),
-    employeeStore.fetchEmployees(tenantStore.tenant?.id),
-    categoryStore.fetchCategories(tenantStore.tenant?.id),
-  ]);
-  const qEmpId = route.query.employee_id;
-  if (typeof qEmpId === 'string') {
-    const emp = employeeStore.activeEmployees.find((e) => e.id === qEmpId);
-    if (emp) pendingEmployeeId.value = emp.id;
-  }
-  const qServiceId = route.query.service_id;
-  if (typeof qServiceId === 'string') {
-    const svc = activeServices.value.find((s) => s.id === qServiceId);
-    if (svc) {
-      selectedCategory.value = categoryOptions.value.some((c) => c.id === svc.category_id)
-        ? svc.category_id
-        : '__general__';
-      await selectService(svc);
-    }
-  }
-  loading.value = false;
-});
-
-let slotRequest = 0;
-const lastSlotsKey = ref('');
-
-async function fetchSlotsForDate(date: string): Promise<AvailableSlot[]> {
-  if (!tenantStore.tenant || !selectedService.value) return [];
-  const tenantId = tenantStore.tenant.id;
-  const duration = selectedService.value.duration_minutes;
-  const serviceId = selectedService.value.id;
-
-  if (autoAssign.value) {
-    const perEmployee = await Promise.all(
-      employeesForService.value.map(async (emp) => {
-        try {
-          const slots = await bookingRepository.getFullSlotGrid(
-            tenantId,
-            emp.id,
-            date,
-            duration,
-            serviceId,
-          );
-          return { employee: emp, slots };
-        } catch {
-          return { employee: emp, slots: [] as AvailableSlot[] };
-        }
-      }),
-    );
-    const byStart = new Map<string, AvailableSlot>();
-    const assignment = new Map<string, string>();
-    for (const { employee, slots } of perEmployee) {
-      for (const slot of slots) {
-        const key = `${slot.start_time}-${slot.end_time}`;
-        const existing = byStart.get(key);
-        if (!existing) {
-          byStart.set(key, { ...slot });
-          if (slot.status === 'available') assignment.set(slot.start_time, employee.id);
-          continue;
-        }
-        if (slot.status === 'available') {
-          existing.status = 'available';
-          existing.capacity_remaining =
-            existing.capacity_remaining >= 999 || slot.capacity_remaining >= 999
-              ? 999
-              : existing.capacity_remaining + slot.capacity_remaining;
-          if (!assignment.has(slot.start_time)) assignment.set(slot.start_time, employee.id);
-        } else if (existing.status !== 'available' && slot.status === 'past') {
-          existing.status = 'past';
-        }
-        existing.waitlist_count = Math.max(
-          existing.waitlist_count ?? 0,
-          slot.waitlist_count ?? 0,
-        );
-      }
-    }
-    autoSlotMap.value = Object.fromEntries(assignment);
-    return Array.from(byStart.values()).sort((a, b) =>
-      (a.start_time ?? '').localeCompare(b.start_time ?? ''),
-    );
-  }
-
-  if (!selectedEmployee.value) return [];
-  return bookingRepository.getFullSlotGrid(
-    tenantId,
-    selectedEmployee.value.id,
-    date,
-    duration,
-    serviceId,
-  );
-}
-
-function addDaysIso(iso: string, days: number): string {
-  const d = new Date(`${iso}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-async function loadSlots() {
-  if (!selectedService.value || !selectedDate.value || !tenantStore.tenant) return;
-  if (!autoAssign.value && !selectedEmployee.value) return;
-  const key = `${autoAssign.value ? 'auto' : selectedEmployee.value!.id}|${selectedService.value.id}|${selectedDate.value}`;
-  if (key === lastSlotsKey.value) return;
-  lastSlotsKey.value = key;
-  const request = ++slotRequest;
-  try {
-    let slots = await fetchSlotsForDate(selectedDate.value);
-    if (request !== slotRequest) return;
-    // Día sin parrilla (cerrado): avanzar al siguiente con disponibilidad (máx. 14 días)
-    let candidate = selectedDate.value;
-    let tries = 0;
-    while (slots.length === 0 && tries < 14) {
-      candidate = addDaysIso(candidate, 1);
-      tries++;
-      slots = await fetchSlotsForDate(candidate);
-      if (request !== slotRequest) return;
-    }
-    if (candidate !== selectedDate.value && slots.length > 0) {
-      selectedDate.value = candidate;
-    }
-    availability.slots.value = slots;
-  } catch {
-    if (request === slotRequest) availability.slots.value = [];
-  }
-}
-
-async function findNextAvailableDay() {
-  if (!selectedService.value) return;
-  let candidate = selectedDate.value;
-  for (let i = 0; i < 14; i++) {
-    candidate = addDaysIso(candidate, 1);
-    const slots = await fetchSlotsForDate(candidate).catch(() => [] as AvailableSlot[]);
-    if (slots.some((s) => s.status === 'available')) {
-      selectedDate.value = candidate;
-      return;
-    }
-  }
-  uiStore.showNotification(
-    'No encontramos disponibilidad en los próximos 14 días. Prueba otra fecha.',
-    'info',
-  );
-}
-
-watch(selectedDate, () => {
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-});
-
-watch([selectedDate, selectedEmployee, autoAssign], () => {
-  void loadSlots();
-});
-
-watch(
-  () => selectedService.value?.id,
-  () => {
-    lastSlotsKey.value = '';
-  },
-);
-
-watch(step, (value) => {
-  if (value === 5) void loadSlots();
-});
-
-watch(selectedTime, (time) => {
-  if (autoAssign.value && time && autoSlotMap.value[time]) {
-    const emp = employeesForService.value.find((e) => e.id === autoSlotMap.value[time]);
-    if (emp) selectedEmployee.value = emp;
-  }
-});
-
-function selectCategory(categoryId: string) {
-  if (selectedCategory.value === categoryId) return;
-  selectedCategory.value = categoryId;
-  selectedService.value = null;
-  selectedEmployee.value = null;
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-  autoAssign.value = false;
-  employeesForService.value = [];
-  step.value = 2;
-}
-
-async function selectService(service: Service) {
-  selectedService.value = service;
-  selectedEmployee.value = null;
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-  autoAssign.value = false;
-  employeesForService.value = await employeeStore.getEmployeesByService(service.id);
-  if (pendingEmployeeId.value) {
-    const pending = employeesForService.value.find((e) => e.id === pendingEmployeeId.value);
-    pendingEmployeeId.value = null;
-    if (pending) {
-      selectedEmployee.value = pending;
-      step.value = 4;
-      return;
-    }
-  }
-  step.value = 3;
-}
-
-function selectEmployee(employee: Employee) {
-  selectedEmployee.value = employee;
-  autoAssign.value = false;
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-  step.value = 4;
-}
-
-function selectAutoAssign() {
-  selectedEmployee.value = null;
-  autoAssign.value = true;
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-  step.value = 4;
-}
-
-function goBack() {
-  step.value--;
-}
-
-async function onConfirm() {
-  submitting.value = true;
-  bookingError.value = null;
-  if (autoAssign.value && !selectedEmployee.value) {
-    const resolvedId =
-      (selectedTime.value ? autoSlotMap.value[selectedTime.value] : undefined) ??
-      (joiningWaitlist.value ? employeesForService.value[0]?.id : undefined);
-    const resolved = resolvedId
-      ? employeesForService.value.find((e) => e.id === resolvedId)
-      : undefined;
-    if (resolved) selectedEmployee.value = resolved;
-  }
-  if (!selectedEmployee.value || !selectedService.value) {
-    bookingError.value = 'Selecciona un especialista para continuar.';
-    return;
-  }
-  try {
-    if (joiningWaitlist.value) {
-      await bookingStore.joinWaitlist({
-        service_id: selectedService.value!.id,
-        employee_id: selectedEmployee.value!.id,
-        preferred_date: selectedDate.value,
-        preferred_times: waitlistTimes.value,
-        preferred_time_start: waitlistTimes.value[0],
-        customer_name: customerName.value,
-        customer_email: customerEmail.value,
-        customer_phone: customerPhone.value,
-        preference: 'exact',
-      });
-      waitlistJoined.value = true;
-      confirmed.value = true;
-      return;
-    }
-    const created = await bookingStore.createBooking({
-      service_id: selectedService.value!.id,
-      employee_id: selectedEmployee.value!.id,
-      date: selectedDate.value,
-      start_time: selectedTime.value,
-      customer_name: customerName.value,
-      customer_email: customerEmail.value,
-      customer_phone: customerPhone.value,
-      notes: customerNotes.value || undefined,
-      source: 'online',
-      whatsapp_consent: whatsappConsent.value,
-    });
-    createdBookingId.value = created?.booking?.id ?? null;
-    createdQrToken.value = created?.booking?.qr_token ?? null;
-    createdBookingStatus.value = created?.booking?.status ?? null;
-    if (created?.accessToken) {
-      customerAccessToken.value = created.accessToken;
-      localStorage.setItem(`customerAccessToken:${route.params.slug}`, created.accessToken);
-    }
-    confirmed.value = true;
-  } catch (e: unknown) {
-    bookingError.value =
-      e instanceof Error ? e.message : 'Error al procesar tu solicitud. Intenta de nuevo.';
-  } finally {
-    submitting.value = false;
-  }
-}
-
-async function openCalendar() {
-  const ev = bookingEvent.value;
-  if (!ev) return;
   if (isIOS && createdBookingId.value && import.meta.env.PROD) {
     window.location.href = `/api/ics/${createdBookingId.value}?inline=1`;
     return;
   }
+
   calendarBusy.value = true;
   try {
-    const blob = getIcsBlob(buildBookingIcs(ev));
+    const blob = getIcsBlob(buildBookingIcs(event));
     let shared = false;
     try {
-      shared = await shareIcs(blob, `Mi cita · ${ev.summary}`, ev.description);
-    } catch (e) {
-      if ((e as DOMException)?.name === 'AbortError') return;
+      shared = await shareIcs(blob, `Mi cita · ${event.summary}`, event.description);
+    } catch (error) {
+      if ((error as DOMException)?.name === 'AbortError') return;
     }
     if (!shared) {
       if (createdBookingId.value && import.meta.env.PROD) {
         window.location.href = `/api/ics/${createdBookingId.value}`;
       } else {
         downloadIcs(
-          `cita-${ev.summary.toLowerCase().replace(/\s+/g, '-')}-${selectedDate.value}.ics`,
+          `cita-${event.summary.toLowerCase().replace(/\s+/g, '-')}-${selectedDate.value}.ics`,
           blob,
         );
         uiStore.showNotification(
@@ -1450,758 +1137,431 @@ async function openCalendar() {
         );
       }
     }
-  } catch (e) {
-    console.error('No se pudo generar el evento de calendario:', e);
+  } catch (error) {
+    console.error('No se pudo generar el evento de calendario:', error);
     uiStore.showNotification('No se pudo agregar la cita a tu calendario.', 'error');
   } finally {
     calendarBusy.value = false;
   }
 }
-
-function resetForm() {
-  step.value = 1;
-  confirmed.value = false;
-  waitlistJoined.value = false;
-  createdBookingId.value = null;
-  createdQrToken.value = null;
-  createdBookingStatus.value = null;
-  bookingError.value = null;
-  selectedCategory.value = null;
-  selectedService.value = null;
-  selectedEmployee.value = null;
-  selectedTime.value = '';
-  waitlistTimes.value = [];
-  customerName.value = '';
-  customerEmail.value = '';
-  customerPhone.value = '';
-  customerNotes.value = '';
-  whatsappConsent.value = false;
-  employeesForService.value = [];
-}
-
-function formatPrice(centavos: number, currency = 'CUP'): string {
-  return `$${(centavos / 100).toFixed(2)} ${currency}`;
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('es-MX', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
 </script>
 
 <style scoped>
-:deep(.v-stepper-header) {
-  display: none;
+.booking-page {
+  min-height: 100vh;
+  background: rgb(var(--v-theme-background));
 }
 
-.booking-stepper-track {
-  position: relative;
-  max-width: 640px;
-  padding: 0 12px;
-  margin-bottom: 24px;
+.booking-page__container {
+  padding-top: clamp(20px, 4vw, 40px);
+  padding-bottom: 72px;
 }
 
-.booking-stepper-line {
-  position: absolute;
-  top: 15px;
-  left: calc(100% / 7 / 2);
-  right: calc(100% / 7 / 2);
-  height: 3px;
-  border-radius: 99px;
-  background: rgba(var(--v-theme-primary), 0.16);
-  overflow: hidden;
-}
-
-.booking-stepper-fill {
-  height: 100%;
-  border-radius: 99px;
-  background: rgb(var(--v-theme-primary));
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-
-.booking-stepper-steps {
-  display: flex;
-  position: relative;
-  z-index: 1;
-}
-
-.booking-step {
-  flex: 1 1 0;
+.booking-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 12px;
+  padding: 80px 16px;
+  text-align: center;
+  color: rgb(var(--v-theme-on-surface), 0.65);
 }
 
-.booking-step-dot {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
+.booking-state h1 {
+  margin: 4px 0 0;
+  font-size: 1.4rem;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.booking-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.booking-head {
+  max-width: 620px;
+  margin: 0 auto 26px;
+  text-align: center;
+}
+
+.booking-head__brand {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: inherit;
+  text-decoration: none;
   font-size: 13px;
   font-weight: 600;
-  color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-surface));
-  border: 2px solid rgba(var(--v-theme-primary), 0.4);
-  transition: all 0.3s ease;
 }
 
-.booking-step-label {
+.booking-head__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.booking-head__sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: rgb(var(--v-theme-on-surface), 0.65);
+}
+
+.booking-error {
+  max-width: 1040px;
+  margin: 0 auto 16px;
+}
+
+.booking-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 26px;
+  align-items: start;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.booking-main {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid rgb(var(--v-border));
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 16px 44px rgba(29, 29, 29, 0.05);
+}
+
+.booking-progress {
+  margin-bottom: 22px;
+}
+
+.booking-progress__list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking-progress__item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  color: rgb(var(--v-theme-on-surface), 0.45);
+}
+
+.booking-progress__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid rgb(var(--v-border));
+  border-radius: 50%;
   font-size: 11px;
-  line-height: 1.2;
-  text-align: center;
-  color: rgb(var(--v-theme-on-surface), 0.6);
+  font-weight: 700;
+  background: rgb(var(--v-theme-surface));
+}
+
+.booking-progress__label {
+  font-size: 11.5px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-.booking-step.is-done .booking-step-dot,
-.booking-step.is-active .booking-step-dot {
-  background: rgb(var(--v-theme-primary));
+.booking-progress__item.is-active {
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.booking-progress__item.is-active .booking-progress__dot {
   border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
 }
 
-.booking-step.is-active .booking-step-dot {
-  transform: scale(1.18);
-  animation: bookingDotPulse 1.6s ease-out infinite;
-}
-
-.booking-step.is-active .booking-step-label {
+.booking-progress__item.is-done .booking-progress__dot {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary), 0.12);
   color: rgb(var(--v-theme-primary));
-  font-weight: 600;
 }
 
-@keyframes bookingDotPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.35);
-  }
-  70% {
-    box-shadow: 0 0 0 9px rgba(var(--v-theme-primary), 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0);
-  }
-}
-
-@media (max-width: 600px) {
-  .booking-stepper-track {
-    max-width: 420px;
-  }
-
-  .booking-step-label {
-    display: none;
-  }
-
-  .booking-step-dot {
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
-  }
-
-  .booking-stepper-line {
-    top: 13px;
-  }
-}
-
-.color-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.service-select-card {
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.service-select-card.is-selected {
-  border: 2px solid rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 10px 24px rgb(var(--v-theme-primary), 0.2);
-  background-color: rgba(var(--v-theme-primary), 0.08) !important;
-}
-
-.booking-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-.booking-actions__next {
-  min-height: 52px;
-  padding-inline: 28px;
-  font-weight: 600;
-}
-
-/* ─── Layout en dos columnas: wizard + resumen persistente ─── */
-.booking-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 28px;
-  align-items: start;
-  width: 100%;
-}
-
-.booking-layout__main {
-  min-width: 0;
-}
-
-.booking-layout__main :deep(.v-stepper) {
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgb(var(--v-border));
-  border-radius: 20px;
+.booking-progress__bar {
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 99px;
+  background: rgb(var(--v-theme-surface-variant));
   overflow: hidden;
-  box-shadow: 0 18px 48px rgba(29, 29, 29, 0.08);
 }
 
-.booking-layout__main :deep(.v-stepper-window-item--active) {
-  animation: booking-step-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+.booking-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-primary));
+  transition: width 0.25s ease;
 }
 
-.booking-layout__main :deep(h3) {
-  font-family: var(--portal-display-font, 'Inter', sans-serif);
-  font-size: 1.3rem;
+.booking-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.booking-step-title {
+  margin: 0;
+  font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-@keyframes booking-step-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.booking-step-sub {
+  font-size: 11.5px;
+  color: rgb(var(--v-theme-on-surface), 0.55);
 }
 
-.service-select-card.is-selected :deep(.v-icon) {
-  animation: booking-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes booking-pop {
-  0% {
-    transform: scale(0.4);
-  }
-
-  60% {
-    transform: scale(1.25);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-.booking-date-picker {
-  margin-inline: auto;
-  border: 1px solid rgb(var(--v-border));
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-/* Resumen lateral (escritorio) */
-.booking-summary {
-  position: sticky;
-  top: 72px;
-  border: 1px solid rgb(var(--v-border));
-  border-radius: 20px;
-  overflow: hidden;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 18px 48px rgba(29, 29, 29, 0.08);
-}
-
-.booking-summary__cover {
-  height: 104px;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 16px 20px;
-  background-size: cover;
-  background-position: center;
-  position: relative;
-}
-
-.booking-summary__cover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 35%, rgba(10, 10, 12, 0.45));
-  pointer-events: none;
-}
-
-.booking-summary__avatar {
-  position: relative;
-  z-index: 1;
-  border: 2px solid rgba(255, 255, 255, 0.75);
-}
-
-.booking-summary__brand {
-  position: relative;
-  z-index: 1;
-  color: #fff;
-  font-weight: 700;
-  font-size: 15px;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
-}
-
-.booking-summary__title-row {
+.booking-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(var(--v-border));
 }
 
-.booking-summary__title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.booking-summary__progress {
-  height: 6px;
-  border-radius: 99px;
-  background: rgb(var(--v-theme-on-surface), 0.08);
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.booking-summary__progress span {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: rgb(var(--v-theme-primary));
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.booking-summary__rows {
-  margin-top: 8px;
-}
-
-.booking-summary__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 2px;
-  border-bottom: 1px solid rgb(var(--v-border));
-  border-radius: 8px;
-}
-
-.booking-summary__row.is-clickable {
-  cursor: pointer;
-}
-
-.booking-summary__row.is-clickable:hover {
-  background: rgb(var(--v-theme-on-surface), 0.04);
-}
-
-.booking-summary__row-icon {
-  color: rgb(var(--v-theme-on-surface), 0.45);
-  flex-shrink: 0;
-}
-
-.booking-summary__row.is-done .booking-summary__row-icon {
-  color: rgb(var(--v-theme-success));
-}
-
-.booking-summary__row-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.booking-side {
   min-width: 0;
 }
 
-.booking-summary__row-label {
-  font-size: 10px;
+/* ─── Confirmación ─────────────────────────────────────────────── */
+.confirmation {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.confirmation__hero {
+  text-align: center;
+  padding: 8px 16px 26px;
+}
+
+.confirmation__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  margin-bottom: 14px;
+}
+
+.confirmation__icon.is-success {
+  background: rgb(var(--v-theme-success), 0.12);
+  color: rgb(var(--v-theme-success));
+}
+
+.confirmation__icon.is-pending {
+  background: rgb(var(--v-theme-warning), 0.14);
+  color: rgb(var(--v-theme-warning));
+}
+
+.confirmation__icon.is-waitlist {
+  background: rgb(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
+}
+
+.confirmation__title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: -0.02em;
+}
+
+.confirmation__body {
+  max-width: 52ch;
+  margin: 8px auto 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgb(var(--v-theme-on-surface), 0.65);
+}
+
+.confirmation__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+
+.confirmation__card {
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.confirmation__card-title {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgb(var(--v-theme-on-surface), 0.5);
 }
 
-.booking-summary__row-value {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.booking-summary__row-value.is-empty {
-  color: rgb(var(--v-theme-on-surface), 0.45);
-  font-weight: 400;
-}
-
-.booking-summary__total {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.booking-summary__total-label {
+.confirmation__rows {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.confirmation__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.confirmation__row span {
+  color: rgb(var(--v-theme-on-surface), 0.6);
+}
+
+.confirmation__row strong {
+  font-weight: 600;
+  text-align: right;
+}
+
+.confirmation__contact {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(var(--v-border));
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface), 0.55);
+  color: rgb(var(--v-theme-on-surface), 0.62);
 }
 
-.booking-summary__total-label small {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+.confirmation__contact a {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
-.booking-summary__total-value {
-  font-size: 1.45rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+.confirmation__contact a:hover {
+  color: rgb(var(--v-theme-primary));
 }
 
-.booking-summary__secure {
+.confirmation__side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirmation__qr,
+.confirmation__bookings,
+.confirmation__qr-note {
+  margin-top: 18px;
+}
+
+.confirmation__qr {
+  display: flex;
+  justify-content: center;
+}
+
+.confirmation__qr-note {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  margin: 16px 0 0;
-  font-size: 12px;
-  color: rgb(var(--v-theme-on-surface), 0.55);
+  font-size: 12.5px;
+  color: rgb(var(--v-theme-on-surface), 0.6);
+  text-align: center;
 }
 
-/* Barra resumen compacta (móvil/tablet) */
-.booking-summary-bar {
-  display: none;
+.confirmation__bookings {
+  padding: 16px 18px;
+  border-radius: 16px;
 }
 
-@media (max-width: 1023px) {
-  .booking-layout {
-    grid-template-columns: minmax(0, 1fr);
+.confirmation__bookings-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.confirmation__bookings p {
+  margin: 6px 0 12px;
+  font-size: 12.5px;
+  color: rgb(var(--v-theme-on-surface), 0.65);
+}
+
+.confirmation__bookings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .booking-shell {
+    grid-template-columns: 1fr;
   }
 
-  .booking-summary {
+  .booking-side {
     display: none;
   }
 
-  .booking-summary-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .booking-summary-bar__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 12px;
-    border: 1px solid rgb(var(--v-border));
-    border-radius: 999px;
-    background: rgb(var(--v-theme-surface));
-    font-size: 12px;
-    font-weight: 600;
-  }
-}
-
-.confirmation-card {
-  overflow: hidden;
-  max-width: 720px;
-  margin-inline: auto;
-}
-
-.my-bookings-link {
-  max-width: 320px;
-  flex: 1 1 auto;
-}
-
-@media (max-width: 600px) {
-  .my-bookings-link {
-    max-width: none;
-  }
-}
-
-.success-badge {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  margin: 0 auto 16px;
-  animation: successPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
-}
-
-.success-badge::before {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(var(--v-theme-success), 0.22) 0%,
-    rgba(var(--v-theme-success), 0) 70%
-  );
-  z-index: 0;
-  animation: successPulse 1.8s ease-out infinite;
-}
-
-.success-badge svg {
-  position: relative;
-  z-index: 1;
-  width: 96px;
-  height: 96px;
-}
-
-.s-circle {
-  fill: none;
-  stroke: rgb(var(--v-theme-success));
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-dasharray: 327;
-  stroke-dashoffset: 327;
-  animation: sDraw 0.65s cubic-bezier(0.65, 0, 0.45, 1) 0.15s both;
-}
-
-.s-check {
-  fill: none;
-  stroke: rgb(var(--v-theme-success));
-  stroke-width: 10;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 58;
-  stroke-dashoffset: 58;
-  animation: sDraw 0.4s ease 0.6s both;
-}
-
-.confetti-piece {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 2;
-  animation: confettiFly 0.9s cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
-  animation-delay: var(--delay, 0s);
-}
-
-.conf-step {
-  opacity: 0;
-  animation: confFadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.success-thanks {
-  color: rgb(var(--v-theme-success));
-}
-
-@keyframes sDraw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes successPop {
-  from {
-    transform: scale(0);
-  }
-
-  to {
-    transform: scale(1);
-  }
-}
-
-@keyframes successPulse {
-  0% {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-
-  40% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: scale(1.3);
-    opacity: 0;
-  }
-}
-
-@keyframes confettiFly {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1)
-      rotate(var(--rot, 0deg));
-  }
-}
-
-@keyframes confFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-
-/* ─── Componentes de selección (pasos 1-3) ─── */
-.select-check {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  color: rgb(var(--v-theme-primary));
-  box-shadow: 0 4px 12px rgba(29, 29, 29, 0.18);
-  animation: booking-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.service-tile {
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-  border-radius: 14px;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.service-tile__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.employee-avatar {
-  flex-shrink: 0;
-}
-
-.booking-date-selected {
-  display: flex;
-  justify-content: center;
-  margin-top: 16px;
-}
-
-.booking-date-selected__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: rgba(var(--v-theme-primary), 0.1);
-  color: rgb(var(--v-theme-primary));
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.booking-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-@media (max-width: 600px) {
-  .booking-form-grid {
+  .confirmation__grid {
     grid-template-columns: 1fr;
   }
 }
 
-/* ─── Confirmación (paso 7) ─── */
-.confirm-band {
-  color: #fff;
-}
+@media (max-width: 600px) {
+  .booking-page__container {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: 40px;
+  }
 
-.confirm-band__avatar {
-  background: rgba(255, 255, 255, 0.16) !important;
-  flex-shrink: 0;
-}
+  .booking-main {
+    padding: 16px 14px 0;
+    border-radius: 18px;
+  }
 
-.confirm-band__name {
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
+  .booking-progress__item {
+    gap: 5px;
+  }
 
-.confirm-band__sub {
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.82);
-}
+  .booking-progress__dot {
+    width: 21px;
+    height: 21px;
+    font-size: 10px;
+  }
 
-.confirm-band__price {
-  font-size: 1.3rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+  .booking-progress__label {
+    font-size: 10.5px;
+  }
 
-.confirm-label {
-  font-size: 10px !important;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  .booking-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin: 20px -14px 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    background: rgb(var(--v-theme-surface));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .success-badge,
-  .s-circle,
-  .s-check,
-  .confetti-piece,
-  .conf-step {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .booking-stepper-fill,
-  .booking-summary__progress span {
-    animation: none !important;
+  .booking-progress__bar span {
+    transition: none;
   }
 }
 </style>

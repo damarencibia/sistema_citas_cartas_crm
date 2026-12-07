@@ -54,6 +54,8 @@ interface ServiceWorkerScope {
 
 const ctx = self as unknown as ServiceWorkerScope;
 
+// OJO: el plugin inyecta el manifiesto buscando el literal `self.__WB_MANIFEST`
+// en el JS compilado; no reemplazar esta expresión por una variable intermedia.
 const manifestEntries = (self as unknown as ServiceWorkerScope).__WB_MANIFEST.map((entry) =>
   typeof entry === 'string' ? { url: entry, revision: null as string | null } : entry,
 );
