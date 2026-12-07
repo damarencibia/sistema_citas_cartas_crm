@@ -558,6 +558,8 @@ watch(monthAnchor, () => {
 });
 
 onMounted(async () => {
+  // El dock pudo pedir el escáner antes de navegar hasta aquí.
+  if (uiStore.qrScannerOpen) showQrScanner.value = true;
   await employeeStore.fetchEmployees();
   await syncEmployeeForWorkspaceMode();
   await loadForTab(tabKey.value);

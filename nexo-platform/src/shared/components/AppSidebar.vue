@@ -9,15 +9,15 @@
 
   <SidebarMobileDock
     v-else
-    :items="dockItems"
-    :active-key="activeModuleKey"
+    :slots="dockSlots"
+    :active-key="dockActiveKey"
     :has-more="dockHasMore"
     :has-hidden-active="hasHiddenActive"
     :expanded="uiStore.sidebar"
     :show-qr-action="showQrAction"
     @navigate="go"
     @more="uiStore.sidebar = true"
-    @scan-qr="uiStore.setQrScannerOpen(true)"
+    @scan-qr="onScanQr"
   />
 
   <SidebarMobileSheet
@@ -37,6 +37,7 @@ import { useDisplay } from 'vuetify';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useUiStore } from '@/shared/stores/ui.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
+import { useTenantStore } from '@/shared/stores/tenant.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
 import SidebarMobileDock from './sidebar/SidebarMobileDock.vue';
@@ -46,26 +47,30 @@ import SidebarRailDesktop from './sidebar/SidebarRailDesktop.vue';
 const authStore = useAuthStore();
 const uiStore = useUiStore();
 const workspaceStore = useWorkspaceStore();
+const tenantStore = useTenantStore();
 const route = useRoute();
 const router = useRouter();
 const { smAndDown } = useDisplay();
 
-const { modules, primaryModules, activeModuleKey } = useSidebarNav();
+const { modules, dockSlots, dockActiveKey } = useSidebarNav();
 
-/** En Agenda el dock suma el botón central de escaneo: hay lugar para 3 módulos. */
-const showQrAction = computed(() => route.name === 'agenda');
-
-const dockItems = computed(() =>
-  showQrAction.value ? primaryModules.value.slice(0, 3) : primaryModules.value,
+/** El escáner QR vive en el dock solo en modo Trabajo (con módulo Citas activo). */
+const showQrAction = computed(
+  () => workspaceStore.isWorkMode && tenantStore.activeModules.appointments,
 );
 
-const dockHasMore = computed(() => modules.value.length > dockItems.value.length);
+const dockHasMore = computed(() => modules.value.length > dockSlots.value.length);
 
-const hasHiddenActive = computed(
-  () =>
-    dockHasMore.value &&
-    !dockItems.value.some((module) => module.key === activeModuleKey.value),
-);
+/** Punto en «Más» cuando la ruta actual no está entre los slots fijos. */
+const hasHiddenActive = computed(() => !dockActiveKey.value);
+
+async function onScanQr() {
+  if (route.name !== 'agenda') {
+    uiStore.sidebar = false;
+    await router.push('/appointments/agenda?tab=reservas');
+  }
+  uiStore.setQrScannerOpen(true);
+}
 
 function go(to: string) {
   uiStore.sidebar = false;

@@ -3,8 +3,17 @@ import type { ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSidebarModules } from './useSidebarModules';
 import type { SidebarModule, SidebarOption } from './useSidebarModules';
+import { useTenantStore } from '@/shared/stores/tenant.store';
+import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 
 export const SIDEBAR_PRIMARY_LIMIT = 4;
+
+/** Slot fijo del dock móvil (solo icono; la etiqueta es accesible). */
+export interface DockSlot {
+  key: string;
+  label: string;
+  to: string;
+}
 
 /**
  * Vista de navegación compartida por el rail de escritorio, el dock móvil y la hoja.
@@ -13,6 +22,8 @@ export const SIDEBAR_PRIMARY_LIMIT = 4;
 export function useSidebarNav() {
   const route = useRoute();
   const { modules, routeToModuleKey, isOptionActive } = useSidebarModules();
+  const tenantStore = useTenantStore();
+  const workspaceStore = useWorkspaceStore();
 
   const activeModuleKey = computed(() => routeToModuleKey(route));
   const activeModule = computed(() =>
@@ -35,6 +46,36 @@ export function useSidebarNav() {
 
   const hasMore = computed(() => modules.value.length > primaryModules.value.length);
 
+  /**
+   * Slots fijos del dock móvil (solo iconos): Reservas, Horario, Servicios.
+   * El QR lo inserta el dock como acción entre Horario y Servicios,
+   * solo en modo Trabajo. El resto de módulos vive en la hoja «Más».
+   */
+  const dockSlots = computed<DockSlot[]>(() => {
+    if (!tenantStore.activeModules.appointments) return [];
+    return [
+      { key: 'reservas', label: 'Reservas', to: '/appointments/agenda?tab=reservas' },
+      { key: 'mi-horario', label: 'Horario', to: '/appointments/schedules' },
+      {
+        key: 'servicios',
+        label: 'Servicios',
+        to: workspaceStore.isWorkMode ? '/appointments/my-services' : '/appointments/catalog',
+      },
+    ];
+  });
+
+  /** Slot activo según la ruta; '' cuando la ruta no está en el dock. */
+  const dockActiveKey = computed<string>(() => {
+    const path = route.path;
+    if (path === '/appointments/schedules') return 'mi-horario';
+    if (path === '/appointments/my-services' || path === '/appointments/catalog') return 'servicios';
+    if (path.startsWith('/appointments/agenda')) {
+      if (workspaceStore.isWorkMode && route.query.tab === 'espera') return '';
+      return 'reservas';
+    }
+    return '';
+  });
+
   function isActiveOption(option: SidebarOption): boolean {
     return isOptionActive(route, option);
   }
@@ -45,6 +86,8 @@ export function useSidebarNav() {
     activeModule,
     primaryModules,
     hasMore,
+    dockSlots,
+    dockActiveKey,
     isActiveOption,
   };
 }

@@ -1,16 +1,22 @@
 <template>
   <nav class="sb-dock" aria-label="Navegación principal">
-    <template v-for="(item, index) in items" :key="item.key">
+    <template v-for="(slot, index) in slots" :key="slot.key">
       <button
         type="button"
         class="sb-dock__item"
-        :class="{ 'sb-dock__item--active': item.key === activeKey }"
-        :aria-label="item.title"
-        :aria-current="item.key === activeKey ? 'page' : undefined"
-        @click="emit('navigate', item.to)"
+        :class="{ 'sb-dock__item--active': slot.key === activeKey }"
+        :aria-label="slot.label"
+        :aria-current="slot.key === activeKey ? 'page' : undefined"
+        @click="emit('navigate', slot.to)"
       >
-        <SidebarGlyph :icon="item.icon" :size="22" :active="item.key === activeKey" />
-        <span class="sb-dock__label">{{ shortLabel(item) }}</span>
+        <span class="sb-dock__icon">
+          <component
+            :is="iconFor(slot.key)"
+            :size="26"
+            :stroke-width="slot.key === activeKey ? 2.4 : 1.9"
+            aria-hidden="true"
+          />
+        </span>
       </button>
 
       <button
@@ -21,7 +27,7 @@
         title="Escanear QR del cliente"
         @click="emit('scanQr')"
       >
-        <v-icon size="26" aria-hidden="true">mdi-qrcode-scan</v-icon>
+        <QrCode :size="24" :stroke-width="2" aria-hidden="true" />
       </button>
     </template>
 
@@ -33,25 +39,32 @@
       :aria-expanded="expanded"
       @click="emit('more')"
     >
-      <v-icon size="22" aria-hidden="true">mdi-dots-horizontal</v-icon>
-      <span class="sb-dock__label">Más</span>
+      <span class="sb-dock__icon">
+        <Ellipsis :size="26" :stroke-width="1.9" aria-hidden="true" />
+      </span>
       <span v-if="hasHiddenActive" class="sb-dock__hidden-dot" aria-hidden="true" />
     </button>
   </nav>
 </template>
 
 <script setup lang="ts">
-import SidebarGlyph from './SidebarGlyph.vue';
-import type { SidebarModule } from '@/shared/composables/useSidebarModules';
+import type { Component } from 'vue';
+import { CalendarCheck, Clock, Ellipsis, QrCode, Scissors } from 'lucide-vue-next';
+import type { DockSlot } from '@/shared/composables/useSidebarNav';
 
+/**
+ * Dock móvil solo-iconos (Lucide): Reservas · Horario · QR · Servicios · Más.
+ * El QR es una acción (no una ruta) y solo se muestra en modo Trabajo;
+ * va outlined y plano, sin degradé ni sombra.
+ */
 const props = withDefaults(
   defineProps<{
-    items: SidebarModule[];
+    slots: DockSlot[];
     activeKey: string;
     hasMore: boolean;
     hasHiddenActive: boolean;
     expanded?: boolean;
-    /** Muestra el botón central de escaneo QR (solo en Agenda). */
+    /** Muestra el acceso al escáner QR (solo modo Trabajo). */
     showQrAction?: boolean;
   }>(),
   { expanded: false, showQrAction: false },
@@ -63,21 +76,14 @@ const emit = defineEmits<{
   scanQr: [];
 }>();
 
-const SHORT_LABELS: Record<string, string> = {
-  dashboard: 'Inicio',
-  agenda: 'Agenda',
-  reservas: 'Reservas',
-  'mi-horario': 'Horario',
-  espera: 'Espera',
-  events: 'Eventos',
-  crm: 'CRM',
-  config: 'Ajustes',
-  'my-services': 'Servicios',
-  'my-stats': 'Estadísticas',
+const SLOT_ICONS: Record<string, Component> = {
+  reservas: CalendarCheck,
+  'mi-horario': Clock,
+  servicios: Scissors,
 };
 
-function shortLabel(module: SidebarModule): string {
-  return SHORT_LABELS[module.key] ?? module.title;
+function iconFor(key: string): Component {
+  return SLOT_ICONS[key] ?? Ellipsis;
 }
 </script>
 
@@ -93,7 +99,7 @@ function shortLabel(module: SidebarModule): string {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
-  min-height: 66px;
+  min-height: 64px;
   padding: 6px;
   border: 1px solid rgb(var(--v-border), 0.7);
   border-radius: 22px;
@@ -110,122 +116,39 @@ function shortLabel(module: SidebarModule): string {
   all: unset;
   box-sizing: border-box;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
+  display: grid;
+  place-items: center;
   min-width: 0;
   min-height: 52px;
-  padding: 4px 2px;
   border-radius: 14px;
   color: rgb(var(--v-theme-on-surface), 0.55);
   cursor: pointer;
-  transition: color 0.14s ease;
 }
 
-.sb-dock__item::before {
-  content: '';
-  position: absolute;
-  inset: 4px 2px;
-  border-radius: 12px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px transparent;
-  pointer-events: none;
+.sb-dock__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 36px;
+  border-radius: 999px;
   transition:
-    background-color 0.14s ease,
-    box-shadow 0.14s ease;
-}
-
-.sb-dock__item > * {
-  position: relative;
-  z-index: 1;
-  transition: transform 0.14s ease;
-}
-
-.sb-dock__item:active > * {
-  transform: scale(0.92);
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease,
+    transform 0.14s ease;
 }
 
 .sb-dock__item--active {
   color: rgb(var(--v-theme-on-surface), 0.95);
 }
 
-.sb-dock__item--active::before {
-  background: rgb(var(--v-theme-primary), 0.1);
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary), 0.14);
-}
-
-/* El icono activo va en una píldora tintada dentro del casillero. */
-.sb-dock__item--active .sb-glyph {
-  padding: 3px 11px;
-  border-radius: 999px;
-  background: rgb(var(--v-theme-primary), 0.13);
+.sb-dock__item--active .sb-dock__icon {
+  background: rgb(var(--v-theme-primary), 0.12);
   box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary), 0.2);
 }
 
-.sb-glyph {
-  transition:
-    background-color 0.18s ease,
-    box-shadow 0.18s ease,
-    padding 0.18s ease;
-}
-
-/* Acción central de escaneo (solo Agenda): círculo elevado sobre la barra. */
-.sb-dock__scan {
-  position: relative;
-  z-index: 2;
-  align-self: start;
-  justify-self: center;
-  width: 56px;
-  height: 56px;
-  margin-top: -17px;
-  border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 0.28);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: linear-gradient(
-    145deg,
-    rgb(var(--v-theme-primary)),
-    color-mix(in srgb, rgb(var(--v-theme-primary)) 76%, black)
-  );
-  box-shadow:
-    0 0 0 3px rgb(var(--v-theme-surface)),
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 12px 26px rgb(0 0 0 / 0.3);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s ease;
-  animation: sb-dock-pop 0.28s cubic-bezier(0.2, 1.4, 0.3, 1) both;
-}
-
-.sb-dock__scan :deep(.v-icon) {
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
-}
-
-.sb-dock__scan:active {
-  transform: scale(0.93);
-}
-
-.sb-dock__scan:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.75);
-  outline-offset: 3px;
-}
-
-@keyframes sb-dock-pop {
-  from {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.sb-dock__item:active::before {
-  background: rgb(var(--v-theme-on-surface), 0.1);
+.sb-dock__item:active .sb-dock__icon {
+  transform: scale(0.9);
 }
 
 .sb-dock__item:focus-visible {
@@ -233,19 +156,36 @@ function shortLabel(module: SidebarModule): string {
   outline-offset: 2px;
 }
 
-.sb-dock__label {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 10px;
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* QR: outlined y plano — sin degradé, sin sombra, sin brillo. */
+.sb-dock__scan {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  border: 1.5px solid rgb(var(--v-theme-on-surface), 0.32);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface), 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.sb-dock__item--more .sb-dock__label {
-  color: rgb(var(--v-theme-on-surface), 0.62);
+.sb-dock__scan:active {
+  transform: scale(0.94);
+  background: rgb(var(--v-theme-on-surface), 0.08);
+  border-color: rgb(var(--v-theme-on-surface), 0.5);
+}
+
+.sb-dock__scan:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-on-surface), 0.75);
+  outline-offset: 2px;
 }
 
 .sb-dock__hidden-dot {
@@ -259,27 +199,15 @@ function shortLabel(module: SidebarModule): string {
 }
 
 @media (max-width: 360px) {
-  .sb-dock__label {
-    font-size: 9px;
-  }
-
   .sb-dock__scan {
-    width: 50px;
-    height: 50px;
-    margin-top: -14px;
+    width: 42px;
+    height: 42px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sb-dock__item,
-  .sb-dock__item::before,
-  .sb-dock__item > *,
-  .sb-glyph {
-    transition: none;
-  }
-
+  .sb-dock__icon,
   .sb-dock__scan {
-    animation: none;
     transition: none;
   }
 }
