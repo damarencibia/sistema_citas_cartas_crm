@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Booking, DailyClosure, DailyExtra } from '@/modules/appointments/types/booking.types';
 import type { Employee } from '@/modules/appointments/types/employee.types';
+import type { Service } from '@/modules/appointments/types/service.types';
 
 /**
  * Base local (IndexedDB) para trabajar sin conexión.
@@ -42,6 +43,7 @@ class NexoOfflineDb extends Dexie {
   dailyExtras!: Table<DailyExtra, string>;
   dailyClosures!: Table<DailyClosure, string>;
   employees!: Table<Employee, string>;
+  employeeServices!: Table<{ employee_id: string; services: Service[] }, string>;
   outbox!: Table<OutboxOp, number>;
   meta!: Table<MetaEntry, string>;
 
@@ -61,6 +63,9 @@ class NexoOfflineDb extends Dexie {
       employees: 'id, tenant_id, is_active',
       outbox: '++id, createdAt, op',
       meta: 'key',
+    });
+    this.version(3).stores({
+      employeeServices: 'employee_id',
     });
   }
 }
@@ -89,6 +94,7 @@ export async function clearOfflineData(): Promise<void> {
       localDb.dailyExtras.clear(),
       localDb.dailyClosures.clear(),
       localDb.employees.clear(),
+      localDb.employeeServices.clear(),
       localDb.outbox.clear(),
       localDb.meta.clear(),
     ]);
@@ -283,8 +289,24 @@ export async function getCachedEmployees(tenantId?: string | null): Promise<Empl
   }
 }
 
-// ── Cola de operaciones (outbox) ─────────────────────────────────────────────
+export async function cacheEmployeeServices(employeeId: string, services: Service[]): Promise<void> {
+  try {
+    await localDb.employeeServices.put({ employee_id: employeeId, services });
+  } catch {
+    // best-effort
+  }
+}
 
+export async function getCachedEmployeeServices(employeeId: string): Promise<Service[]> {
+  try {
+    const entry = await localDb.employeeServices.get(employeeId);
+    return entry?.services ?? [];
+  } catch {
+    return [];
+  }
+}
+
+// ── Cola de operaciones (outbox) ─────────────────────────────────────────────
 export async function enqueueOp(op: OutboxOpKind, payload: Record<string, unknown>): Promise<number> {
   const id = await localDb.outbox.add({
     op,

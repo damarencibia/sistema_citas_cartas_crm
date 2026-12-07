@@ -1,5 +1,5 @@
 import { supabase } from '@/shared/api/supabase.client';
-import { cacheEmployees, getCachedEmployees } from '@/shared/offline/local-db';
+import { cacheEmployees, getCachedEmployees, cacheEmployeeServices, getCachedEmployeeServices } from '@/shared/offline/local-db';
 import { isNetworkLikeError } from '@/shared/offline/sync';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import type { Employee, CreateEmployeeDTO, UpdateEmployeeDTO } from '../types/employee.types';
@@ -44,6 +44,9 @@ export const employeeRepository = {
   },
 
   async getServicesByEmployee(employeeId: string): Promise<Service[]> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return getCachedEmployeeServices(employeeId);
+    }
     // Disponibilidad real del empleado: vía employee_services
     const { data, error } = await (supabase as any)
       .from('employee_services')
@@ -54,8 +57,11 @@ export const employeeRepository = {
         )
       `)
       .eq('employee_id', employeeId);
-    if (error) throw error;
-    return (data ?? [])
+    if (error) {
+      if (isNetworkLikeError(error)) return getCachedEmployeeServices(employeeId);
+      throw error;
+    }
+    const services: Service[] = (data ?? [])
       .map((row: any) => row.service)
       .filter((s: any) => s && !s.deleted_at)
       .map((s: any) => ({
@@ -63,6 +69,8 @@ export const employeeRepository = {
         currency: s.currency === 'USD' ? 'USD' : 'CUP',
         category_name: s.category?.name ?? '',
       }));
+    void cacheEmployeeServices(employeeId, services);
+    return services;
   },
 
   async getCategoriesByEmployee(employeeId: string): Promise<Employee['categories']> {
