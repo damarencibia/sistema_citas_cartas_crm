@@ -106,6 +106,9 @@
                 <span v-if="cameraActive && !processing" class="qrc__scanline" />
               </span>
 
+                <span v-if="cameraActive && !processing" class="qrc__scanline" />
+              </span>
+
               <div v-if="cameraActive && !processing" class="qrc__status-chip" aria-hidden="true">
                 <v-icon size="16">mdi-qrcode</v-icon>
                 <span>Apunta al código del cliente</span>
@@ -893,28 +896,7 @@ onUnmounted(() => {
   border-bottom-right-radius: 14px;
 }
 
-.qrc__scanline {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 12%;
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgb(var(--v-theme-primary)), transparent);
-  box-shadow: 0 0 14px rgb(var(--v-theme-primary), 0.85);
-  animation: qrc-scan 2.2s ease-in-out infinite alternate;
-}
-
-@keyframes qrc-scan {
-  from {
-    top: 10%;
-    opacity: 0.55;
-  }
-  to {
-    top: 88%;
-    opacity: 1;
-  }
-}
+/* Animación de escaneo (scanline) eliminada por decisión del usuario. */
 
 .qrc__status-chip {
   position: absolute;
