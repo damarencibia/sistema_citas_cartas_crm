@@ -42,7 +42,7 @@ const THEME_COLORS: Record<string, string> = {
 watch(
   () => uiStore.theme,
   (theme) => {
-    const meta = document.querySelector('meta[name="theme-color"]');
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = THEME_COLORS[theme] ?? THEME_COLORS.light;
   },
   { immediate: true },
