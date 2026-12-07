@@ -103,8 +103,9 @@ export async function cacheBookings(rows: Booking[]): Promise<void> {
   if (!rows.length) return;
   try {
     await localDb.bookings.bulkPut(rows);
-  } catch {
+  } catch (error) {
     // La caché es best-effort: nunca debe romper el flujo online.
+    console.warn('[offline] cacheBookings falló', error);
   }
 }
 
