@@ -73,7 +73,9 @@ export async function bindOfflineOwner(userId: string | null | undefined): Promi
   if (!userId) return;
   try {
     const current = await localDb.meta.get(OWNER_KEY);
+    console.warn('[offline] bindOfflineOwner', { current: current?.value ?? null, next: userId });
     if (current && current.value !== userId) {
+      console.warn('[offline] owner cambió: limpiando BD local');
       await clearOfflineData();
     }
     await localDb.meta.put({ key: OWNER_KEY, value: userId });
@@ -83,6 +85,7 @@ export async function bindOfflineOwner(userId: string | null | undefined): Promi
 }
 
 export async function clearOfflineData(): Promise<void> {
+  console.warn('[offline] clearOfflineData invocado');
   try {
     await Promise.all([
       localDb.bookings.clear(),
@@ -100,9 +103,11 @@ export async function clearOfflineData(): Promise<void> {
 // ── Reservas (espejo) ────────────────────────────────────────────────────────
 
 export async function cacheBookings(rows: Booking[]): Promise<void> {
+  console.warn('[offline] cacheBookings filas=', rows.length);
   if (!rows.length) return;
   try {
     await localDb.bookings.bulkPut(rows);
+    console.warn('[offline] cacheBookings OK count=', await localDb.bookings.count());
   } catch (error) {
     // La caché es best-effort: nunca debe romper el flujo online.
     console.warn('[offline] cacheBookings falló', error);
