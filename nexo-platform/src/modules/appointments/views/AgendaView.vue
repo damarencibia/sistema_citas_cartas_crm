@@ -238,7 +238,6 @@ import MonthlyAgendaBoard from '../components/MonthlyAgendaBoard.vue';
 import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
 import { dailyExtrasRepository } from '../repositories/daily-extras.repository';
 import { dailyClosureRepository } from '../repositories/daily-closure.repository';
-import { computeClosureTotals } from '../utils/closureTotals';
 import { bookingRepository } from '../repositories/booking.repository';
 import { isOffline, pendingOpsCount } from '@/shared/offline/sync';
 import { blockedSlotsRepository } from '../repositories/blocked-slots.repository';
