@@ -1,7 +1,10 @@
 import { supabase } from '@/shared/api/supabase.client';
+import { isNetworkLikeError } from '@/shared/offline/sync';
 import type { AppNotification } from '../types/notification.types';
 
 const NOTIFICATIONS_TTL_MS = 24 * 60 * 60 * 1000;
+
+const isBrowserOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
 function ttlCutoff(): string {
   return new Date(Date.now() - NOTIFICATIONS_TTL_MS).toISOString();
@@ -9,23 +12,32 @@ function ttlCutoff(): string {
 
 export const notificationRepository = {
   async getMine(limit = 50, offset = 0): Promise<AppNotification[]> {
+    // Sondeo en segundo plano: sin red se degrada a vacío sin lanzar.
+    if (isBrowserOffline()) return [];
     const { data, error } = await (supabase as any)
       .from('notifications')
       .select('*')
       .gte('created_at', ttlCutoff())
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return [];
+      throw error;
+    }
     return (data ?? []) as AppNotification[];
   },
 
   async getUnreadCount(): Promise<number> {
+    if (isBrowserOffline()) return 0;
     const { count, error } = await (supabase as any)
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('is_read', false)
       .gte('created_at', ttlCutoff());
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return 0;
+      throw error;
+    }
     return count ?? 0;
   },
 
