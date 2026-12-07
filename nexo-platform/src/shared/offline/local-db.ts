@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Booking, DailyClosure, DailyExtra } from '@/modules/appointments/types/booking.types';
+import type { Employee } from '@/modules/appointments/types/employee.types';
 
 /**
  * Base local (IndexedDB) para trabajar sin conexión.
@@ -40,6 +41,7 @@ class NexoOfflineDb extends Dexie {
   bookings!: Table<Booking, string>;
   dailyExtras!: Table<DailyExtra, string>;
   dailyClosures!: Table<DailyClosure, string>;
+  employees!: Table<Employee, string>;
   outbox!: Table<OutboxOp, number>;
   meta!: Table<MetaEntry, string>;
 
@@ -49,6 +51,14 @@ class NexoOfflineDb extends Dexie {
       bookings: 'id, date, employee_id, status',
       dailyExtras: 'id, [employee_id+date], employee_id, date',
       dailyClosures: 'id, [employee_id+date], date',
+      outbox: '++id, createdAt, op',
+      meta: 'key',
+    });
+    this.version(2).stores({
+      bookings: 'id, date, employee_id, status',
+      dailyExtras: 'id, [employee_id+date], employee_id, date',
+      dailyClosures: 'id, [employee_id+date], date',
+      employees: 'id, tenant_id, is_active',
       outbox: '++id, createdAt, op',
       meta: 'key',
     });
@@ -78,6 +88,7 @@ export async function clearOfflineData(): Promise<void> {
       localDb.bookings.clear(),
       localDb.dailyExtras.clear(),
       localDb.dailyClosures.clear(),
+      localDb.employees.clear(),
       localDb.outbox.clear(),
       localDb.meta.clear(),
     ]);
@@ -244,6 +255,30 @@ export async function markClosureReopenedLocally(employeeId: string, date: strin
     );
   } catch {
     // best-effort
+  }
+}
+
+// ── Empleados (espejo para selects offline) ──────────────────────────────────
+
+export async function cacheEmployees(rows: Employee[]): Promise<void> {
+  if (!rows.length) return;
+  try {
+    await localDb.employees.bulkPut(rows);
+  } catch {
+    // best-effort
+  }
+}
+
+export async function getCachedEmployees(tenantId?: string | null): Promise<Employee[]> {
+  try {
+    const rows = tenantId
+      ? await localDb.employees.where('tenant_id').equals(tenantId).toArray()
+      : await localDb.employees.toArray();
+    return rows
+      .filter((e) => !e.deleted_at)
+      .sort((a, b) => a.first_name.localeCompare(b.first_name));
+  } catch {
+    return [];
   }
 }
 

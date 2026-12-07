@@ -1,4 +1,6 @@
 import { supabase } from '@/shared/api/supabase.client';
+import { cacheEmployees, getCachedEmployees } from '@/shared/offline/local-db';
+import { isNetworkLikeError } from '@/shared/offline/sync';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import type { Employee, CreateEmployeeDTO, UpdateEmployeeDTO } from '../types/employee.types';
 import type { Service } from '../types/service.types';
@@ -7,6 +9,17 @@ const TABLE = 'employees' as const;
 
 export const employeeRepository = {
   async getAll(tenantId?: string): Promise<Employee[]> {
+    // Tenant efectivo para la copia local: el explícito (páginas públicas) o
+    // el de la sesión (perfil o claim del JWT), para nunca mezclar empleados
+    // de otro negocio servidos desde caché.
+    const sessionTenantId =
+      tenantId ??
+      useAuthStore().user?.tenant_id ??
+      (useAuthStore().session?.user?.app_metadata?.tenant_id as string | undefined) ??
+      null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return getCachedEmployees(sessionTenantId);
+    }
     let query = supabase
       .from(TABLE)
       .select('*')
@@ -15,8 +28,13 @@ export const employeeRepository = {
     // Páginas públicas (sin sesión): filtrar por tenant explícito.
     if (tenantId) query = query.eq('tenant_id', tenantId);
     const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []) as Employee[];
+    if (error) {
+      if (isNetworkLikeError(error)) return getCachedEmployees(sessionTenantId);
+      throw error;
+    }
+    const rows = (data ?? []) as Employee[];
+    void cacheEmployees(rows);
+    return rows;
   },
 
   async getById(id: string): Promise<Employee | null> {
