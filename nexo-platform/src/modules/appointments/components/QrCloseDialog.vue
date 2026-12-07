@@ -90,7 +90,7 @@
         <!-- Escaneo por QR (solo móvil) -->
         <template v-else-if="!mdAndUp">
           <div class="qrc__scan">
-            <div class="qrc__frame">
+            <div ref="frameRef" class="qrc__frame">
               <video
                 ref="videoRef"
                 class="qrc__video"
@@ -103,10 +103,6 @@
                 <span class="qrc__corner qrc__corner--tr" />
                 <span class="qrc__corner qrc__corner--bl" />
                 <span class="qrc__corner qrc__corner--br" />
-                <span v-if="cameraActive && !processing" class="qrc__scanline" />
-              </span>
-
-                <span v-if="cameraActive && !processing" class="qrc__scanline" />
               </span>
 
               <div v-if="cameraActive && !processing" class="qrc__status-chip" aria-hidden="true">
@@ -354,6 +350,7 @@ const zoomValue = ref(1);
 
 const videoRef = ref<HTMLVideoElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
+const frameRef = ref<HTMLElement | null>(null);
 const codeInputRef = ref<{ focus: () => void } | null>(null);
 
 function focusCodeInput() {
@@ -455,8 +452,9 @@ async function setupZoom(
   track: MediaStreamTrack | undefined,
   zoom?: { min?: number; max?: number; step?: number },
 ) {
-  const min = zoom?.min;
-  const max = zoom?.max;
+  const cap = zoom;
+  const min = cap?.min;
+  const max = cap?.max;
   if (!track || typeof min !== 'number' || typeof max !== 'number' || max <= min) {
     zoomRange.value = null;
     zoomValue.value = 1;
@@ -466,7 +464,7 @@ async function setupZoom(
   const range: ZoomRange = {
     min,
     max,
-    step: typeof zoom.step === 'number' && zoom.step > 0 ? zoom.step : 0.1,
+    step: typeof cap?.step === 'number' && cap.step > 0 ? cap.step : 0.1,
   };
   zoomRange.value = range;
 
@@ -531,6 +529,22 @@ function stopCamera() {
   torchOn.value = false;
   zoomRange.value = null;
   zoomValue.value = 1;
+}
+
+/** Fija el visor con su altura medida para que no se contraiga al abrir el ingreso manual. */
+function syncFrameHeight() {
+  const el = frameRef.value;
+  if (!el) return;
+  if (manualOpen.value) {
+    const height = el.offsetHeight;
+    if (height > 0) {
+      el.style.flex = '0 0 auto';
+      el.style.height = `${height}px`;
+    }
+  } else {
+    el.style.flex = '';
+    el.style.height = '';
+  }
 }
 
 async function startCamera() {
@@ -713,6 +727,8 @@ function onVisibilityChange() {
   }
 }
 
+watch(manualOpen, syncFrameHeight);
+
 watch(
   () => props.modelValue,
   async (open) => {
@@ -721,6 +737,7 @@ watch(
       await nextTick();
       if (mdAndUp.value) focusCodeInput();
       else void startCamera();
+      syncFrameHeight();
     } else {
       stopCamera();
     }
@@ -895,8 +912,6 @@ onUnmounted(() => {
   border-top: 0;
   border-bottom-right-radius: 14px;
 }
-
-/* Animación de escaneo (scanline) eliminada por decisión del usuario. */
 
 .qrc__status-chip {
   position: absolute;
@@ -1327,7 +1342,6 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qrc__scanline,
   .qrc__badge {
     animation: none;
   }
