@@ -27,7 +27,7 @@ export default defineConfig({
         name: 'Nexo Platform',
         short_name: 'Nexo',
         description: 'Plataforma de gestión de citas para negocios',
-        theme_color: '#FC4C13',
+        theme_color: '#F7F7F8',
         background_color: '#F7F7F8',
         display: 'standalone',
         start_url: '/',

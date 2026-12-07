@@ -25,10 +25,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useUiStore } from '@/shared/stores/ui.store';
 
 const uiStore = useUiStore();
+
+/**
+ * Tema del PWA: la barra superior debe tomar el color del tema de la app
+ * (fondo del tema claro/oscuro), no el acento naranja del brand.
+ */
+const THEME_COLORS: Record<string, string> = {
+  light: '#F7F7F8',
+  dark: '#1D1D1D',
+};
+
+watch(
+  () => uiStore.theme,
+  (theme) => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = THEME_COLORS[theme] ?? THEME_COLORS.light;
+  },
+  { immediate: true },
+);
 
 /**
  * Duración contextual: los errores requieren más lectura que las confirmaciones.
