@@ -144,6 +144,11 @@ export const employeeRepository = {
   },
 
   async getAllWithRoles(): Promise<Employee[]> {
+    const sessionTenantId =
+      useAuthStore().tenantId ?? null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return getCachedEmployees(sessionTenantId);
+    }
     const { data, error } = await (supabase as any)
       .from('employees')
       .select(`
@@ -154,7 +159,10 @@ export const employeeRepository = {
       `)
       .is('deleted_at', null)
       .order('first_name');
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return getCachedEmployees(sessionTenantId);
+      throw error;
+    }
     return (data ?? []).map((e: any) => ({
       ...e,
       role: e.user?.role ?? 'employee',

@@ -722,6 +722,9 @@ export const bookingRepository = {
   // --- Waitlist ---
 
   async getWaitlist(tenantId: string): Promise<WaitlistEntry[]> {
+    // Lista de espera accesoria: sin red se muestra vacía en vez de romper
+    // el arranque de la agenda offline.
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return [];
     const { data, error } = await (supabase as any)
       .from('waitlist')
       .select(
@@ -729,7 +732,10 @@ export const bookingRepository = {
       )
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: true });
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return [];
+      throw error;
+    }
     return (data ?? []) as unknown as WaitlistEntry[];
   },
 
@@ -798,13 +804,17 @@ export const bookingRepository = {
     employeeId: string,
     date: string,
   ): Promise<number> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return 0;
     const { data, error } = await supabase.rpc('get_waitlist_count', {
       p_tenant_id: tenantId,
       p_service_id: serviceId,
       p_employee_id: employeeId,
       p_date: date,
     });
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return 0;
+      throw error;
+    }
     return (data as number) ?? 0;
   },
 
