@@ -216,8 +216,9 @@ const day = computed(() => {
   } else if (isPast) {
     pendingClosure = !isClosed && list.length > 0;
   } else if (isFuture && props.allowFutureClose) {
-    // Opción temporal activada en el panel: el futuro se trata como el pasado.
-    pendingClosure = !isClosed && list.length > 0;
+    // Opción temporal activada en el panel: el futuro se puede cerrar igual
+    // que un día pasado, incluso sin reservas (pre-cierre de un día vacío).
+    pendingClosure = !isClosed;
   }
 
   return {
