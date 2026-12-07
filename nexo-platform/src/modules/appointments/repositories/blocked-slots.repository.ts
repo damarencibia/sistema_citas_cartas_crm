@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/api/supabase.client';
+import { isNetworkLikeError } from '@/shared/offline/sync';
 import type { BlockedSlot } from '../types/booking.types';
 
 export const blockedSlotsRepository = {
@@ -7,6 +8,9 @@ export const blockedSlotsRepository = {
     employeeId: string,
     date: string,
   ): Promise<BlockedSlot[]> {
+    // Los bloqueos son datos accesorios del día: sin red se muestran vacíos en
+    // vez de romper la apertura del panel (no hay copia local de bloqueos).
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return [];
     const { data, error } = await (supabase as any)
       .from('blocked_slots')
       .select('*')
@@ -14,7 +18,10 @@ export const blockedSlotsRepository = {
       .eq('employee_id', employeeId)
       .eq('date', date)
       .order('start_time', { ascending: true });
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return [];
+      throw error;
+    }
     return (data ?? []) as BlockedSlot[];
   },
 
