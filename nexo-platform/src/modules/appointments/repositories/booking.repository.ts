@@ -631,6 +631,9 @@ export const bookingRepository = {
   },
 
   async getByEmployeeAndDate(employeeId: string, date: string): Promise<Booking[]> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return getCachedBookings({ date, employeeId });
+    }
     const { data, error } = await supabase
       .from(TABLE)
       .select(
@@ -641,8 +644,13 @@ export const bookingRepository = {
       .not('status', 'eq', 'cancelled')
       .is('deleted_at', null)
       .order('start_time', { ascending: true });
-    if (error) throw error;
-    return (data ?? []) as unknown as Booking[];
+    if (error) {
+      if (isNetworkLikeError(error)) return getCachedBookings({ date, employeeId });
+      throw error;
+    }
+    const rows = (data ?? []) as unknown as Booking[];
+    void cacheBookings(rows);
+    return rows;
   },
 
   async reassign(
