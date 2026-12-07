@@ -54,7 +54,7 @@ interface ServiceWorkerScope {
 
 const ctx = self as unknown as ServiceWorkerScope;
 
-const manifestEntries = ctx.__WB_MANIFEST.map((entry) =>
+const manifestEntries = (self as unknown as ServiceWorkerScope).__WB_MANIFEST.map((entry) =>
   typeof entry === 'string' ? { url: entry, revision: null as string | null } : entry,
 );
 const manifestUrls = manifestEntries.map((entry) => new URL(entry.url, ctx.location.origin).href);
