@@ -33,7 +33,7 @@ interface BookingStoreState {
 
 function resolveTenantId(): string | null {
   const authStore = useAuthStore();
-  if (authStore.user?.tenant_id) return authStore.user.tenant_id;
+  if (authStore.tenantId) return authStore.tenantId;
   const tenantStore = useTenantStore();
   return tenantStore.tenant?.id ?? null;
 }

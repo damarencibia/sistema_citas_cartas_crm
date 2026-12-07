@@ -21,6 +21,14 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => !!state.session,
     userRole: (state) => state.user?.role,
     userName: (state) => (state.user ? `${state.user.first_name} ${state.user.last_name}` : ''),
+    /**
+     * Tenant efectivo incluso sin red: el perfil puede no haberse cargado
+     * (fetchProfile falla offline), pero el claim del JWT sigue en la sesión
+     * persistida. Evita operaciones offline con tenant_id vacío.
+     */
+    tenantId: (state): string | null =>
+      state.user?.tenant_id ??
+      ((state.session?.user?.app_metadata?.tenant_id as string | undefined) ?? null),
     isAdmin: (state) => {
       const role = state.user?.role;
       return role === 'super_admin' || role === 'owner' || role === 'admin';

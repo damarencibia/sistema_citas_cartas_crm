@@ -357,7 +357,7 @@ const submoduleTitle = computed(() => {
   }
 });
 
-const tenantId = computed(() => tenantStore.tenant?.id ?? '');
+const tenantId = computed(() => authStore.tenantId ?? tenantStore.tenant?.id ?? '');
 
 /** Mapa id → nombre para la meta de los bloques de la vista unificada */
 const employeeNamesById = computed<Record<string, string>>(() => {
