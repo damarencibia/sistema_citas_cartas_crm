@@ -12,13 +12,8 @@
       class="bqr__img"
       width="220"
       height="220"
-    >
-    <div
-      v-else
-      class="bqr__fallback"
-      role="img"
-      aria-label="Código QR de tu cita"
-    >
+    />
+    <div v-else class="bqr__fallback" role="img" aria-label="Código QR de tu cita">
       <v-progress-circular indeterminate size="28" width="3" />
     </div>
 
@@ -85,7 +80,9 @@ async function generateQr() {
   try {
     qrDataUrl.value = await QRCode.toDataURL(buildQrPayload(props.token), {
       width: 640,
-      margin: 2,
+      // Zona silenciosa mínima de la norma QR: sin ella muchos lectores
+      // (incluido el escáner de la app) no logran localizar el código.
+      margin: 4,
       errorCorrectionLevel: 'M',
     });
   } catch {

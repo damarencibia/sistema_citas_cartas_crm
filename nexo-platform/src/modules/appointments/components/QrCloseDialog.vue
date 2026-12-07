@@ -91,13 +91,7 @@
         <template v-else-if="!mdAndUp">
           <div class="qrc__scan">
             <div ref="frameRef" class="qrc__frame">
-              <video
-                ref="videoRef"
-                class="qrc__video"
-                autoplay
-                muted
-                playsinline
-              />
+              <video ref="videoRef" class="qrc__video" autoplay muted playsinline />
               <span class="qrc__guide" aria-hidden="true">
                 <span class="qrc__corner qrc__corner--tl" />
                 <span class="qrc__corner qrc__corner--tr" />
@@ -106,8 +100,14 @@
               </span>
 
               <div v-if="cameraActive && !processing" class="qrc__status-chip" aria-hidden="true">
-                <v-icon size="16">mdi-qrcode</v-icon>
-                <span>Apunta al código del cliente</span>
+                <v-icon size="16">
+                  {{ slowHint ? 'mdi-image-filter-center-focus' : 'mdi-qrcode' }}
+                </v-icon>
+                <span>
+                  {{
+                    slowHint ? 'Acerca el código y evita reflejos' : 'Apunta al código del cliente'
+                  }}
+                </span>
               </div>
 
               <div v-if="!cameraActive && !cameraError" class="qrc__frame-overlay">
@@ -122,23 +122,13 @@
                   </v-icon>
                 </span>
                 <p class="qrc__camera-error">{{ cameraError }}</p>
-                <v-btn
-                  size="small"
-                  variant="tonal"
-                  prepend-icon="mdi-refresh"
-                  @click="startCamera"
-                >
+                <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" @click="startCamera">
                   Reintentar
                 </v-btn>
               </div>
 
               <div v-if="processing" class="qrc__frame-overlay qrc__frame-overlay--processing">
-                <v-progress-circular
-                  indeterminate
-                  size="40"
-                  width="3"
-                  color="primary"
-                />
+                <v-progress-circular indeterminate size="40" width="3" color="primary" />
                 <span>Cerrando cita…</span>
               </div>
 
@@ -338,6 +328,8 @@ const processing = ref(false);
 const errorMsg = ref<string | null>(null);
 const cameraError = ref<string | null>(null);
 const cameraActive = ref(false);
+/** Tras varios segundos sin lecturas, cambia la guía por un consejo útil. */
+const slowHint = ref(false);
 const manualCode = ref('');
 const manualOpen = ref(false);
 const torchOn = ref(false);
@@ -364,9 +356,22 @@ type JsQrDecode = (
   opts?: { inversionAttempts?: string },
 ) => { data: string } | null;
 
+type NativeBarcodeDetector = {
+  detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>>;
+};
+
+type BarcodeDetectorCtor = {
+  new (options?: { formats?: string[] }): NativeBarcodeDetector;
+  getSupportedFormats?: () => Promise<string[]>;
+};
+
 let stream: MediaStream | null = null;
 let decodeTimer: number | undefined;
 let jsQRDecoder: JsQrDecode | null = null;
+let nativeDetector: NativeBarcodeDetector | null = null;
+/** Evita solapar lecturas si una decodificación tarda más que el intervalo. */
+let decoding = false;
+let scanStartedAt = 0;
 
 const resultDateLabel = computed(() => (result.value?.date ? formatDate(result.value.date) : ''));
 const resultTimeLabel = computed(() => result.value?.start_time?.slice(0, 5) ?? '');
@@ -525,6 +530,8 @@ function stopCamera() {
   }
   if (videoRef.value) videoRef.value.srcObject = null;
   cameraActive.value = false;
+  slowHint.value = false;
+  nativeDetector = null;
   supportsTorch.value = false;
   torchOn.value = false;
   zoomRange.value = null;
@@ -590,8 +597,7 @@ async function startCamera() {
 
   const track = stream.getVideoTracks()[0];
   const caps = track?.getCapabilities() as
-    | { torch?: boolean; zoom?: { min?: number; max?: number; step?: number } }
-    | undefined;
+    { torch?: boolean; zoom?: { min?: number; max?: number; step?: number } } | undefined;
   supportsTorch.value = !!caps?.torch;
   await setupZoom(track, caps?.zoom);
 
@@ -603,13 +609,32 @@ async function startCamera() {
   }
 
   const decode = await loadDecoder().catch(() => null);
-  if (!decode) {
+  nativeDetector = await createNativeDetector();
+  if (!decode && !nativeDetector) {
     cameraError.value = 'No se pudo cargar el lector de QR. Ingresa el código manualmente.';
     return;
   }
 
+  scanStartedAt = Date.now();
+  slowHint.value = false;
   stopDecodeLoop();
-  decodeTimer = window.setInterval(() => decodeFrame(decode), 280);
+  decodeTimer = window.setInterval(() => void decodeFrame(decode), 180);
+}
+
+/**
+ * Detector nativo del navegador (Chrome/Edge Android lo incluyen):
+ * es mucho más tolerante a desenfoque, ángulo y reflejos que jsQR.
+ */
+async function createNativeDetector(): Promise<NativeBarcodeDetector | null> {
+  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+  if (!ctor) return null;
+  try {
+    const formats = await ctor.getSupportedFormats?.();
+    if (formats && !formats.includes('qr_code')) return null;
+    return new ctor({ formats: ['qr_code'] });
+  } catch {
+    return null;
+  }
 }
 
 function describeCameraError(e: unknown): string {
@@ -626,40 +651,64 @@ function describeCameraError(e: unknown): string {
   return 'No se pudo acceder a la cámara. Ingresa el código manualmente.';
 }
 
-function decodeFrame(decode: JsQrDecode) {
-  if (processing.value || view.value !== 'scan') return;
+async function decodeFrame(decode: JsQrDecode | null) {
+  if (decoding || processing.value || view.value !== 'scan') return;
   const video = videoRef.value;
   const canvas = canvasRef.value;
   if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return;
 
-  const maxWidth = 720;
-  const scale = Math.min(1, maxWidth / video.videoWidth);
-  const width = Math.round(video.videoWidth * scale);
-  const height = Math.round(video.videoHeight * scale);
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return;
-  ctx.drawImage(video, 0, 0, width, height);
-
-  let imageData: ImageData;
+  decoding = true;
   try {
-    imageData = ctx.getImageData(0, 0, width, height);
-  } catch {
-    return;
-  }
+    // Más resolución que antes: los QR pequeños en pantalla se leen mejor.
+    const maxWidth = 1024;
+    const scale = Math.min(1, maxWidth / video.videoWidth);
+    const width = Math.round(video.videoWidth * scale);
+    const height = Math.round(video.videoHeight * scale);
+    canvas.width = width;
+    canvas.height = height;
 
-  const code = decode(imageData.data, imageData.width, imageData.height, {
-    inversionAttempts: 'attemptBoth',
-  });
-  if (!code?.data) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, width, height);
 
-  const token = parseQrPayload(code.data);
-  if (token) {
-    void handleToken(token);
+    let raw: string | null = null;
+
+    // 1) Detector nativo del navegador, si está disponible.
+    if (nativeDetector) {
+      try {
+        const codes = await nativeDetector.detect(canvas);
+        raw = codes[0]?.rawValue ?? null;
+      } catch {
+        // El navegador lo rechazó: seguimos solo con jsQR.
+        nativeDetector = null;
+      }
+    }
+
+    // 2) Fallback en JS puro (jsQR).
+    if (!raw && decode) {
+      let imageData: ImageData;
+      try {
+        imageData = ctx.getImageData(0, 0, width, height);
+      } catch {
+        return;
+      }
+      const code = decode(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'attemptBoth',
+      });
+      raw = code?.data ?? null;
+    }
+
+    slowHint.value = !raw && Date.now() - scanStartedAt > 10000;
+    if (!raw) return;
+
+    const token = parseQrPayload(raw);
+    if (!token) return;
+    // QR ajenos a Nexo (URLs, Wi-Fi, etc.) se ignoran en silencio.
+    slowHint.value = false;
+    await handleToken(token);
+  } finally {
+    decoding = false;
   }
-  // QR ajenos a Nexo (URLs, Wi-Fi, etc.) se ignoran en silencio.
 }
 
 async function handleToken(token: string) {
@@ -678,7 +727,18 @@ async function handleToken(token: string) {
     errorMsg.value = e instanceof Error ? e.message : 'No se pudo cerrar la cita.';
   } finally {
     processing.value = false;
+    // Si la cita no se pudo cerrar (red, token inválido…), la cámara sigue
+    // abierta: reanudamos la lectura para poder reintentar sin reiniciar.
+    if (view.value === 'scan' && cameraActive.value) {
+      restartDecodeLoop();
+    }
   }
+}
+
+function restartDecodeLoop() {
+  if (view.value !== 'scan' || !cameraActive.value) return;
+  stopDecodeLoop();
+  decodeTimer = window.setInterval(() => void decodeFrame(jsQRDecoder), 180);
 }
 
 function submitManual() {
@@ -827,8 +887,9 @@ onUnmounted(() => {
   justify-content: center;
 }
 
-/* Vista de escaneo: columna sin scroll en móvil (el encuadre absorbe
-   el espacio libre; controles e ingreso manual quedan fijos abajo). */
+/* Vista de escaneo: columna que aprovecha el alto disponible. Si el
+   contenido no entra (móvil corto o ingreso manual abierto), el cuerpo
+   scrollea para que controles e ingreso manual sigan accesibles. */
 .qrc__scan {
   flex: 1;
   min-height: 0;
@@ -1085,7 +1146,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   color: rgb(var(--v-theme-on-surface), 0.82);
   cursor: pointer;
 }
@@ -1344,6 +1405,24 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .qrc__badge {
     animation: none;
+  }
+}
+
+@media (max-width: 959px) {
+  /* Móvil: el encuadre puede encogerse y el cuerpo scrollea para que el
+     ingreso manual nunca quede fuera de la pantalla. */
+  .qrc__body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .qrc__body::-webkit-scrollbar {
+    display: none;
+  }
+
+  .qrc__frame {
+    min-height: 140px;
   }
 }
 
