@@ -91,7 +91,13 @@
         <template v-else-if="!mdAndUp">
           <div class="qrc__scan">
             <div class="qrc__frame">
-              <video ref="videoRef" class="qrc__video" autoplay muted playsinline />
+              <video
+                ref="videoRef"
+                class="qrc__video"
+                autoplay
+                muted
+                playsinline
+              />
               <span class="qrc__guide" aria-hidden="true">
                 <span class="qrc__corner qrc__corner--tl" />
                 <span class="qrc__corner qrc__corner--tr" />
@@ -117,13 +123,23 @@
                   </v-icon>
                 </span>
                 <p class="qrc__camera-error">{{ cameraError }}</p>
-                <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" @click="startCamera">
+                <v-btn
+                  size="small"
+                  variant="tonal"
+                  prepend-icon="mdi-refresh"
+                  @click="startCamera"
+                >
                   Reintentar
                 </v-btn>
               </div>
 
               <div v-if="processing" class="qrc__frame-overlay qrc__frame-overlay--processing">
-                <v-progress-circular indeterminate size="40" width="3" color="primary" />
+                <v-progress-circular
+                  indeterminate
+                  size="40"
+                  width="3"
+                  color="primary"
+                />
                 <span>Cerrando cita…</span>
               </div>
 
@@ -557,7 +573,8 @@ async function startCamera() {
 
   const track = stream.getVideoTracks()[0];
   const caps = track?.getCapabilities() as
-    { torch?: boolean; zoom?: { min?: number; max?: number; step?: number } } | undefined;
+    | { torch?: boolean; zoom?: { min?: number; max?: number; step?: number } }
+    | undefined;
   supportsTorch.value = !!caps?.torch;
   await setupZoom(track, caps?.zoom);
 

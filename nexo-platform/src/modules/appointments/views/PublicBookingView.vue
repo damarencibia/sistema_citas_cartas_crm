@@ -654,12 +654,12 @@ async function loadDay(date: string): Promise<BookableSlot[]> {
       void loadOccupied(date);
     }
     return slots;
-  } catch {
+  } catch (error) {
     if (token !== dayToken) return [];
     dayData[date] = {
       slots: [],
       loading: false,
-      error: 'No pudimos cargar los horarios de este día.',
+      error: error instanceof Error ? error.message : 'No pudimos cargar los horarios de este día.',
     };
     return [];
   }

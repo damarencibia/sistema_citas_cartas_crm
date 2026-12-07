@@ -95,19 +95,25 @@ export function useBookingAvailability() {
     if (!targets.length) return Promise.resolve([]);
 
     const currentGeneration = generation;
+    const failures: Array<{ employeeId: string; error: unknown }> = [];
     const request = (async () => {
       const results = await Promise.all(
         targets.map(async (employee) => {
           try {
             return await fetchEmployeeSlots(tenantId, service, employee.id, date);
-          } catch {
+          } catch (error) {
+            failures.push({ employeeId: employee.id, error });
             return null;
           }
         }),
       );
       const successful = results.filter((result): result is BookableSlot[] => result !== null);
       if (!successful.length) {
-        throw new Error('No se pudo cargar la disponibilidad.');
+        throw new Error(
+          `No se pudo cargar la disponibilidad. Fallos: ${failures
+            .map((f) => `${f.employeeId} (${f.error instanceof Error ? f.error.message : 'error desconocido'})`)
+            .join(', ')}`,
+        );
       }
       const merged = mergeSlots(successful);
       if (currentGeneration === generation) slotsCache.set(key, merged);
@@ -141,6 +147,7 @@ export function useBookingAvailability() {
     if (!targets.length) return Promise.resolve([]);
 
     const currentGeneration = generation;
+    const failures: Array<{ employeeId: string; error: unknown }> = [];
     const request = (async () => {
       const results = await Promise.all(
         targets.map(async (employee) => {
@@ -153,7 +160,8 @@ export function useBookingAvailability() {
               service.id,
             );
             return { employee, rows };
-          } catch {
+          } catch (error) {
+            failures.push({ employeeId: employee.id, error });
             return null;
           }
         }),
@@ -162,7 +170,11 @@ export function useBookingAvailability() {
         (result): result is EmployeeGrid => result !== null,
       );
       if (!successful.length) {
-        throw new Error('No se pudo cargar la disponibilidad.');
+        throw new Error(
+          `No se pudo cargar la disponibilidad. Fallos: ${failures
+            .map((f) => `${f.employeeId} (${f.error instanceof Error ? f.error.message : 'error desconocido'})`)
+            .join(', ')}`,
+        );
       }
 
       const availableStarts = new Set<string>();
