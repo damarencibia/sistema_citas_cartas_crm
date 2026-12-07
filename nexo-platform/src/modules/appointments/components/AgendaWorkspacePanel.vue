@@ -120,14 +120,14 @@
 
         <div class="awp__future">
           <div class="awp__future-text">
-            <span class="awp__future-label">Permitir cierre en días futuros</span>
-            <span class="awp__future-hint">Opción temporal · solo esta sesión</span>
+            <span class="awp__future-label">Permitir cierre anticipado</span>
+            <span class="awp__future-hint">Hoy (antes de las 19 h) y días futuros · solo esta sesión</span>
           </div>
           <button
             type="button"
             role="switch"
             :aria-checked="allowFutureClose"
-            aria-label="Permitir cierre en días futuros"
+            aria-label="Permitir cierre anticipado (hoy y días futuros)"
             class="awp__switch"
             :class="{ 'awp__switch--on': allowFutureClose }"
             @click="emit('update:allowFutureClose', !allowFutureClose)"
@@ -212,7 +212,12 @@ const day = computed(() => {
   const isFuture = date > todayIso;
   let pendingClosure = false;
   if (date === todayIso) {
-    pendingClosure = !isClosed && nowHour >= CLOSURE_CUTOFF_HOUR && list.length > 0;
+    // Sin la opción: cierre desde las 19 h y con reservas. Con la opción
+    // activada, hoy también se puede cerrar antes (incluso sin reservas).
+    pendingClosure =
+      !isClosed &&
+      (nowHour >= CLOSURE_CUTOFF_HOUR || props.allowFutureClose) &&
+      (list.length > 0 || props.allowFutureClose);
   } else if (isPast) {
     pendingClosure = !isClosed && list.length > 0;
   } else if (isFuture && props.allowFutureClose) {
