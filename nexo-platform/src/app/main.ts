@@ -6,6 +6,8 @@ import { vuetify } from './plugins/vuetify';
 import { i18n } from './i18n';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
+import { bindOfflineOwner } from '@/shared/offline/local-db';
+import { initOfflineSync } from '@/shared/offline/sync';
 import '@mdi/font/css/materialdesignicons.css';
 import '@/assets/styles/main.scss';
 
@@ -64,6 +66,7 @@ function setupPwaUpdates() {
 
 async function bootstrap() {
   setupPwaUpdates();
+  initOfflineSync();
   const app = createApp(App);
 
   app.use(createPinia());
@@ -73,6 +76,7 @@ async function bootstrap() {
 
   const authStore = useAuthStore();
   await authStore.initialize();
+  await bindOfflineOwner(authStore.session?.user?.id ?? authStore.user?.id);
 
   const { useUiStore } = await import('@/shared/stores/ui.store');
   useUiStore().initTheme();

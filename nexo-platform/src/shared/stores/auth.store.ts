@@ -139,6 +139,10 @@ export const useAuthStore = defineStore('auth', {
           await tenantStore.fetchTenant(tenantId);
         }
       }
+      if (data.user) {
+        const { bindOfflineOwner } = await import('@/shared/offline/local-db');
+        await bindOfflineOwner(data.user.id);
+      }
       return data;
     },
 
@@ -189,6 +193,15 @@ export const useAuthStore = defineStore('auth', {
         useTenantStore().clearTenant();
       } catch {
         // El tenant se recarga en el próximo login/bootstrap.
+      }
+      // La copia local offline (IndexedDB) tampoco debe sobrevivir a la sesión.
+      try {
+        const { clearOfflineData } = await import('@/shared/offline/local-db');
+        const { refreshPendingCount } = await import('@/shared/offline/sync');
+        await clearOfflineData();
+        await refreshPendingCount();
+      } catch {
+        // Sin IndexedDB disponible no hay nada que limpiar.
       }
     },
 

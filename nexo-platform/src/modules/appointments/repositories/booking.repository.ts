@@ -1,4 +1,11 @@
 import { supabase } from '@/shared/api/supabase.client';
+import {
+  cacheBookings,
+  getCachedBooking,
+  getCachedBookings,
+  putBooking,
+} from '@/shared/offline/local-db';
+import { enqueueAndCount, isNetworkLikeError } from '@/shared/offline/sync';
 import type { Database } from '@/shared/types/supabase.gen';
 import type {
   Booking,
@@ -66,6 +73,19 @@ function extractCustomerUpsert(
 
 export const bookingRepository = {
   async getByFilters(filters: BookingFilters): Promise<Booking[]> {
+    const cachedFallback = () =>
+      getCachedBookings({
+        date: filters.date,
+        dateFrom: filters.date_from,
+        dateTo: filters.date_to,
+        employeeId: filters.employee_id,
+      });
+
+    // Sin conexión: directo a la copia local (IndexedDB).
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return cachedFallback();
+    }
+
     let query = supabase
       .from(TABLE)
       .select(
@@ -90,11 +110,20 @@ export const bookingRepository = {
     }
 
     const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []) as unknown as Booking[];
+    if (error) {
+      // Fallo de red/timeout: servir la copia local en vez de romper la vista.
+      if (isNetworkLikeError(error)) return cachedFallback();
+      throw error;
+    }
+    const rows = (data ?? []) as unknown as Booking[];
+    void cacheBookings(rows);
+    return rows;
   },
 
   async getById(id: string): Promise<Booking | null> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return (await getCachedBooking(id)) ?? null;
+    }
     const { data, error } = await supabase
       .from(TABLE)
       .select(
@@ -102,7 +131,11 @@ export const bookingRepository = {
       )
       .eq('id', id)
       .single();
-    if (error) throw error;
+    if (error) {
+      if (isNetworkLikeError(error)) return (await getCachedBooking(id)) ?? null;
+      throw error;
+    }
+    if (data) void cacheBookings([data as unknown as Booking]);
     return data as unknown as Booking | null;
   },
 
@@ -260,14 +293,34 @@ export const bookingRepository = {
     cancelledBy: 'customer' | 'employee' | 'system' = 'employee',
     completedBy?: string | null,
   ): Promise<Booking> {
-    const { data: current, error: fetchError } = await supabase
-      .from(TABLE)
-      .select('status')
-      .eq('id', id)
-      .single();
-    if (fetchError) throw fetchError;
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
-    const currentStatus = current.status as BookingStatus;
+    // Estado actual: desde el servidor si hay conexión; desde la copia
+    // local si no (o si la lectura falla por red).
+    let currentStatus: BookingStatus | undefined;
+    let fetchError: { message: string } | null = null;
+    if (!isOffline) {
+      const { data: current, error } = await supabase
+        .from(TABLE)
+        .select('status')
+        .eq('id', id)
+        .single();
+      if (!error) {
+        currentStatus = current.status as BookingStatus;
+      } else if (!isNetworkLikeError(error)) {
+        throw error;
+      } else {
+        fetchError = error;
+      }
+    }
+    if (!currentStatus) {
+      const cached = await getCachedBooking(id);
+      if (!cached) {
+        throw fetchError ?? new Error('Sin conexión y sin copia local de la cita.');
+      }
+      currentStatus = cached.status as BookingStatus;
+    }
+
     const allowed = VALID_TRANSITIONS[currentStatus];
     if (allowed && !allowed.includes(status)) {
       throw new Error(`No se puede transicionar de "${currentStatus}" a "${status}".`);
@@ -303,13 +356,32 @@ export const bookingRepository = {
       updatePayload.completed_at = null;
       updatePayload.completed_by = null;
     }
+
+    const applyOptimistic = async (): Promise<Booking> => {
+      await enqueueAndCount('booking.update', {
+        id,
+        update: updatePayload as Record<string, unknown>,
+      });
+      const cached = await getCachedBooking(id);
+      const optimistic = { ...(cached ?? { id }), ...updatePayload } as Booking;
+      await putBooking(optimistic);
+      return optimistic;
+    };
+
+    if (isOffline) return applyOptimistic();
+
     const { data, error } = await supabase
       .from(TABLE)
       .update(updatePayload)
       .eq('id', id)
       .select()
       .single();
-    if (error) throw error;
+    if (error) {
+      // Cayó la red entre la lectura y la escritura: encolar y seguir local.
+      if (isNetworkLikeError(error)) return applyOptimistic();
+      throw error;
+    }
+    void cacheBookings([data as Booking]);
     return data as Booking;
   },
 
@@ -350,7 +422,7 @@ export const bookingRepository = {
     changedByName?: string,
     reason?: string,
   ): Promise<void> {
-    const { error } = await supabase.from('booking_status_log').insert({
+    const row = {
       tenant_id: tenantId,
       booking_id: bookingId,
       old_status: oldStatus,
@@ -358,8 +430,19 @@ export const bookingRepository = {
       changed_by: changedBy,
       changed_by_name: changedByName ?? null,
       reason: reason ?? null,
-    });
-    if (error) throw error;
+    };
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      await enqueueAndCount('booking.logStatus', { row });
+      return;
+    }
+    const { error } = await supabase.from('booking_status_log').insert(row);
+    if (error) {
+      if (isNetworkLikeError(error)) {
+        await enqueueAndCount('booking.logStatus', { row });
+        return;
+      }
+      throw error;
+    }
   },
 
   async getStatusLogByBooking(bookingId: string): Promise<BookingStatusLog[]> {
