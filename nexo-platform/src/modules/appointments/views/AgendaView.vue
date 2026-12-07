@@ -88,6 +88,8 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :allow-future-close="allowFutureClose"
+        @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
@@ -132,6 +134,7 @@
           :employee-id="filters.employee_id"
           :date="filters.date ?? ''"
           :tenant-id="tenantId"
+          :allow-future-close="allowFutureClose"
           @mark-attended="onMarkAttended"
           @mark-no-show="onMarkNoShow"
           @cancel-selection="onCancelSelection"
@@ -152,6 +155,8 @@
         :employee-names="employeeNamesById"
         :employee-name="selectedEmployeeName"
         :can-close="!!filters.employee_id"
+        :allow-future-close="allowFutureClose"
+        @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
         @open-closure="onPanelClosure"
@@ -189,6 +194,7 @@
           :employee-id="filters.employee_id"
           :date="filters.date ?? ''"
           :tenant-id="tenantId"
+          :allow-future-close="allowFutureClose"
           @mark-attended="onMarkAttended"
           @mark-no-show="onMarkNoShow"
           @cancel-selection="onCancelSelection"
@@ -271,6 +277,8 @@ watch(showQrScanner, (open) => {
   if (!open && uiStore.qrScannerOpen) uiStore.setQrScannerOpen(false);
 });
 const dayClosed = ref(false);
+/** Opción temporal (interruptor del panel): permite cerrar días futuros en esta sesión */
+const allowFutureClose = ref(false);
 const selectedBooking = ref<Booking | null>(null);
 const closurePanelRef = ref<InstanceType<typeof DailyClosureDialog> | null>(null);
 const isEmployeeView = computed(() => authStore.userRole === 'employee');

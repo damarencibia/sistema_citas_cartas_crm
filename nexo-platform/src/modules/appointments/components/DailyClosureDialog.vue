@@ -154,12 +154,17 @@ import ClosureSummaryStep from './closure/ClosureSummaryStep.vue';
 import ClosureActionBar from './closure/ClosureActionBar.vue';
 import type { ClosureFilter, ClosureStep, CurrencyTotals } from './closure/types';
 
-const props = defineProps<{
-  employeeId: string | null;
-  date: string;
-  tenantId: string;
-  visible?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    employeeId: string | null;
+    date: string;
+    tenantId: string;
+    visible?: boolean;
+    /** Opción temporal activada desde el panel: destraba el cierre en fechas futuras */
+    allowFutureClose?: boolean;
+  }>(),
+  { allowFutureClose: false },
+);
 
 const emit = defineEmits<{
   markAttended: [booking: Booking];
@@ -209,7 +214,11 @@ const summary = computed(() => {
 
 const canClose = computed(() => summary.value.pending === 0);
 
-const isFutureDate = computed(() => props.date > new Date().toISOString().slice(0, 10));
+// Con la opción temporal activada, la fecha futura se opera como un día más
+// (pasos habilitados y confirmClose permitido); sin ella, todo queda bloqueado.
+const isFutureDate = computed(
+  () => props.date > new Date().toISOString().slice(0, 10) && !props.allowFutureClose,
+);
 
 const progressPct = computed(() =>
   summary.value.total > 0

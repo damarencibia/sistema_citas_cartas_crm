@@ -118,6 +118,24 @@
           </button>
         </div>
 
+        <div class="awp__future">
+          <div class="awp__future-text">
+            <span class="awp__future-label">Permitir cierre en días futuros</span>
+            <span class="awp__future-hint">Opción temporal · solo esta sesión</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="allowFutureClose"
+            aria-label="Permitir cierre en días futuros"
+            class="awp__switch"
+            :class="{ 'awp__switch--on': allowFutureClose }"
+            @click="emit('update:allowFutureClose', !allowFutureClose)"
+          >
+            <span class="awp__switch-knob" />
+          </button>
+        </div>
+
         <p v-if="day.pendingClosure && !canClose" class="awp__hint">
           Seleccioná un empleado para operar el cierre.
         </p>
@@ -151,6 +169,8 @@ const props = withDefaults(
     employeeName?: string;
     /** Hay empleado seleccionado: se puede operar el cierre */
     canClose?: boolean;
+    /** Opción temporal (interruptor): permite ofrecer el cierre en días futuros */
+    allowFutureClose?: boolean;
     variant?: 'panel' | 'dialog';
   }>(),
   {
@@ -159,6 +179,7 @@ const props = withDefaults(
     employeeNames: () => ({}),
     employeeName: '',
     canClose: false,
+    allowFutureClose: false,
     variant: 'panel',
   },
 );
@@ -168,6 +189,7 @@ const emit = defineEmits<{
   'open-block': [block: BlockedSlot];
   'open-closure': [];
   'scan-qr': [];
+  'update:allowFutureClose': [value: boolean];
   close: [];
 }>();
 
@@ -192,6 +214,9 @@ const day = computed(() => {
   if (date === todayIso) {
     pendingClosure = !isClosed && nowHour >= CLOSURE_CUTOFF_HOUR && list.length > 0;
   } else if (isPast) {
+    pendingClosure = !isClosed && list.length > 0;
+  } else if (isFuture && props.allowFutureClose) {
+    // Opción temporal activada en el panel: el futuro se trata como el pasado.
     pendingClosure = !isClosed && list.length > 0;
   }
 
@@ -732,6 +757,83 @@ function onIconReady(event: Event) {
   font-size: 10px;
   line-height: 1.45;
   color: var(--panel-faint);
+}
+
+/* Opción temporal: permitir el cierre en días futuros (solo esta sesión) */
+.awp__future {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--panel-hairline);
+  border-radius: 14px;
+}
+
+.awp__future-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.awp__future-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
+}
+
+.awp__future-hint {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--panel-faint);
+}
+
+.awp__switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.awp__switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-on-surface));
+  opacity: 0.55;
+  transform: translateY(-50%);
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.awp__switch--on {
+  border-color: rgb(var(--v-theme-on-surface));
+  background: rgb(var(--v-theme-on-surface));
+}
+
+.awp__switch--on .awp__switch-knob {
+  background: rgb(var(--v-theme-surface));
+  opacity: 1;
+  transform: translateY(-50%) translateX(19px);
+}
+
+.awp__switch:active {
+  transform: scale(0.97);
 }
 
 .awp__empty-state {
