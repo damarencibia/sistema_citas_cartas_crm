@@ -471,6 +471,7 @@ const waitlistBySlot = computed<Record<string, WaitlistEntry[]>>(() => {
       (e) =>
         (e.status === 'waiting' || e.status === 'notified') &&
         (!e.entry_expires_at || new Date(e.entry_expires_at) > new Date()) &&
+        e.service_id === b.service_id &&
         e.preferred_date === b.date &&
         (e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
           (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
