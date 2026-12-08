@@ -510,19 +510,35 @@ const waitlistCounts = computed<Record<string, number>>(() =>
 const pendingOffersByBooking = computed<Record<string, WaitlistOfferIndicator>>(() => {
   const map: Record<string, WaitlistOfferIndicator> = {};
   const now = Date.now();
+  // Collect all notified entries with valid offers across all bookings
+  let earliestEntry: WaitlistEntry | null = null;
+  let earliestExpires = Infinity;
   for (const [bookingId, entries] of Object.entries(waitlistBySlot.value)) {
-    const offer = entries.find(
-      (entry) =>
+    for (const entry of entries) {
+      if (
         entry.status === 'notified' &&
         !!entry.offer_token &&
         !!entry.offer_expires_at &&
-        new Date(entry.offer_expires_at).getTime() > now,
+        new Date(entry.offer_expires_at).getTime() > now
+      ) {
+        const expires = new Date(entry.offer_expires_at).getTime();
+        if (expires < earliestExpires) {
+          earliestExpires = expires;
+          earliestEntry = entry;
+        }
+      }
+    }
+  }
+  // Only show the indicator for the booking with the soonest-expiring offer
+  if (earliestEntry) {
+    const bookingId = Object.keys(waitlistBySlot.value).find(
+      (bId) => waitlistBySlot.value[bId]?.some((e) => e.id === earliestEntry.id)
     );
-    if (offer) {
+    if (bookingId) {
       map[bookingId] = {
-        waitlist_id: offer.id,
-        customer_name: offer.customer_name,
-        expires_at: offer.offer_expires_at,
+        waitlist_id: earliestEntry.id,
+        customer_name: earliestEntry.customer_name,
+        expires_at: earliestEntry.offer_expires_at,
       };
     }
   }
