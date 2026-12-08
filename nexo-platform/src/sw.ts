@@ -114,6 +114,15 @@ ctx.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
+          // Nunca cachear ni servir como app shell una respuesta de error
+          // (401/5xx transitorio de Vercel durante un deploy): quedaría
+          // envenenando las siguientes cargas. Servir el shell cacheado.
+          if (!response.ok) {
+            return caches
+              .match(appShellUrl)
+              .then((cached) => cached ?? response)
+              .catch(() => response);
+          }
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(appShellUrl, copy)).catch(() => undefined);
           return response;
@@ -126,16 +135,21 @@ ctx.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
-        }
-        return response;
-      });
-    }),
+    caches
+      .match(request)
+      .then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          }
+          return response;
+        });
+      })
+      // Sin este catch, un fallo de red/aborto deja la promesa rechazada
+      // sin capturar ("Uncaught (in promise) TypeError: Failed to fetch").
+      .catch(() => new Response('', { status: 503 })),
   );
 });
 

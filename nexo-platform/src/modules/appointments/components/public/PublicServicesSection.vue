@@ -54,11 +54,11 @@
         </h3>
 
         <div class="public-services__list">
-          <a
+          <router-link
             v-for="svc in group.services"
             :key="svc.id"
             class="service-row"
-            :href="bookingUrl(svc.id)"
+            :to="bookingUrl(svc.id)"
           >
             <span class="service-row__tile" :style="{ backgroundColor: svc.color }">
               <img
@@ -85,7 +85,7 @@
               </span>
               <span class="service-row__cta">Reservar</span>
             </span>
-          </a>
+          </router-link>
         </div>
       </template>
 

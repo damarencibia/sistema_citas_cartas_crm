@@ -33,6 +33,10 @@ function setupPwaUpdates() {
   let reloading = false;
   const reloadOnce = () => {
     if (reloading) return;
+    // No recargar a mitad de una reserva pública: se perdería lo tecleado
+    // (nombre/teléfono) y la recarga es justo la navegación que el SW
+    // intercepta. El bundle nuevo se aplicará en la próxima navegación.
+    if (window.location.pathname.endsWith('/booking')) return;
     reloading = true;
     const last = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) ?? 0);
     if (Date.now() - last < 30_000) return;

@@ -32,7 +32,6 @@ import type {
 const TABLE = 'bookings' as const;
 
 type BookingUpdate = Database['public']['Tables']['bookings']['Update'];
-type BookingInsert = Database['public']['Tables']['bookings']['Insert'];
 
 const VALID_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   pending_approval: ['confirmed', 'cancelled'],
@@ -148,21 +147,8 @@ export const bookingRepository = {
   },
 
   async create(dto: CreateBookingDTO, tenantId: string): Promise<CreateBookingResult> {
-    const { data: serviceData, error: serviceError } = await supabase
-      .from('services')
-      .select('duration_minutes, requires_approval')
-      .eq('id', dto.service_id)
-      .single();
-    if (serviceError) throw serviceError;
-
-    const duration = dto.custom_duration_minutes ?? serviceData.duration_minutes;
-    const endTime = computeEndTime(dto.start_time, duration);
-
-    let initialStatus: BookingStatus;
-    if (serviceData.requires_approval) {
-      initialStatus = 'pending_approval';
-    } else {
-      initialStatus = 'confirmed';
+    if (!dto.employee_id) {
+      throw new Error('La cita requiere un empleado asignado');
     }
 
     let customerId: string | null = null;
@@ -184,36 +170,34 @@ export const bookingRepository = {
       accessToken = upsertedToken;
     }
 
-    if (!dto.employee_id) {
-      throw new Error('La cita requiere un empleado asignado');
-    }
-
-    const insertPayload: BookingInsert = {
-      tenant_id: tenantId,
-      service_id: dto.service_id,
-      employee_id: dto.employee_id,
-      date: dto.date,
-      start_time: dto.start_time,
-      end_time: endTime,
-      customer_id: customerId,
-      customer_name: dto.customer_name ?? null,
-      customer_email: dto.customer_email ?? null,
-      customer_phone: dto.customer_phone ?? null,
-      notes: dto.notes ?? null,
-      source: dto.source ?? 'manual',
-      status: initialStatus,
-      participant_count: dto.participant_count ?? 1,
-      resource_id: dto.resource_id ?? null,
-      custom_duration_minutes: dto.custom_duration_minutes ?? null,
-      whatsapp_consent: dto.whatsapp_consent ?? false,
-    };
-
-    const { data, error } = await supabase.from(TABLE).insert(insertPayload).select().single();
+    // SECURITY DEFINER en BD (20261208120000_public_booking_rpc_returning_fix):
+    // un INSERT con .select() (RETURNING) bajo el rol anon —o con el JWT de
+    // un usuario logueado de OTRO tenant— viola RLS (42501) porque anon no
+    // tiene SELECT en bookings. La RPC inserta y devuelve la fila creada.
+    const { data, error } = await (supabase as any).rpc('create_public_booking', {
+      p_tenant_id: tenantId,
+      p_service_id: dto.service_id,
+      p_employee_id: dto.employee_id,
+      p_date: dto.date,
+      p_start_time: normalizeTime(dto.start_time),
+      p_customer_id: customerId,
+      p_customer_name: dto.customer_name ?? null,
+      p_customer_email: dto.customer_email ?? null,
+      p_customer_phone: dto.customer_phone ?? null,
+      p_notes: dto.notes ?? null,
+      p_source: dto.source ?? 'online',
+      p_participant_count: dto.participant_count ?? 1,
+      p_resource_id: dto.resource_id ?? null,
+      p_custom_duration_minutes: dto.custom_duration_minutes ?? null,
+      p_whatsapp_consent: dto.whatsapp_consent ?? false,
+    });
     if (error) {
+      // Los mensajes de los triggers de BD ya vienen en español y listos
+      // para mostrar (p. ej. doble reserva, servicio que cruza medianoche).
       if (error.message?.includes('check') || error.message?.includes('overlap')) {
         throw new Error('El empleado ya tiene una cita en ese horario.');
       }
-      throw error;
+      throw new Error(error.message ?? 'No pudimos procesar tu solicitud. Intenta de nuevo.');
     }
     return { booking: data as Booking, accessToken };
   },
@@ -740,16 +724,6 @@ export const bookingRepository = {
   },
 
   async joinWaitlist(tenantId: string, dto: CreateWaitlistDTO): Promise<WaitlistEntry> {
-    const { count } = await (supabase as any)
-      .from('waitlist')
-      .select('id', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId)
-      .eq('service_id', dto.service_id)
-      .eq('preferred_date', dto.preferred_date)
-      .eq('status', 'waiting');
-
-    const position = (count ?? 0) + 1;
-
     const preferredTimes = (
       dto.preferred_times?.length
         ? dto.preferred_times
@@ -758,26 +732,23 @@ export const bookingRepository = {
           : []
     ).map(normalizeTime);
 
-    const { data, error } = await (supabase as any)
-      .from('waitlist')
-      .insert({
-        tenant_id: tenantId,
-        service_id: dto.service_id,
-        employee_id: dto.employee_id ?? null,
-        preferred_date: dto.preferred_date,
-        preferred_times: preferredTimes,
-        preferred_time_start: preferredTimes[0] ?? dto.preferred_time_start ?? null,
-        preferred_time_end: dto.preferred_time_end ?? null,
-        customer_name: dto.customer_name,
-        customer_email: dto.customer_email,
-        customer_phone: dto.customer_phone ?? null,
-        position,
-        status: 'waiting',
-        preference: dto.preference ?? 'exact',
-      })
-      .select()
-      .single();
-    if (error) throw error;
+    // Igual que create(): el INSERT con .select() viola RLS para anon
+    // (sin SELECT en waitlist). La RPC calcula la posición bajo lock
+    // por tenant, inserta y devuelve la fila creada.
+    const { data, error } = await (supabase as any).rpc('join_public_waitlist', {
+      p_tenant_id: tenantId,
+      p_service_id: dto.service_id,
+      p_employee_id: dto.employee_id ?? null,
+      p_preferred_date: dto.preferred_date,
+      p_preferred_times: preferredTimes,
+      p_preferred_time_start: preferredTimes[0] ?? dto.preferred_time_start ?? null,
+      p_preferred_time_end: dto.preferred_time_end ?? null,
+      p_customer_name: dto.customer_name,
+      p_customer_email: dto.customer_email,
+      p_customer_phone: dto.customer_phone ?? null,
+      p_preference: dto.preference ?? 'exact',
+    });
+    if (error) throw new Error(error.message ?? 'No pudimos unirte a la lista de espera.');
     return data as unknown as WaitlistEntry;
   },
 

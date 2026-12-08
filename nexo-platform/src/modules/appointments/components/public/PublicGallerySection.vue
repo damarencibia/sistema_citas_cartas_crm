@@ -9,12 +9,12 @@
       </div>
 
       <div class="public-gallery__grid">
-        <a
+        <router-link
           v-for="(svc, i) in services"
           :key="svc.id"
           class="public-gallery__item reveal"
           :class="`reveal-delay-${(i % 3) + 1}`"
-          :href="`/${slug}/booking`"
+          :to="`/${slug}/booking`"
           :aria-label="`Reservar ${svc.name}`"
         >
           <img
@@ -30,7 +30,7 @@
               {{ formatPrice(svc.price, svc.currency) }}
             </span>
           </span>
-        </a>
+        </router-link>
       </div>
     </v-container>
   </section>
