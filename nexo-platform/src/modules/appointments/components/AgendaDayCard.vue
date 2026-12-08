@@ -96,7 +96,7 @@
               role="menuitem"
               :disabled="noshowDisabled"
               :aria-pressed="isNoShow"
-              :aria-label="`Descartar el turno de ${displayName}`"
+              :aria-label="`Marcar como no asistido (bloquea el turno para hoy)`"
               @click.stop="selectNoShow"
             >
               <v-icon size="17" aria-hidden="true">mdi-close</v-icon>
@@ -258,7 +258,9 @@ function cardWidth(): number {
   return rootRef.value?.offsetWidth || 300;
 }
 
-/** Swipe a la derecha: no asistió (cita) / eliminar (extra). */
+/** Swipe a la derecha: marcar no asistido para cierre diario.
+   - Bloquea el turno para este día (no ofrece a la cola automáticamente).
+   - Solo para citas (kind='booking'). */
 function triggerSwipeRight() {
   if (props.locked) return;
   closeMenu();
