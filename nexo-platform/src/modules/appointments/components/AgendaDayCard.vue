@@ -51,8 +51,7 @@
             class="adc__offer"
             :title="`Esperando confirmación de ${pendingOffer.customer_name}`"
           >
-            <v-icon size="13" aria-hidden="true">mdi-clock-alert-outline</v-icon>
-            <span class="adc__offer-text">Esperando</span>
+            <v-icon size="13" aria-hidden="true" color="info">mdi-clock-alert-outline</v-icon>
           </span>
           <span v-if="waitlistCount > 0" class="adc__waitlist">
             <v-icon size="13" aria-hidden="true">mdi-account-clock-outline</v-icon>
