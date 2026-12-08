@@ -31,6 +31,12 @@ function customBrandColor(color: string | null | undefined): string | undefined 
   return LEGACY_BRAND_COLORS.has(color.toUpperCase()) ? undefined : color;
 }
 
+// Petición por slug en vuelo, para deduplicar llamadas concurrentes del
+// mismo slug (layout público + vista). Sin esto, la segunda llamada
+// incrementaba fetchSeq y la primera devolvía el tenant anterior (null en
+// frío), marcando "no encontrado" en visitas anónimas.
+let inflightSlugFetch: { slug: string; promise: Promise<Tenant | null> } | null = null;
+
 export const useTenantStore = defineStore('tenant', {
   state: (): TenantStoreState => ({
     tenant: null,
@@ -106,37 +112,55 @@ export const useTenantStore = defineStore('tenant', {
     },
 
     async fetchTenantBySlug(slug: string) {
-      const seq = ++this.fetchSeq;
-      this.isLoading = true;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15_000);
-      try {
-        const { data } = await supabase
-          .from('tenants')
-          .select('*')
-          .eq('slug', slug)
-          .abortSignal(controller.signal)
-          .maybeSingle();
-        if (seq !== this.fetchSeq) return this.tenant;
-        if (data) {
-          this.tenant = data as unknown as Tenant;
-          applyTenantTheme({
-            primary: customBrandColor(data.primary_color),
-            secondary: customBrandColor(data.secondary_color),
-          });
-        } else if (this.tenant && this.tenant.slug !== slug) {
-          this.clearTenant();
-          return this.tenant;
-        }
-      } catch {
-        if (seq === this.fetchSeq && this.tenant && this.tenant.slug !== slug) {
-          this.clearTenant();
-        }
-      } finally {
-        clearTimeout(timeoutId);
-        if (seq === this.fetchSeq) this.isLoading = false;
+      // Dedupe: si YA hay una petición en vuelo para este slug, compartirla.
+      // El layout público y la vista montan a la vez y ambos piden el tenant;
+      // antes, el guard por secuencia hacía que el primero en terminar
+      // devolviera null ("negocio no encontrado") en frío/sin sesión.
+      if (inflightSlugFetch?.slug === slug) {
+        return inflightSlugFetch.promise;
       }
-      return this.tenant;
+
+      const run = async (): Promise<Tenant | null> => {
+        const seq = ++this.fetchSeq;
+        this.isLoading = true;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15_000);
+        try {
+          const { data } = await supabase
+            .from('tenants')
+            .select('*')
+            .eq('slug', slug)
+            .abortSignal(controller.signal)
+            .maybeSingle();
+          if (seq !== this.fetchSeq) return this.tenant;
+          if (data) {
+            this.tenant = data as unknown as Tenant;
+            applyTenantTheme({
+              primary: customBrandColor(data.primary_color),
+              secondary: customBrandColor(data.secondary_color),
+            });
+          } else if (this.tenant && this.tenant.slug !== slug) {
+            this.clearTenant();
+            return this.tenant;
+          }
+        } catch {
+          if (seq === this.fetchSeq && this.tenant && this.tenant.slug !== slug) {
+            this.clearTenant();
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          if (seq === this.fetchSeq) this.isLoading = false;
+        }
+        return this.tenant;
+      };
+
+      const promise = run();
+      inflightSlugFetch = { slug, promise };
+      try {
+        return await promise;
+      } finally {
+        if (inflightSlugFetch?.promise === promise) inflightSlugFetch = null;
+      }
     },
 
     async updateTenant(payload: Partial<Tenant>) {

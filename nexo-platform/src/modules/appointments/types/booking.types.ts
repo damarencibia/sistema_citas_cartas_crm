@@ -107,6 +107,21 @@ export interface QrCloseResult {
   end_time: string;
 }
 
+/** Respuesta de preview_booking_by_qr: resumen + permiso, sin cerrar nada. */
+export interface QrClosePreview {
+  booking_id: string;
+  can_close: boolean;
+  block_reason: string | null;
+  status: string;
+  already_completed: boolean;
+  customer_name: string;
+  service_name: string;
+  employee_name: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+}
+
 export interface UpdateBookingDTO {
   service_id?: string;
   employee_id?: string;

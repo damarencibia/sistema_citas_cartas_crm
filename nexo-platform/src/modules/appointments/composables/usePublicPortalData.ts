@@ -70,7 +70,9 @@ export function usePublicPortalData() {
     loading.value = true;
     notFound.value = false;
     try {
-      const t = await tenantStore.fetchTenantBySlug(slug);
+      const t =
+        (await tenantStore.fetchTenantBySlug(slug)) ??
+        (tenantStore.tenant?.slug === slug ? tenantStore.tenant : null);
       if (!t) {
         notFound.value = true;
         data.value = null;

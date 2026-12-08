@@ -87,6 +87,103 @@
           </div>
         </template>
 
+        <!-- Confirmación: resumen de la cita antes de cerrar -->
+        <template v-else-if="view === 'confirm' && preview">
+          <div class="qrc__poster qrc__poster--confirm">
+            <span class="qrc__badge qrc__badge--confirm">
+              <v-icon size="42" color="primary" aria-hidden="true">mdi-qrcode-check</v-icon>
+            </span>
+            <h2 class="qrc__poster-title">Confirmar cierre</h2>
+            <p class="qrc__poster-sub">
+              Revisa que el cliente y el especialista coincidan antes de cerrar.
+            </p>
+
+            <dl class="qrc__poster-details">
+              <div class="qrc__poster-row">
+                <dt>Cliente</dt>
+                <dd>{{ preview.customer_name }}</dd>
+              </div>
+              <div class="qrc__poster-row">
+                <dt>Servicio</dt>
+                <dd>{{ preview.service_name }}</dd>
+              </div>
+              <div v-if="preview.employee_name" class="qrc__poster-row">
+                <dt>Con</dt>
+                <dd>{{ preview.employee_name }}</dd>
+              </div>
+              <div class="qrc__poster-row">
+                <dt>Fecha</dt>
+                <dd>{{ previewDateLabel }} · {{ previewTimeLabel }}</dd>
+              </div>
+            </dl>
+
+            <p v-if="errorMsg" class="qrc__code-error" role="alert">
+              <v-icon size="18" aria-hidden="true">mdi-alert-circle</v-icon>
+              <span>{{ errorMsg }}</span>
+            </p>
+          </div>
+
+          <div class="qrc__poster-actions">
+            <v-btn
+              color="primary"
+              variant="flat"
+              size="large"
+              prepend-icon="mdi-check-decagram"
+              :loading="processing"
+              :disabled="processing"
+              @click="confirmClose"
+            >
+              Confirmar cierre
+            </v-btn>
+            <v-btn variant="outlined" size="large" :disabled="processing" @click="scanAnother">
+              Cancelar
+            </v-btn>
+          </div>
+        </template>
+
+        <!-- Bloqueo: el QR no es del especialista que escanea -->
+        <template v-else-if="view === 'blocked'">
+          <div class="qrc__poster qrc__poster--blocked">
+            <span class="qrc__badge qrc__badge--blocked">
+              <v-icon size="42" color="error" aria-hidden="true">mdi-account-cancel-outline</v-icon>
+            </span>
+            <h2 class="qrc__poster-title">No puedes cerrar esta cita</h2>
+            <p class="qrc__poster-sub">{{ blockReason }}</p>
+
+            <dl v-if="preview" class="qrc__poster-details">
+              <div class="qrc__poster-row">
+                <dt>Cliente</dt>
+                <dd>{{ preview.customer_name }}</dd>
+              </div>
+              <div class="qrc__poster-row">
+                <dt>Servicio</dt>
+                <dd>{{ preview.service_name }}</dd>
+              </div>
+              <div v-if="preview.employee_name" class="qrc__poster-row">
+                <dt>Con</dt>
+                <dd>{{ preview.employee_name }}</dd>
+              </div>
+              <div class="qrc__poster-row">
+                <dt>Fecha</dt>
+                <dd>{{ previewDateLabel }} · {{ previewTimeLabel }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="qrc__poster-actions">
+            <v-btn
+              color="primary"
+              variant="flat"
+              size="large"
+              :prepend-icon="mdAndUp ? 'mdi-keyboard-outline' : 'mdi-qrcode-scan'"
+              @click="scanAnother"
+            >
+              {{ mdAndUp ? 'Probar otro código' : 'Escanear otro código' }}
+            </v-btn>
+            <v-btn variant="outlined" size="large" @click="closeDialog">Cerrar</v-btn>
+          </div>
+        </template>
+
         <!-- Escaneo por QR (solo móvil) -->
         <template v-else-if="!mdAndUp">
           <div class="qrc__scan">
@@ -296,7 +393,7 @@ import { useDisplay } from 'vuetify';
 import { useBookingStore } from '../stores/booking.store';
 import { parseQrPayload } from '../utils/qr';
 import { formatDate } from '@/shared/utils/format';
-import type { QrCloseResult } from '../types/booking.types';
+import type { QrClosePreview, QrCloseResult } from '../types/booking.types';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -307,7 +404,7 @@ const emit = defineEmits<{
   closed: [result: QrCloseResult];
 }>();
 
-type ScannerView = 'scan' | 'success' | 'already';
+type ScannerView = 'scan' | 'confirm' | 'blocked' | 'success' | 'already';
 
 interface ZoomRange {
   min: number;
@@ -324,6 +421,12 @@ const { mdAndUp } = useDisplay();
 
 const view = ref<ScannerView>('scan');
 const result = ref<QrCloseResult | null>(null);
+/** Resumen validado antes de cerrar (RPC preview_booking_by_qr). */
+const preview = ref<QrClosePreview | null>(null);
+/** Token leído, pendiente de confirmación. */
+const pendingToken = ref<string | null>(null);
+/** Motivo por el que este usuario no puede cerrar la cita escaneada. */
+const blockReason = ref<string | null>(null);
 const processing = ref(false);
 const errorMsg = ref<string | null>(null);
 const cameraError = ref<string | null>(null);
@@ -375,6 +478,8 @@ let scanStartedAt = 0;
 
 const resultDateLabel = computed(() => (result.value?.date ? formatDate(result.value.date) : ''));
 const resultTimeLabel = computed(() => result.value?.start_time?.slice(0, 5) ?? '');
+const previewDateLabel = computed(() => (preview.value?.date ? formatDate(preview.value.date) : ''));
+const previewTimeLabel = computed(() => preview.value?.start_time?.slice(0, 5) ?? '');
 
 /** Lentes disponibles: el más amplio que reporte la cámara + presets en rango. */
 const zoomOptions = computed<number[]>(() => {
@@ -497,6 +602,9 @@ function closeDialog() {
 function resetState() {
   view.value = 'scan';
   result.value = null;
+  preview.value = null;
+  pendingToken.value = null;
+  blockReason.value = null;
   processing.value = false;
   errorMsg.value = null;
   cameraError.value = null;
@@ -718,6 +826,50 @@ async function handleToken(token: string) {
   stopDecodeLoop();
 
   try {
+    // La RPC de vista previa valida negocio/asignación/estado/fecha sin
+    // mutar nada: una cita ajena se bloquea antes de cualquier cambio.
+    const p = await bookingStore.previewBookingByQr(token);
+    preview.value = p;
+    pendingToken.value = token;
+
+    if (p.already_completed) {
+      result.value = previewToResult(p);
+      view.value = 'already';
+      stopCamera();
+      emit('closed', result.value);
+      return;
+    }
+
+    if (!p.can_close) {
+      blockReason.value =
+        p.block_reason ?? 'Esta cita no puede cerrarse desde este dispositivo.';
+      view.value = 'blocked';
+      stopCamera();
+      return;
+    }
+
+    // Cita válida y asignada a este especialista: pedir confirmación.
+    view.value = 'confirm';
+    stopCamera();
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : 'No se pudo validar la cita.';
+  } finally {
+    processing.value = false;
+    // Si la validación falló (red, token inválido…), la cámara sigue
+    // abierta: reanudamos la lectura para poder reintentar sin reiniciar.
+    if (view.value === 'scan' && cameraActive.value) {
+      restartDecodeLoop();
+    }
+  }
+}
+
+/** Cierra la cita tras la confirmación del especialista. */
+async function confirmClose() {
+  const token = pendingToken.value;
+  if (!token || processing.value) return;
+  processing.value = true;
+  errorMsg.value = null;
+  try {
     const res = await bookingStore.completeBookingByQr(token);
     result.value = res;
     view.value = res.already_completed ? 'already' : 'success';
@@ -727,12 +879,21 @@ async function handleToken(token: string) {
     errorMsg.value = e instanceof Error ? e.message : 'No se pudo cerrar la cita.';
   } finally {
     processing.value = false;
-    // Si la cita no se pudo cerrar (red, token inválido…), la cámara sigue
-    // abierta: reanudamos la lectura para poder reintentar sin reiniciar.
-    if (view.value === 'scan' && cameraActive.value) {
-      restartDecodeLoop();
-    }
   }
+}
+
+function previewToResult(p: QrClosePreview): QrCloseResult {
+  return {
+    booking_id: p.booking_id,
+    status: p.status,
+    already_completed: p.already_completed,
+    customer_name: p.customer_name,
+    service_name: p.service_name,
+    employee_name: p.employee_name,
+    date: p.date,
+    start_time: p.start_time,
+    end_time: p.end_time,
+  };
 }
 
 function restartDecodeLoop() {
@@ -1325,6 +1486,18 @@ onUnmounted(() => {
   background: rgb(var(--v-theme-warning), 0.16);
   border: 2px solid rgb(var(--v-theme-warning), 0.45);
   box-shadow: 0 0 0 8px rgb(var(--v-theme-warning), 0.07);
+}
+
+.qrc__badge--confirm {
+  background: rgb(var(--v-theme-primary), 0.12);
+  border: 2px solid rgb(var(--v-theme-primary), 0.4);
+  box-shadow: 0 0 0 8px rgb(var(--v-theme-primary), 0.06);
+}
+
+.qrc__badge--blocked {
+  background: rgb(var(--v-theme-error), 0.12);
+  border: 2px solid rgb(var(--v-theme-error), 0.4);
+  box-shadow: 0 0 0 8px rgb(var(--v-theme-error), 0.06);
 }
 
 @keyframes qrc-pop {

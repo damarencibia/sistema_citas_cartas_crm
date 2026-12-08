@@ -27,6 +27,7 @@ import type {
   BookingStatus,
   BookingStatusLog,
   QrCloseResult,
+  QrClosePreview,
 } from '../types/booking.types';
 
 const TABLE = 'bookings' as const;
@@ -367,6 +368,36 @@ export const bookingRepository = {
     }
     void cacheBookings([data as Booking]);
     return data as Booking;
+  },
+
+  /**
+   * Valida el QR antes de cerrar (sin mutar nada): devuelve el resumen de la
+   * cita y si el usuario actual es el especialista asignado. Permite mostrar
+   * una confirmación y bloquear QR de citas ajenas antes de cualquier cambio.
+   */
+  async previewByQr(qrToken: string): Promise<QrClosePreview> {
+    // RPC nueva: aún no está en los tipos generados de Supabase.
+    const { data, error } = await (supabase as any).rpc('preview_booking_by_qr', {
+      p_qr_token: qrToken,
+    });
+    if (error) throw error;
+    const row = data?.[0];
+    if (!row) {
+      throw new Error('Código QR no válido');
+    }
+    return {
+      booking_id: row.booking_id,
+      can_close: row.can_close,
+      block_reason: row.block_reason,
+      status: row.status,
+      already_completed: row.already_completed,
+      customer_name: row.customer_name,
+      service_name: row.service_name,
+      employee_name: row.employee_name,
+      date: row.date,
+      start_time: row.start_time,
+      end_time: row.end_time,
+    } satisfies QrClosePreview;
   },
 
   /**

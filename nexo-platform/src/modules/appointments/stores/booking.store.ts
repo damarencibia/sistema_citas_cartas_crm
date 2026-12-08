@@ -17,6 +17,7 @@ import type {
   RecurringInstance,
   CustomerBookingSummary,
   QrCloseResult,
+  QrClosePreview,
 } from '../types/booking.types';
 
 interface BookingStoreState {
@@ -156,6 +157,14 @@ export const useBookingStore = defineStore('appointments/bookings', {
       }
 
       return updated;
+    },
+
+    /**
+     * Valida el QR y devuelve el resumen antes de cerrar. No muta nada:
+     * el cierre real lo hace `completeBookingByQr` tras la confirmación.
+     */
+    async previewBookingByQr(qrToken: string): Promise<QrClosePreview> {
+      return bookingRepository.previewByQr(qrToken);
     },
 
     /**
