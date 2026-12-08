@@ -104,6 +104,7 @@
         :employee-id="filters.employee_id"
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
+        :pending-offers="pendingOffersByBooking"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
@@ -112,6 +113,7 @@
         @scan-qr="showQrScanner = true"
         @close-booking="onPanelCloseBooking"
         @no-show-booking="onPanelNoShowBooking"
+        @unmark-booking="onUnmarkBooking"
         @remove-extra="onPanelRemoveExtra"
         @extras-changed="loadDayExtras"
         @close-day="onPanelCloseDay"
@@ -135,10 +137,17 @@
         :booking="selectedBooking"
         :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
         :tenant-name="tenantStore.tenant?.name"
+        :tenant-slug="tenantStore.tenant?.slug"
         show-actions
         @close="closeDetail()"
         @cancel-turn="onCancelTurn"
         @waitlist-remove="onWaitlistCancel"
+        @waitlist-assign="onWaitlistAssign"
+        @offer-slot="onOfferSlot"
+        @assign-first="onAssignFirst"
+        @cancel-offer="onCancelOffer"
+        @rotate-offer="onRotateOffer"
+        @reopen-booking="onReopenSelected"
       />
 
       <DetailDialog
@@ -181,6 +190,7 @@
         :employee-id="filters.employee_id"
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
+        :pending-offers="pendingOffersByBooking"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
@@ -189,6 +199,7 @@
         @scan-qr="showQrScanner = true"
         @close-booking="onPanelCloseBooking"
         @no-show-booking="onPanelNoShowBooking"
+        @unmark-booking="onUnmarkBooking"
         @remove-extra="onPanelRemoveExtra"
         @extras-changed="loadDayExtras"
         @close-day="onPanelCloseDay"
@@ -203,10 +214,17 @@
         :booking="selectedBooking"
         :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
         :tenant-name="tenantStore.tenant?.name"
+        :tenant-slug="tenantStore.tenant?.slug"
         show-actions
         @close="closeDetail()"
         @cancel-turn="onCancelTurn"
         @waitlist-remove="onWaitlistCancel"
+        @waitlist-assign="onWaitlistAssign"
+        @offer-slot="onOfferSlot"
+        @assign-first="onAssignFirst"
+        @cancel-offer="onCancelOffer"
+        @rotate-offer="onRotateOffer"
+        @reopen-booking="onReopenSelected"
       />
 
       <!-- Cierre del día: pantalla completa, shell editorial compartido -->
@@ -238,6 +256,13 @@
       </DetailDialog>
     </template>
 
+    <DiscardBookingDialog
+      v-model="discardOpen"
+      :booking="discardBooking"
+      :tenant-slug="tenantStore.tenant?.slug"
+      @resolved="onDiscardResolved"
+    />
+
     <QrCloseDialog v-model="showQrScanner" @closed="onQrClosed" />
   </div>
 </template>
@@ -253,6 +278,7 @@ import { useEmployeeStore } from '../stores/employee.store';
 import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
 import DailyClosureDialog from '../components/DailyClosureDialog.vue';
+import DiscardBookingDialog from '../components/DiscardBookingDialog.vue';
 import QrCloseDialog from '../components/QrCloseDialog.vue';
 import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
 import BinarySwitch from '@/shared/components/BinarySwitch.vue';
@@ -273,9 +299,11 @@ import { useOwnEmployee } from '../composables/useOwnEmployee';
 import type {
   Booking,
   WaitlistEntry,
+  WaitlistOfferIndicator,
   DailyExtra,
   BlockedSlot,
   QrCloseResult,
+  NoShowResolution,
 } from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
 
@@ -302,6 +330,8 @@ const dayDialogOpen = ref(false);
 const showDetail = ref(false);
 const showClosure = ref(false);
 const showQrScanner = ref(false);
+const discardOpen = ref(false);
+const discardBooking = ref<Booking | null>(null);
 // Apertura del escáner desde el dock móvil (AppSidebar) vía ui.store.
 watch(
   () => uiStore.qrScannerOpen,
@@ -311,6 +341,9 @@ watch(
 );
 watch(showQrScanner, (open) => {
   if (!open && uiStore.qrScannerOpen) uiStore.setQrScannerOpen(false);
+});
+watch(discardOpen, (open) => {
+  if (!open) discardBooking.value = null;
 });
 const dayClosed = ref(false);
 /** Opción temporal (interruptor del panel): permite cerrar días futuros en esta sesión */
@@ -471,6 +504,29 @@ const waitlistCounts = computed<Record<string, number>>(() =>
     Object.entries(waitlistBySlot.value).map(([id, entries]) => [id, entries.length]),
   ),
 );
+
+/** Ofertas enviadas y aún vigentes, por id de cita. */
+const pendingOffersByBooking = computed<Record<string, WaitlistOfferIndicator>>(() => {
+  const map: Record<string, WaitlistOfferIndicator> = {};
+  const now = Date.now();
+  for (const [bookingId, entries] of Object.entries(waitlistBySlot.value)) {
+    const offer = entries.find(
+      (entry) =>
+        entry.status === 'notified' &&
+        !!entry.offer_token &&
+        !!entry.offer_expires_at &&
+        new Date(entry.offer_expires_at).getTime() > now,
+    );
+    if (offer) {
+      map[bookingId] = {
+        waitlist_id: offer.id,
+        customer_name: offer.customer_name,
+        expires_at: offer.offer_expires_at,
+      };
+    }
+  }
+  return map;
+});
 
 async function loadDayBlocks() {
   if (!tenantId.value || !filters.employee_id || !filters.date) {
@@ -789,6 +845,13 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
   const booking = selectedBooking.value;
   if (!booking) return;
   try {
+    // Si había una oferta pendiente, se cancela para no dejar un hold huérfano.
+    const pending = (waitlistBySlot.value[booking.id] ?? []).find(
+      (entry) => entry.status === 'notified' && !!entry.offer_token,
+    );
+    if (pending) {
+      await bookingStore.cancelWaitlistOffer(pending.id);
+    }
     await bookingStore.updateStatus(booking.id, 'cancelled', data.reason || undefined, 'employee');
     if (data.keepBlocked && booking.employee_id) {
       await blockedSlotsRepository.create({
@@ -826,11 +889,16 @@ async function onReleaseBlock(block: BlockedSlot) {
 // Waitlist handlers
 async function onWaitlistCancel(entry: WaitlistEntry) {
   try {
-    await bookingStore.cancelWaitlistEntry(entry.id);
-    await bookingStore.fetchWaitlist();
-    notification.success('Entrada de waitlist cancelada');
+    if (entry.status === 'notified') {
+      await bookingStore.cancelWaitlistOffer(entry.id);
+      notification.success('Oferta cancelada; el turno quedó disponible');
+    } else {
+      await bookingStore.cancelWaitlistEntry(entry.id);
+      notification.success('Entrada de lista de espera cancelada');
+    }
+    await refreshAfterSlotChange();
   } catch {
-    notification.error('Error al cancelar waitlist');
+    notification.error('Error al cancelar la lista de espera');
   }
 }
 
@@ -850,9 +918,15 @@ async function onQrClosed(result: QrCloseResult) {
 // Daily closure handlers
 async function onMarkAttended(booking: Booking) {
   try {
+    // Si estaba descartada, primero se reabre para liberar oferta/bloqueo.
+    if (booking.status === 'no_show') {
+      await bookingStore.reopenBooking(booking.id);
+    }
     await bookingStore.updateStatus(booking.id, 'completed');
     notification.success(`${booking.customer_name || 'Cliente'} marcado como asistido`);
     await refreshBookings();
+    await bookingStore.fetchWaitlist();
+    await loadDayBlocks();
     closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
@@ -864,10 +938,113 @@ async function onMarkNoShow(booking: Booking) {
     await bookingStore.updateStatus(booking.id, 'no_show');
     notification.success(`${booking.customer_name || 'Cliente'} marcado como no asistido`);
     await refreshBookings();
+    await bookingStore.fetchWaitlist();
     closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
   }
+}
+
+async function onUnmarkBooking(booking: Booking) {
+  try {
+    if (booking.status === 'no_show' || booking.status === 'completed') {
+      const updated = await bookingStore.reopenBooking(booking.id);
+      if (selectedBooking.value?.id === booking.id) selectedBooking.value = updated;
+    } else {
+      const updated = await bookingStore.updateStatus(booking.id, 'confirmed');
+      if (selectedBooking.value?.id === booking.id) selectedBooking.value = updated;
+    }
+    notification.success('Cita desmarcada');
+    await refreshAfterSlotChange();
+    closurePanelRef.value?.loadExtras();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos desmarcar la cita');
+  }
+}
+
+async function refreshAfterSlotChange() {
+  await refreshBookings();
+  await bookingStore.fetchWaitlist();
+  await loadMonthData();
+  await loadDayBlocks();
+  if (selectedBooking.value) {
+    const fresh = bookingStore.bookings.find((b) => b.id === selectedBooking.value?.id);
+    if (fresh) selectedBooking.value = fresh;
+  }
+}
+
+function onDiscardResolved(_result: NoShowResolution) {
+  void refreshAfterSlotChange();
+}
+
+async function onOfferSlot() {
+  const booking = selectedBooking.value;
+  if (!booking) return;
+  try {
+    const result = await bookingStore.resolveNoShow(booking.id, 'offer');
+    notification.success(
+      `Link generado para ${result.customer_name || 'el primero en la cola'}`,
+    );
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos generar el link');
+  }
+}
+
+async function onAssignFirst() {
+  const booking = selectedBooking.value;
+  if (!booking) return;
+  try {
+    await bookingStore.assignWaitlistToBooking(booking.id);
+    notification.success('Turno asignado al primero en la cola');
+    closeDetail();
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos asignar el turno');
+  }
+}
+
+async function onWaitlistAssign(entry: WaitlistEntry) {
+  const booking = selectedBooking.value;
+  if (!booking) return;
+  try {
+    await bookingStore.assignWaitlistToBooking(booking.id, entry.id);
+    notification.success(`Turno asignado a ${entry.customer_name}`);
+    closeDetail();
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos asignar el turno');
+  }
+}
+
+async function onCancelOffer(entry: WaitlistEntry) {
+  try {
+    await bookingStore.cancelWaitlistOffer(entry.id);
+    notification.success('Oferta cancelada; el turno quedó disponible');
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos cancelar la oferta');
+  }
+}
+
+async function onRotateOffer(entry: WaitlistEntry) {
+  if (!entry.offer_token) return;
+  try {
+    const result = await bookingStore.declineWaitlistOffer(entry.offer_token);
+    if (result.error) throw new Error(result.error);
+    notification.success(
+      result.rotated
+        ? `Oferta pasada a ${result.next_customer_name || 'la siguiente persona'}`
+        : 'No hay más personas en la cola; el turno quedó disponible',
+    );
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos rotar la oferta');
+  }
+}
+
+async function onReopenSelected() {
+  if (selectedBooking.value) await onUnmarkBooking(selectedBooking.value);
 }
 
 async function onCancelSelection(booking: Booking) {
@@ -910,9 +1087,9 @@ async function onPanelCloseBooking(booking: Booking) {
   await loadMonthData();
 }
 
-async function onPanelNoShowBooking(booking: Booking) {
-  await onMarkNoShow(booking);
-  await loadMonthData();
+function onPanelNoShowBooking(booking: Booking) {
+  discardBooking.value = booking;
+  discardOpen.value = true;
 }
 
 async function onPanelRemoveExtra(extra: DailyExtra) {

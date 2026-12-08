@@ -36,18 +36,33 @@
       }}</span>
     </div>
 
-    <p v-if="hasWaitlist" class="bqp__hint">
-      {{ queueCount === 1 ? 'Solicita' : 'Solicitan' }} este horario.
-      {{ queueCount === 1 ? 'Puedes contactarlo' : 'Puedes contactarlos' }} desde cada fila.
-    </p>
+    <div v-if="hasWaitlist" class="bqp__intro">
+      <p class="bqp__hint">
+        {{ queueCount === 1 ? 'Solicita' : 'Solicitan' }} este horario.
+        {{ queueCount === 1 ? 'Puedes contactarlo' : 'Puedes contactarlos' }} desde cada fila.
+      </p>
+      <v-btn
+        v-if="allowAssign && firstWaiting && !hasPendingOffer"
+        size="small"
+        variant="tonal"
+        color="success"
+        prepend-icon="mdi-account-check-outline"
+        :loading="assigning"
+        @click="assignFirst"
+      >
+        Asignar al primero
+      </v-btn>
+    </div>
 
     <WaitlistQueueList
       v-if="hasWaitlist"
       :entries="waitlistEntries ?? []"
       :slot-label="slotLabel"
       :tenant-name="tenantName"
+      :show-assign="allowAssign && !hasPendingOffer"
       hide-header
       @remove="emit('waitlistRemove', $event)"
+      @assign="assign"
     />
 
     <div v-else class="bqp__empty">
@@ -63,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import WaitlistQueueList from '../WaitlistQueueList.vue';
 import { formatDate } from '@/shared/utils/format';
 import type { Booking, WaitlistEntry } from '../../types/booking.types';
@@ -72,14 +87,49 @@ const props = defineProps<{
   booking: Booking;
   waitlistEntries?: WaitlistEntry[];
   tenantName?: string;
+  /** La cita fue descartada: se puede asignar el turno desde la cola. */
+  allowAssign?: boolean;
 }>();
 
 const emit = defineEmits<{
   waitlistRemove: [entry: WaitlistEntry];
+  waitlistAssign: [entry: WaitlistEntry];
 }>();
+
+const assigning = ref(false);
 
 const queueCount = computed(() => props.waitlistEntries?.length ?? 0);
 const hasWaitlist = computed(() => queueCount.value > 0);
+const firstWaiting = computed(
+  () => props.waitlistEntries?.find((entry) => entry.status === 'waiting') ?? null,
+);
+const hasPendingOffer = computed(
+  () =>
+    props.waitlistEntries?.some(
+      (entry) =>
+        entry.status === 'notified' &&
+        !!entry.offer_token &&
+        !!entry.offer_expires_at &&
+        new Date(entry.offer_expires_at).getTime() > Date.now(),
+    ) ?? false,
+);
+
+function assign(entry: WaitlistEntry) {
+  if (assigning.value) return;
+  assigning.value = true;
+  try {
+    emit('waitlistAssign', entry);
+  } finally {
+    // El padre refresca la ficha; evitamos dobles clics inmediatos.
+    setTimeout(() => {
+      assigning.value = false;
+    }, 600);
+  }
+}
+
+function assignFirst() {
+  if (firstWaiting.value) assign(firstWaiting.value);
+}
 
 const slotFecha = computed(() => (props.booking.date ? formatDate(props.booking.date) : ''));
 const slotHora = computed(() => props.booking.start_time?.slice(0, 5) ?? '');
@@ -214,6 +264,14 @@ const serviceColorValue = computed(
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   color: rgb(var(--v-theme-on-surface), 0.18);
+}
+
+.bqp__intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .bqp__hint {

@@ -50,6 +50,20 @@
 
     <div class="bdo__layout">
       <div class="bdo__main">
+        <WaitlistOfferCard
+          v-if="showActions"
+          :booking="booking"
+          :offer="pendingOffer"
+          :tenant-slug="tenantSlug"
+          :queue-count="queueCount"
+          :can-manage="canUpdate"
+          @offer-slot="emit('offerSlot')"
+          @assign-first="emit('assignFirst')"
+          @cancel-offer="emit('cancelOffer', $event)"
+          @rotate-offer="emit('rotateOffer', $event)"
+          @reopen="emit('reopenBooking')"
+        />
+
         <section class="bdo__section" aria-labelledby="booking-detail-appointment">
           <span id="booking-detail-appointment" class="bdo__kicker">Cita</span>
           <div class="bdo__rows">
@@ -192,15 +206,25 @@ import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { formatCurrency, formatDate, formatTime } from '@/shared/utils/format';
 import BookingCancelPanel from './BookingCancelPanel.vue';
 import BookingQrDialog from '../BookingQrDialog.vue';
-import type { Booking } from '../../types/booking.types';
+import WaitlistOfferCard from './WaitlistOfferCard.vue';
+import type { Booking, WaitlistEntry } from '../../types/booking.types';
 
 const props = defineProps<{
   booking: Booking;
   showActions?: boolean;
+  /** Oferta enviada y pendiente de confirmación del cliente. */
+  pendingOffer?: WaitlistEntry | null;
+  tenantSlug?: string;
+  queueCount?: number;
 }>();
 
 const emit = defineEmits<{
   cancelTurn: [data: { keepBlocked: boolean; reason: string }];
+  offerSlot: [];
+  assignFirst: [];
+  cancelOffer: [entry: WaitlistEntry];
+  rotateOffer: [entry: WaitlistEntry];
+  reopenBooking: [];
 }>();
 
 const authStore = useAuthStore();

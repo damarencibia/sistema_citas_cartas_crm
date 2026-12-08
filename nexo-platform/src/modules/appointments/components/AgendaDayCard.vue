@@ -26,7 +26,7 @@
     >
       <v-icon v-if="kind === 'booking'" size="18">mdi-close</v-icon>
       <v-icon v-else size="18">mdi-trash-can-outline</v-icon>
-      <span>{{ kind === 'booking' ? 'No asistió' : 'Eliminar' }}</span>
+      <span>{{ kind === 'booking' ? 'Descartar' : 'Eliminar' }}</span>
     </div>
     <div
       v-if="kind === 'booking' && canAttend"
@@ -35,7 +35,7 @@
       aria-hidden="true"
     >
       <v-icon size="18">mdi-check</v-icon>
-      <span>Asistió</span>
+      <span>Confirmar</span>
     </div>
     <div class="adc__card" :style="{ transform: `translateX(${offsetX}px)` }">
       <div class="adc__row">
@@ -46,6 +46,14 @@
         </span>
 
         <span class="adc__marks">
+          <span
+            v-if="pendingOffer"
+            class="adc__offer"
+            :title="`Esperando confirmación de ${pendingOffer.customer_name}`"
+          >
+            <v-icon size="13" aria-hidden="true">mdi-clock-alert-outline</v-icon>
+            <span class="adc__offer-text">Esperando</span>
+          </span>
           <span v-if="waitlistCount > 0" class="adc__waitlist">
             <v-icon size="13" aria-hidden="true">mdi-account-clock-outline</v-icon>
             {{ waitlistCount }}
@@ -61,56 +69,75 @@
       </div>
 
       <!-- Drawer interno: al tocar la tarjeta se desliza desde la derecha
-           dentro de ella con asistió / no asistió / detalle. -->
+           dentro de ella con Confirmar / Descartar / Desmarcar / Ficha. -->
       <div class="adc__drawer" role="menu">
-        <template v-if="kind === 'booking'">
+        <p v-if="kind === 'booking' && pendingOffer" class="adc__drawer-offer">
+          <v-icon size="14" aria-hidden="true">mdi-clock-alert-outline</v-icon>
+          <span class="adc__drawer-offer-text">
+            Esperando confirmación de {{ pendingOffer.customer_name }}
+          </span>
+        </p>
+        <div class="adc__drawer-actions">
+          <template v-if="kind === 'booking'">
+            <button
+              type="button"
+              class="adc__drawer-btn adc__drawer-btn--attend"
+              role="menuitem"
+              :disabled="attendDisabled"
+              :aria-pressed="isCompleted"
+              :aria-label="`Confirmar asistencia de ${displayName}`"
+              @click.stop="selectAttend"
+            >
+              <v-icon size="17" aria-hidden="true">mdi-check</v-icon>
+              <span>Confirmar</span>
+            </button>
+            <button
+              type="button"
+              class="adc__drawer-btn adc__drawer-btn--noshow"
+              role="menuitem"
+              :disabled="noshowDisabled"
+              :aria-pressed="isNoShow"
+              :aria-label="`Descartar el turno de ${displayName}`"
+              @click.stop="selectNoShow"
+            >
+              <v-icon size="17" aria-hidden="true">mdi-close</v-icon>
+              <span>Descartar</span>
+            </button>
+            <button
+              type="button"
+              class="adc__drawer-btn adc__drawer-btn--unmark"
+              role="menuitem"
+              :disabled="unmarkDisabled"
+              :aria-label="`Desmarcar la cita de ${displayName}`"
+              @click.stop="selectUnmark"
+            >
+              <v-icon size="17" aria-hidden="true">mdi-undo-variant</v-icon>
+              <span>Desmarcar</span>
+            </button>
+            <button
+              type="button"
+              class="adc__drawer-btn adc__drawer-btn--detail"
+              role="menuitem"
+              :aria-label="`Ver ficha de ${displayName}`"
+              @click.stop="selectDetail"
+            >
+              <v-icon size="17" aria-hidden="true">mdi-open-in-new</v-icon>
+              <span>Ficha</span>
+            </button>
+          </template>
           <button
+            v-else
             type="button"
-            class="adc__drawer-btn adc__drawer-btn--attend"
+            class="adc__drawer-btn adc__drawer-btn--remove"
             role="menuitem"
-            :disabled="attendDisabled"
-            :aria-pressed="isCompleted"
-            :aria-label="`Marcar asistencia de ${displayName}`"
-            @click.stop="selectAttend"
+            :disabled="locked"
+            :aria-label="`Eliminar extra de ${displayName}`"
+            @click.stop="selectRemove"
           >
-            <v-icon size="17" aria-hidden="true">mdi-check</v-icon>
-            <span>Asistió</span>
+            <v-icon size="17" aria-hidden="true">mdi-trash-can-outline</v-icon>
+            <span>Eliminar</span>
           </button>
-          <button
-            type="button"
-            class="adc__drawer-btn adc__drawer-btn--noshow"
-            role="menuitem"
-            :disabled="noshowDisabled"
-            :aria-pressed="isNoShow"
-            :aria-label="`Marcar que ${displayName} no asistió`"
-            @click.stop="selectNoShow"
-          >
-            <v-icon size="17" aria-hidden="true">mdi-close</v-icon>
-            <span>No asistió</span>
-          </button>
-          <button
-            type="button"
-            class="adc__drawer-btn adc__drawer-btn--detail"
-            role="menuitem"
-            :aria-label="`Ver detalle de ${displayName}`"
-            @click.stop="selectDetail"
-          >
-            <v-icon size="17" aria-hidden="true">mdi-open-in-new</v-icon>
-            <span>Detalle</span>
-          </button>
-        </template>
-        <button
-          v-else
-          type="button"
-          class="adc__drawer-btn adc__drawer-btn--remove"
-          role="menuitem"
-          :disabled="locked"
-          :aria-label="`Eliminar extra de ${displayName}`"
-          @click.stop="selectRemove"
-        >
-          <v-icon size="17" aria-hidden="true">mdi-trash-can-outline</v-icon>
-          <span>Eliminar</span>
-        </button>
+        </div>
       </div>
     </div>
   </div>
@@ -118,14 +145,14 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import type { Booking, DailyExtra } from '../types/booking.types';
+import type { Booking, DailyExtra, WaitlistOfferIndicator } from '../types/booking.types';
 
 /**
  * Tarjeta de un ítem del día (cita o extra sin reserva).
- * Gestión binaria asistió / no asistió:
- * - Móvil: swipe ← asistió · swipe → no asistió (toque = detalle).
+ * Gestión rápida:
+ * - Móvil: swipe ← Confirmar · swipe → Descartar (toque = drawer).
  *   En extras (ya presentes) solo swipe → eliminar.
- * - Toque/clic: drawer interno deslizable con asistió / no asistió / detalle.
+ * - Toque/clic: drawer interno con Confirmar / Descartar / Desmarcar / Ficha.
  */
 const props = withDefaults(
   defineProps<{
@@ -133,16 +160,19 @@ const props = withDefaults(
     booking?: Booking | null;
     extra?: DailyExtra | null;
     waitlistCount?: number;
+    /** Oferta enviada: se espera que el cliente confirme por el link. */
+    pendingOffer?: WaitlistOfferIndicator | null;
     /** Día cerrado o futuro: sin gestos ni acciones rápidas. */
     locked?: boolean;
   }>(),
-  { booking: null, extra: null, waitlistCount: 0, locked: false },
+  { booking: null, extra: null, waitlistCount: 0, pendingOffer: null, locked: false },
 );
 
 const emit = defineEmits<{
   open: [booking: Booking];
   closeBooking: [booking: Booking];
   noShowBooking: [booking: Booking];
+  unmarkBooking: [booking: Booking];
   removeExtra: [extra: DailyExtra];
 }>();
 
@@ -176,8 +206,16 @@ const canNoShow = computed(
     ['confirmed', 'in_progress', 'completed'].includes(props.booking?.status ?? ''),
 );
 
+/** Desmarcar: corrige una asistencia o un no-show, o aprueba una cita pendiente. */
+const canUnmark = computed(
+  () =>
+    props.kind === 'booking' &&
+    ['completed', 'no_show', 'pending_approval'].includes(props.booking?.status ?? ''),
+);
+
 const attendDisabled = computed(() => props.locked || isCompleted.value || !canAttend.value);
 const noshowDisabled = computed(() => props.locked || isNoShow.value || !canNoShow.value);
+const unmarkDisabled = computed(() => props.locked || !canUnmark.value);
 
 const timeLabel = computed(() => {
   if (props.kind === 'extra' && props.extra) {
@@ -203,8 +241,9 @@ const serviceName = computed(() =>
 
 const ariaLabel = computed(() => {
   let label = `${displayName.value}, ${serviceName.value}, ${timeLabel.value}`;
-  if (isCompleted.value) label += ', asistió';
-  if (isNoShow.value) label += ', no asistió';
+  if (isCompleted.value) label += ', confirmada';
+  if (isNoShow.value) label += ', descartada';
+  if (props.pendingOffer) label += `, esperando confirmación de ${props.pendingOffer.customer_name}`;
   if (props.waitlistCount > 0) label += `, ${props.waitlistCount} en lista de espera`;
   return label;
 });
@@ -329,6 +368,12 @@ function selectNoShow() {
   if (noshowDisabled.value || !props.booking) return;
   closeMenu();
   emit('noShowBooking', props.booking);
+}
+
+function selectUnmark() {
+  if (unmarkDisabled.value || !props.booking) return;
+  closeMenu();
+  emit('unmarkBooking', props.booking);
 }
 
 function selectDetail() {
@@ -535,6 +580,28 @@ function onKeydown(e: KeyboardEvent) {
   font-variant-numeric: tabular-nums;
 }
 
+.adc__offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--v-theme-info), 0.5);
+  background: rgb(var(--v-theme-info), 0.12);
+  color: color-mix(in srgb, rgb(var(--v-theme-info)) 72%, white);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .adc__offer-text {
+    display: none;
+  }
+}
+
 .adc__badge-extra {
   padding: 2px 7px;
   border-radius: 999px;
@@ -571,6 +638,7 @@ function onKeydown(e: KeyboardEvent) {
   inset: 0;
   z-index: 3;
   display: flex;
+  flex-direction: column;
   gap: 4px;
   padding: 5px;
   border-radius: 16px;
@@ -600,6 +668,36 @@ function onKeydown(e: KeyboardEvent) {
   transition:
     transform 0.22s cubic-bezier(0.2, 0.8, 0.25, 1),
     visibility 0s;
+}
+
+.adc__drawer-actions {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-height: 0;
+}
+
+.adc__drawer-offer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgb(var(--v-theme-info), 0.14);
+  color: color-mix(in srgb, rgb(var(--v-theme-info)) 68%, white);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.adc__drawer-offer-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .adc__drawer-btn {
@@ -647,6 +745,14 @@ function onKeydown(e: KeyboardEvent) {
 .adc__drawer-btn--noshow:hover:not(:disabled),
 .adc__drawer-btn--remove:hover:not(:disabled) {
   background: rgb(var(--v-theme-error), 0.22);
+}
+
+.adc__drawer-btn--unmark {
+  color: color-mix(in srgb, rgb(var(--v-theme-warning)) 65%, white);
+}
+
+.adc__drawer-btn--unmark:hover:not(:disabled) {
+  background: rgb(var(--v-theme-warning), 0.2);
 }
 
 .adc__drawer-btn--detail {

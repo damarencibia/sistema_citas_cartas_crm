@@ -18,6 +18,10 @@ import type {
   CustomerBookingSummary,
   QrCloseResult,
   QrClosePreview,
+  NoShowAction,
+  NoShowOptions,
+  NoShowResolution,
+  WaitlistOfferContact,
 } from '../types/booking.types';
 
 interface BookingStoreState {
@@ -319,16 +323,69 @@ export const useBookingStore = defineStore('appointments/bookings', {
       this.waitlist = this.waitlist.filter((w) => w.id !== id);
     },
 
-    async getWaitlistEntryByToken(token: string) {
-      return bookingRepository.getWaitlistEntryByToken(token);
+    async getWaitlistOfferByToken(token: string) {
+      return bookingRepository.getWaitlistOfferByToken(token);
     },
 
-    async acceptWaitlistOffer(token: string) {
-      return bookingRepository.acceptWaitlistOffer(token);
+    async acceptWaitlistOffer(token: string, contact?: WaitlistOfferContact) {
+      return bookingRepository.acceptWaitlistOffer(token, contact);
     },
 
     async declineWaitlistOffer(token: string) {
       return bookingRepository.declineWaitlistOffer(token);
+    },
+
+    // --- No-show / turno liberado ---
+
+    async getNoShowOptions(bookingId: string): Promise<NoShowOptions> {
+      return bookingRepository.getNoShowOptions(bookingId);
+    },
+
+    async resolveNoShow(bookingId: string, action: NoShowAction): Promise<NoShowResolution> {
+      const result = await bookingRepository.resolveNoShow(bookingId, action);
+      const booking = this.bookings.find((b) => b.id === bookingId);
+      if (booking) {
+        booking.status = 'no_show';
+        booking.no_show_at = new Date().toISOString();
+        booking.completed_at = null;
+        booking.completed_by = null;
+      }
+      if (this.currentBooking?.id === bookingId) {
+        this.currentBooking.status = 'no_show';
+        this.currentBooking.no_show_at = new Date().toISOString();
+      }
+      return result;
+    },
+
+    async reopenBooking(bookingId: string): Promise<Booking> {
+      const updated = await bookingRepository.reopenBooking(bookingId);
+      const index = this.bookings.findIndex((b) => b.id === bookingId);
+      if (index !== -1) this.bookings[index] = { ...this.bookings[index], ...updated };
+      if (this.currentBooking?.id === bookingId) {
+        this.currentBooking = { ...this.currentBooking, ...updated };
+      }
+      return updated;
+    },
+
+    async assignWaitlistToBooking(bookingId: string, waitlistId?: string): Promise<string> {
+      const newBookingId = await bookingRepository.assignWaitlistToBooking(bookingId, waitlistId);
+      this.waitlist = this.waitlist.filter((w) => w.id !== waitlistId);
+      return newBookingId;
+    },
+
+    async cancelWaitlistOffer(waitlistId: string): Promise<void> {
+      await bookingRepository.cancelWaitlistOffer(waitlistId);
+      const entry = this.waitlist.find((w) => w.id === waitlistId);
+      if (entry) {
+        entry.status = 'waiting';
+        entry.notified_at = null;
+        entry.offered_slot_date = null;
+        entry.offered_slot_time = null;
+        entry.offered_slot_end = null;
+        entry.offer_expires_at = null;
+        entry.offer_token = null;
+        entry.offer_created_by = null;
+      }
     },
 
     // --- Recurring Bookings ---

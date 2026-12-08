@@ -213,6 +213,8 @@ export interface ReassignBookingDTO {
   new_start_time: string;
 }
 
+export type BlockedSlotSource = 'manual' | 'waitlist_offer' | 'no_show_closed';
+
 export interface BlockedSlot {
   id: string;
   tenant_id: string;
@@ -222,6 +224,9 @@ export interface BlockedSlot {
   end_time: string;
   reason: string | null;
   created_by: string | null;
+  source: BlockedSlotSource;
+  booking_id: string | null;
+  waitlist_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -248,10 +253,71 @@ export interface WaitlistEntry {
   preference: WaitlistPreference;
   offered_slot_date: string | null;
   offered_slot_time: string | null;
+  offered_slot_end: string | null;
   offer_expires_at: string | null;
   offer_token: string | null;
+  offer_created_by: string | null;
   service?: { name: string; duration_minutes: number; color: string };
   employee?: { first_name: string; last_name: string; color: string };
+}
+
+/** Oferta pendiente que se muestra en la agenda y en la ficha. */
+export interface WaitlistOfferIndicator {
+  waitlist_id: string;
+  customer_name: string;
+  expires_at: string | null;
+}
+
+export interface NoShowOptions {
+  can_offer: boolean;
+  can_keep_available: boolean;
+  candidates_count: number;
+  first_waitlist_id: string | null;
+  first_customer_name: string | null;
+  first_customer_phone: string | null;
+  offer_start: string | null;
+  offer_end: string | null;
+}
+
+export type NoShowAction = 'offer' | 'assign' | 'available' | 'closed';
+
+export interface NoShowResolution {
+  action: NoShowAction;
+  waitlist_id: string | null;
+  offer_token: string | null;
+  offer_expires_at: string | null;
+  offer_start: string | null;
+  offer_end: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  message: string | null;
+}
+
+/** Datos mínimos que devuelve la RPC pública del link de oferta. */
+export interface WaitlistOfferSummary {
+  waitlist_id: string;
+  status: WaitlistEntry['status'];
+  customer_name: string;
+  customer_phone: string | null;
+  customer_email: string;
+  offered_slot_date: string | null;
+  offered_slot_time: string | null;
+  offered_slot_end: string | null;
+  offer_expires_at: string | null;
+  service_name: string;
+  service_duration: number | null;
+  service_price: number | null;
+  service_currency: ServiceCurrency | null;
+  employee_name: string | null;
+  tenant_name: string;
+  tenant_slug: string;
+  tenant_timezone: string | null;
+}
+
+export interface WaitlistOfferContact {
+  customer_name?: string;
+  customer_phone?: string;
+  customer_email?: string;
 }
 
 export interface CreateWaitlistDTO {

@@ -28,6 +28,11 @@ import type {
   BookingStatusLog,
   QrCloseResult,
   QrClosePreview,
+  NoShowAction,
+  NoShowOptions,
+  NoShowResolution,
+  WaitlistOfferContact,
+  WaitlistOfferSummary,
 } from '../types/booking.types';
 
 const TABLE = 'bookings' as const;
@@ -820,44 +825,98 @@ export const bookingRepository = {
     return (data as number) ?? 0;
   },
 
-  async getWaitlistEntryByToken(token: string): Promise<WaitlistEntry | null> {
-    const { data, error } = await (supabase as any)
-      .from('waitlist')
-      .select(
-        '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
-      )
-      .eq('offer_token', token)
-      .single();
-    if (error) return null;
-    return data as unknown as WaitlistEntry | null;
+  async getWaitlistOfferByToken(token: string): Promise<WaitlistOfferSummary | null> {
+    if (!token) return null;
+    const { data, error } = await (supabase as any).rpc('get_waitlist_offer_by_token', {
+      p_token: token,
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    return (row as WaitlistOfferSummary | undefined) ?? null;
   },
 
   async acceptWaitlistOffer(
     token: string,
+    contact?: WaitlistOfferContact,
   ): Promise<{ booking_id: string | null; error: string | null }> {
     const { data, error } = await (supabase as any).rpc('accept_waitlist_offer', {
       p_token: token,
+      p_customer_name: contact?.customer_name?.trim() || null,
+      p_customer_phone: contact?.customer_phone?.trim() || null,
+      p_customer_email: contact?.customer_email?.trim() || null,
     });
-    if (error) throw error;
-    const result = data?.[0];
+    if (error) throw new Error(error.message || 'No pudimos confirmar la reserva.');
+    const result = Array.isArray(data) ? data[0] : data;
     return {
       booking_id: result?.booking_id ?? null,
       error: result?.error ?? null,
     };
   },
 
-  async declineWaitlistOffer(token: string): Promise<{ success: boolean; error: string | null }> {
+  async declineWaitlistOffer(token: string): Promise<{
+    success: boolean;
+    error: string | null;
+    rotated: boolean;
+    next_customer_name: string | null;
+  }> {
     const { data, error } = await (supabase as any).rpc('decline_waitlist_offer', {
       p_token: token,
     });
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: error.message, rotated: false, next_customer_name: null };
     }
-    const result = data?.[0];
+    const result = Array.isArray(data) ? data[0] : data;
     return {
       success: result?.success ?? false,
       error: result?.error ?? null,
+      rotated: result?.rotated ?? false,
+      next_customer_name: result?.next_customer_name ?? null,
     };
+  },
+
+  // --- No-show / hueco liberado ---
+
+  async getNoShowOptions(bookingId: string): Promise<NoShowOptions> {
+    const { data, error } = await (supabase as any).rpc('get_no_show_options', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw new Error(error.message || 'No pudimos consultar el turno.');
+    const row = Array.isArray(data) ? data[0] : data;
+    return row as NoShowOptions;
+  },
+
+  async resolveNoShow(bookingId: string, action: NoShowAction): Promise<NoShowResolution> {
+    const { data, error } = await (supabase as any).rpc('resolve_no_show', {
+      p_booking_id: bookingId,
+      p_action: action,
+    });
+    if (error) throw new Error(error.message || 'No pudimos actualizar el turno.');
+    const row = Array.isArray(data) ? data[0] : data;
+    return row as NoShowResolution;
+  },
+
+  async reopenBooking(bookingId: string): Promise<Booking> {
+    const { data, error } = await (supabase as any).rpc('reopen_booking', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw new Error(error.message || 'No pudimos reabrir la cita.');
+    return data as unknown as Booking;
+  },
+
+  async assignWaitlistToBooking(bookingId: string, waitlistId?: string): Promise<string> {
+    const { data, error } = await (supabase as any).rpc('assign_waitlist_to_booking', {
+      p_booking_id: bookingId,
+      p_waitlist_id: waitlistId ?? null,
+    });
+    if (error) throw new Error(error.message || 'No pudimos asignar el turno.');
+    return data as string;
+  },
+
+  async cancelWaitlistOffer(waitlistId: string): Promise<void> {
+    const { error } = await (supabase as any).rpc('cancel_waitlist_offer', {
+      p_waitlist_id: waitlistId,
+    });
+    if (error) throw new Error(error.message || 'No pudimos cancelar la oferta.');
   },
 
   // --- Recurring Bookings ---

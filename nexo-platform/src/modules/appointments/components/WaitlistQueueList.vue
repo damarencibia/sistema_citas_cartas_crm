@@ -21,7 +21,9 @@
         :slot-label="slotLabel"
         :tenant-name="tenantName"
         show-remove
+        :show-assign="showAssign"
         @remove="emit('remove', $event)"
+        @assign="emit('assign', $event)"
       />
     </div>
   </div>
@@ -36,10 +38,12 @@ defineProps<{
   slotLabel?: string;
   tenantName?: string;
   hideHeader?: boolean;
+  showAssign?: boolean;
 }>();
 
 const emit = defineEmits<{
   remove: [entry: WaitlistEntry];
+  assign: [entry: WaitlistEntry];
 }>();
 </script>
 

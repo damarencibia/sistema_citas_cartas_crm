@@ -36,7 +36,15 @@
             v-if="activeTab === 'detail'"
             :booking="booking"
             :show-actions="showActions"
+            :pending-offer="pendingOffer"
+            :tenant-slug="tenantSlug"
+            :queue-count="waitingCount"
             @cancel-turn="onCancelTurn"
+            @offer-slot="emit('offerSlot')"
+            @assign-first="emit('assignFirst')"
+            @cancel-offer="emit('cancelOffer', $event)"
+            @rotate-offer="emit('rotateOffer', $event)"
+            @reopen-booking="emit('reopenBooking')"
           />
 
           <BookingQueuePanel
@@ -44,7 +52,9 @@
             :booking="booking"
             :waitlist-entries="waitlistEntries"
             :tenant-name="tenantName"
+            :allow-assign="booking.status === 'no_show'"
             @waitlist-remove="onWaitlistRemove"
+            @waitlist-assign="emit('waitlistAssign', $event)"
           />
         </div>
       </div>
@@ -73,6 +83,7 @@ const props = defineProps<{
   showActions?: boolean;
   waitlistEntries?: WaitlistEntry[];
   tenantName?: string;
+  tenantSlug?: string;
   /** Renderiza el detalle dentro de un diálogo padre en lugar de abrir overlay propio. */
   inline?: boolean;
 }>();
@@ -81,11 +92,30 @@ const emit = defineEmits<{
   close: [];
   cancelTurn: [data: { keepBlocked: boolean; reason: string }];
   waitlistRemove: [entry: WaitlistEntry];
+  waitlistAssign: [entry: WaitlistEntry];
+  offerSlot: [];
+  assignFirst: [];
+  cancelOffer: [entry: WaitlistEntry];
+  rotateOffer: [entry: WaitlistEntry];
+  reopenBooking: [];
 }>();
 
 const activeTab = ref<'detail' | 'queue'>('detail');
 
 const queueCount = computed(() => props.waitlistEntries?.length ?? 0);
+const waitingCount = computed(
+  () => props.waitlistEntries?.filter((entry) => entry.status === 'waiting').length ?? 0,
+);
+const pendingOffer = computed(
+  () =>
+    props.waitlistEntries?.find(
+      (entry) =>
+        entry.status === 'notified' &&
+        !!entry.offer_token &&
+        !!entry.offer_expires_at &&
+        new Date(entry.offer_expires_at).getTime() > Date.now(),
+    ) ?? null,
+);
 
 const detailMeta = computed(() => {
   if (!props.booking) return '';

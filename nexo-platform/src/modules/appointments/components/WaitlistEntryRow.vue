@@ -42,7 +42,7 @@
     </div>
 
     <div
-      v-if="entry.customer_phone || entry.customer_email || showRemove"
+      v-if="entry.customer_phone || entry.customer_email || showRemove || showAssign"
       class="wlrow__actions"
     >
       <v-btn
@@ -85,6 +85,19 @@
       </v-btn>
 
       <v-btn
+        v-if="showAssign && entry.status === 'waiting'"
+        icon
+        size="small"
+        variant="text"
+        class="wlrow__action wlrow__action--assign"
+        :aria-label="`Asignar el turno a ${entry.customer_name}`"
+        title="Asignar este turno"
+        @click="emit('assign', entry)"
+      >
+        <v-icon size="19">mdi-account-check-outline</v-icon>
+      </v-btn>
+
+      <v-btn
         v-if="showRemove"
         icon
         size="small"
@@ -110,6 +123,7 @@ const props = withDefaults(defineProps<{
   showPreferred?: boolean;
   showEmployee?: boolean;
   showRemove?: boolean;
+  showAssign?: boolean;
   slotLabel?: string;
   tenantName?: string;
 }>(), {
@@ -118,12 +132,14 @@ const props = withDefaults(defineProps<{
   showPreferred: false,
   showEmployee: false,
   showRemove: true,
+  showAssign: false,
   slotLabel: '',
   tenantName: '',
 });
 
 const emit = defineEmits<{
   remove: [entry: WaitlistEntry];
+  assign: [entry: WaitlistEntry];
 }>();
 
 function statusLabel(status: WaitlistEntry['status']): string {
@@ -314,6 +330,10 @@ function openWhatsApp(entry: WaitlistEntry) {
 
 .wlrow__action--remove.v-btn {
   color: rgb(var(--v-theme-on-surface), 0.42);
+}
+
+.wlrow__action--assign.v-btn {
+  color: rgb(var(--v-theme-success));
 }
 
 .wlrow__actions :deep(.v-btn:not(:disabled):active) {

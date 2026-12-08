@@ -42,10 +42,12 @@
           :booking="item.booking"
           :extra="item.extra"
           :waitlist-count="item.booking ? (waitlistCounts[item.booking.id] ?? 0) : 0"
+          :pending-offer="item.booking ? (pendingOffers[item.booking.id] ?? null) : null"
           :locked="cardsLocked"
           @open="emit('open-booking', $event)"
           @close-booking="emit('close-booking', $event)"
           @no-show-booking="emit('no-show-booking', $event)"
+          @unmark-booking="emit('unmark-booking', $event)"
           @remove-extra="emit('remove-extra', $event)"
         />
 
@@ -229,7 +231,12 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
-import type { Booking, BlockedSlot, DailyExtra } from '../types/booking.types';
+import type {
+  Booking,
+  BlockedSlot,
+  DailyExtra,
+  WaitlistOfferIndicator,
+} from '../types/booking.types';
 import type { ServiceCurrency } from '../types/service.types';
 import AgendaDayCard from './AgendaDayCard.vue';
 import PanelExtrasComposer from './PanelExtrasComposer.vue';
@@ -258,6 +265,8 @@ const props = withDefaults(
     tenantId?: string;
     /** Conteo de lista de espera por id de cita. */
     waitlistCounts?: Record<string, number>;
+    /** Oferta pendiente de confirmación por id de cita. */
+    pendingOffers?: Record<string, WaitlistOfferIndicator>;
     variant?: 'panel' | 'dialog';
   }>(),
   {
@@ -271,6 +280,7 @@ const props = withDefaults(
     employeeId: null,
     tenantId: '',
     waitlistCounts: () => ({}),
+    pendingOffers: () => ({}),
     variant: 'panel',
   },
 );
@@ -284,6 +294,7 @@ const emit = defineEmits<{
   'reopen-closure': [];
   'close-booking': [booking: Booking];
   'no-show-booking': [booking: Booking];
+  'unmark-booking': [booking: Booking];
   'remove-extra': [extra: DailyExtra];
   'extras-changed': [];
   'update:allowFutureClose': [value: boolean];
