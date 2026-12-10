@@ -1,9 +1,9 @@
 <template>
-  <section v-if="offer || isNoShow" class="woc" :class="{ 'woc--pending': !!offer }">
+  <section v-if="offer || isCancelled" class="woc" :class="{ 'woc--pending': !!offer }">
     <div class="woc__head">
       <span class="woc__status">
         <v-icon size="15" aria-hidden="true">{{ offer ? 'mdi-clock-alert-outline' : 'mdi-lock-open-variant-outline' }}</v-icon>
-        {{ offer ? 'Esperando confirmación del cliente' : 'Turno descartado' }}
+        {{ offer ? 'Esperando confirmación del cliente' : 'Turno cancelado' }}
       </span>
       <span v-if="offer" class="woc__chip">Link activo</span>
     </div>
@@ -57,7 +57,7 @@
 
     <template v-else>
       <p class="woc__copy">
-        La cita quedó marcada como no asistió y el horario está libre.
+        La cita fue cancelada y el horario está libre.
         <template v-if="queueTotal > 0">
           Hay {{ queueTotal }} {{ queueTotal === 1 ? 'persona' : 'personas' }} en la cola para
           este turno.
@@ -112,12 +112,13 @@
       </template>
 
       <v-btn
+        v-if="isCancelled"
         size="small"
         variant="text"
         prepend-icon="mdi-undo-variant"
         @click="emit('reopen')"
       >
-        Desmarcar cita
+        Reabrir cita
       </v-btn>
     </div>
   </section>
@@ -148,7 +149,7 @@ const emit = defineEmits<{
 const router = useRouter();
 const notification = useNotification();
 
-const isNoShow = computed(() => props.booking.status === 'no_show');
+const isCancelled = computed(() => props.booking.status === 'cancelled');
 const queueTotal = computed(() => props.queueCount ?? 0);
 
 const offerTime = computed(() => {

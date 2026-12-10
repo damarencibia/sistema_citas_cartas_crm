@@ -33,6 +33,7 @@ import type {
   NoShowResolution,
   WaitlistOfferContact,
   WaitlistOfferSummary,
+  WaitlistSlotOfferResult,
 } from '../types/booking.types';
 
 const TABLE = 'bookings' as const;
@@ -893,6 +894,16 @@ export const bookingRepository = {
     if (error) throw new Error(error.message || 'No pudimos actualizar el turno.');
     const row = Array.isArray(data) ? data[0] : data;
     return row as NoShowResolution;
+  },
+
+  /** Ofrece el turno de una cita cancelada al primero en la cola. */
+  async offerWaitlistSlot(bookingId: string): Promise<WaitlistSlotOfferResult> {
+    const { data, error } = await (supabase as any).rpc('offer_waitlist_slot', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw new Error(error.message || 'No pudimos ofrecer el turno.');
+    const row = Array.isArray(data) ? data[0] : data;
+    return row as WaitlistSlotOfferResult;
   },
 
   async reopenBooking(bookingId: string): Promise<Booking> {

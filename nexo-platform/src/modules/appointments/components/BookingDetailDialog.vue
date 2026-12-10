@@ -52,9 +52,10 @@
             :booking="booking"
             :waitlist-entries="waitlistEntries"
             :tenant-name="tenantName"
-            :allow-assign="booking.status === 'no_show'"
+            :allow-assign="booking.status === 'cancelled'"
             @waitlist-remove="onWaitlistRemove"
             @waitlist-assign="emit('waitlistAssign', $event)"
+            @offer-slot="emit('offerSlot')"
           />
         </div>
       </div>

@@ -256,13 +256,6 @@
       </DetailDialog>
     </template>
 
-    <DiscardBookingDialog
-      v-model="discardOpen"
-      :booking="discardBooking"
-      :tenant-slug="tenantStore.tenant?.slug"
-      @resolved="onDiscardResolved"
-    />
-
     <QrCloseDialog v-model="showQrScanner" @closed="onQrClosed" />
   </div>
 </template>
@@ -278,7 +271,6 @@ import { useEmployeeStore } from '../stores/employee.store';
 import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
 import DailyClosureDialog from '../components/DailyClosureDialog.vue';
-import DiscardBookingDialog from '../components/DiscardBookingDialog.vue';
 import QrCloseDialog from '../components/QrCloseDialog.vue';
 import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
 import BinarySwitch from '@/shared/components/BinarySwitch.vue';
@@ -303,7 +295,6 @@ import type {
   DailyExtra,
   BlockedSlot,
   QrCloseResult,
-  NoShowResolution,
 } from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
 
@@ -330,8 +321,6 @@ const dayDialogOpen = ref(false);
 const showDetail = ref(false);
 const showClosure = ref(false);
 const showQrScanner = ref(false);
-const discardOpen = ref(false);
-const discardBooking = ref<Booking | null>(null);
 // Apertura del escáner desde el dock móvil (AppSidebar) vía ui.store.
 watch(
   () => uiStore.qrScannerOpen,
@@ -341,9 +330,6 @@ watch(
 );
 watch(showQrScanner, (open) => {
   if (!open && uiStore.qrScannerOpen) uiStore.setQrScannerOpen(false);
-});
-watch(discardOpen, (open) => {
-  if (!open) discardBooking.value = null;
 });
 const dayClosed = ref(false);
 /** Opción temporal (interruptor del panel): permite cerrar días futuros en esta sesión */
@@ -870,6 +856,7 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
       await bookingStore.cancelWaitlistOffer(pending.id);
     }
     await bookingStore.updateStatus(booking.id, 'cancelled', data.reason || undefined, 'employee');
+
     if (data.keepBlocked && booking.employee_id) {
       await blockedSlotsRepository.create({
         tenant_id: booking.tenant_id,
@@ -881,13 +868,35 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
         created_by: authStore.user?.id ?? null,
       });
       notification.success('Turno cancelado y horario bloqueado');
-    } else {
-      notification.success('Turno cancelado');
+      await refreshAfterSlotChange();
+      closeDetail();
+      return;
     }
-    await refreshBookings();
-    await loadMonthData();
-    await loadDayBlocks();
-    closeDetail();
+
+    // Cancelar libera el turno: se activa la cola y se ofrece al primero.
+    let offered = false;
+    try {
+      const result = await bookingStore.offerWaitlistSlot(booking.id);
+      offered = result.action === 'offer';
+      if (offered) {
+        notification.success(
+          `Turno cancelado. Link de confirmación generado para ${
+            result.customer_name || 'el primero en la cola'
+          }.`,
+        );
+      } else {
+        notification.success('Turno cancelado; el horario quedó disponible');
+      }
+    } catch (offerError) {
+      notification.warning(
+        (offerError as Error).message ||
+          'Turno cancelado, pero no pudimos ofrecerlo a la lista de espera',
+      );
+    }
+
+    await refreshAfterSlotChange();
+    // Si hay una oferta activa, dejamos la ficha abierta para copiar el link.
+    if (!offered) closeDetail();
   } catch (e) {
     notification.error((e as Error).message || 'Error al cancelar turno');
   }
@@ -935,7 +944,7 @@ async function onQrClosed(result: QrCloseResult) {
 // Daily closure handlers
 async function onMarkAttended(booking: Booking) {
   try {
-    // Si estaba descartada, primero se reabre para liberar oferta/bloqueo.
+    // Si estaba marcada como no asistió, primero se reabre para liberar oferta/bloqueo.
     if (booking.status === 'no_show') {
       await bookingStore.reopenBooking(booking.id);
     }
@@ -952,10 +961,13 @@ async function onMarkAttended(booking: Booking) {
 
 async function onMarkNoShow(booking: Booking) {
   try {
-    await bookingStore.updateStatus(booking.id, 'no_show');
-    notification.success(`${booking.customer_name || 'Cliente'} marcado como no asistido`);
-    await refreshBookings();
-    await bookingStore.fetchWaitlist();
+    // Cierre diario: el cliente no asistió y el turno se consume.
+    // No se ofrece a la cola; la cola se activa solo con cancelaciones.
+    await bookingStore.resolveNoShow(booking.id, 'closed');
+    notification.success(
+      `${booking.customer_name || 'Cliente'} marcado como no asistido; turno cerrado`,
+    );
+    await refreshAfterSlotChange();
     closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
@@ -964,7 +976,7 @@ async function onMarkNoShow(booking: Booking) {
 
 async function onUnmarkBooking(booking: Booking) {
   try {
-    if (booking.status === 'no_show' || booking.status === 'completed') {
+    if (['no_show', 'completed', 'cancelled'].includes(booking.status)) {
       const updated = await bookingStore.reopenBooking(booking.id);
       if (selectedBooking.value?.id === booking.id) selectedBooking.value = updated;
     } else {
@@ -990,18 +1002,19 @@ async function refreshAfterSlotChange() {
   }
 }
 
-function onDiscardResolved(_result: NoShowResolution) {
-  void refreshAfterSlotChange();
-}
 
 async function onOfferSlot() {
   const booking = selectedBooking.value;
   if (!booking) return;
   try {
-    const result = await bookingStore.resolveNoShow(booking.id, 'offer');
-    notification.success(
-      `Link generado para ${result.customer_name || 'el primero en la cola'}`,
-    );
+    const result = await bookingStore.offerWaitlistSlot(booking.id);
+    if (result.action === 'offer') {
+      notification.success(
+        `Link generado para ${result.customer_name || 'el primero en la cola'}`,
+      );
+    } else {
+      notification.info(result.message || 'El turno quedó disponible');
+    }
     await refreshAfterSlotChange();
   } catch (e) {
     notification.error((e as Error).message || 'No pudimos generar el link');
@@ -1104,9 +1117,9 @@ async function onPanelCloseBooking(booking: Booking) {
   await loadMonthData();
 }
 
-function onPanelNoShowBooking(booking: Booking) {
-  discardBooking.value = booking;
-  discardOpen.value = true;
+async function onPanelNoShowBooking(booking: Booking) {
+  // Deslizar o pulsar “No asistió” cierra el turno del día, sin abrir cola.
+  await onMarkNoShow(booking);
 }
 
 async function onPanelRemoveExtra(extra: DailyExtra) {

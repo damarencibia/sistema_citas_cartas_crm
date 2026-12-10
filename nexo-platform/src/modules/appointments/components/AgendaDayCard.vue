@@ -24,9 +24,9 @@
       :style="{ opacity: primaryRevealOpacity }"
       aria-hidden="true"
     >
-      <v-icon v-if="kind === 'booking'" size="18">mdi-close</v-icon>
+      <v-icon v-if="kind === 'booking'" size="18">mdi-account-off-outline</v-icon>
       <v-icon v-else size="18">mdi-trash-can-outline</v-icon>
-      <span>{{ kind === 'booking' ? 'Descartar' : 'Eliminar' }}</span>
+      <span>{{ kind === 'booking' ? 'No asistió' : 'Eliminar' }}</span>
     </div>
     <div
       v-if="kind === 'booking' && canAttend"
@@ -68,7 +68,7 @@
       </div>
 
       <!-- Drawer interno: al tocar la tarjeta se desliza desde la derecha
-           dentro de ella con Confirmar / Descartar / Desmarcar / Ficha. -->
+           dentro de ella con Confirmar / No asistió / Desmarcar / Ficha. -->
       <div class="adc__drawer" role="menu">
         <p v-if="kind === 'booking' && pendingOffer" class="adc__drawer-offer">
           <v-icon size="14" aria-hidden="true">mdi-clock-alert-outline</v-icon>
@@ -96,11 +96,11 @@
               role="menuitem"
               :disabled="noshowDisabled"
               :aria-pressed="isNoShow"
-              :aria-label="`Marcar como no asistido (bloquea el turno para hoy)`"
+              :aria-label="`Marcar como no asistido (cierra el turno del día)`"
               @click.stop="selectNoShow"
             >
-              <v-icon size="17" aria-hidden="true">mdi-close</v-icon>
-              <span>Descartar</span>
+              <v-icon size="17" aria-hidden="true">mdi-account-off-outline</v-icon>
+              <span>No asistió</span>
             </button>
             <button
               type="button"
@@ -149,9 +149,9 @@ import type { Booking, DailyExtra, WaitlistOfferIndicator } from '../types/booki
 /**
  * Tarjeta de un ítem del día (cita o extra sin reserva).
  * Gestión rápida:
- * - Móvil: swipe ← Confirmar · swipe → Descartar (toque = drawer).
+ * - Móvil: swipe ← Confirmar · swipe → No asistió (toque = drawer).
  *   En extras (ya presentes) solo swipe → eliminar.
- * - Toque/clic: drawer interno con Confirmar / Descartar / Desmarcar / Ficha.
+ * - Toque/clic: drawer interno con Confirmar / No asistió / Desmarcar / Ficha.
  */
 const props = withDefaults(
   defineProps<{
@@ -205,11 +205,13 @@ const canNoShow = computed(
     ['confirmed', 'in_progress', 'completed'].includes(props.booking?.status ?? ''),
 );
 
-/** Desmarcar: corrige una asistencia o un no-show, o aprueba una cita pendiente. */
+/** Desmarcar: corrige una asistencia, un no-show o reabre una cancelación. */
 const canUnmark = computed(
   () =>
     props.kind === 'booking' &&
-    ['completed', 'no_show', 'pending_approval'].includes(props.booking?.status ?? ''),
+    ['completed', 'no_show', 'cancelled', 'pending_approval'].includes(
+      props.booking?.status ?? '',
+    ),
 );
 
 const attendDisabled = computed(() => props.locked || isCompleted.value || !canAttend.value);
@@ -241,7 +243,7 @@ const serviceName = computed(() =>
 const ariaLabel = computed(() => {
   let label = `${displayName.value}, ${serviceName.value}, ${timeLabel.value}`;
   if (isCompleted.value) label += ', confirmada';
-  if (isNoShow.value) label += ', descartada';
+  if (isNoShow.value) label += ', no asistió';
   if (props.pendingOffer) label += `, esperando confirmación de ${props.pendingOffer.customer_name}`;
   if (props.waitlistCount > 0) label += `, ${props.waitlistCount} en lista de espera`;
   return label;
@@ -259,7 +261,7 @@ function cardWidth(): number {
 }
 
 /** Swipe a la derecha: marcar no asistido para cierre diario.
-   - Bloquea el turno para este día (no ofrece a la cola automáticamente).
+   - Cierra el turno del día; no lo ofrece a la cola.
    - Solo para citas (kind='booking'). */
 function triggerSwipeRight() {
   if (props.locked) return;

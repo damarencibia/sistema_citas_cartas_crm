@@ -22,6 +22,7 @@ import type {
   NoShowOptions,
   NoShowResolution,
   WaitlistOfferContact,
+  WaitlistSlotOfferResult,
 } from '../types/booking.types';
 
 interface BookingStoreState {
@@ -355,6 +356,11 @@ export const useBookingStore = defineStore('appointments/bookings', {
         this.currentBooking.no_show_at = new Date().toISOString();
       }
       return result;
+    },
+
+    /** Ofrece a la cola el turno liberado por una cancelación. */
+    async offerWaitlistSlot(bookingId: string): Promise<WaitlistSlotOfferResult> {
+      return bookingRepository.offerWaitlistSlot(bookingId);
     },
 
     async reopenBooking(bookingId: string): Promise<Booking> {

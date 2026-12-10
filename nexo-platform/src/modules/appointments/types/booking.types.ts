@@ -293,6 +293,21 @@ export interface NoShowResolution {
   message: string | null;
 }
 
+/** Resultado de ofrecer el turno de una cita cancelada a la cola. */
+export type WaitlistSlotOfferAction = 'offer' | 'available';
+
+export interface WaitlistSlotOfferResult {
+  action: WaitlistSlotOfferAction;
+  waitlist_id: string | null;
+  offer_token: string | null;
+  offer_expires_at: string | null;
+  offer_start: string | null;
+  offer_end: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  message: string | null;
+}
+
 /** Datos mínimos que devuelve la RPC pública del link de oferta. */
 export interface WaitlistOfferSummary {
   waitlist_id: string;

@@ -252,7 +252,7 @@ const canCancel = computed(
   () =>
     !!props.showActions &&
     canUpdate.value &&
-    ['confirmed', 'in_progress', 'completed', 'no_show'].includes(props.booking.status),
+    ['confirmed', 'in_progress', 'completed'].includes(props.booking.status),
 );
 
 const dateLine = computed(() => {

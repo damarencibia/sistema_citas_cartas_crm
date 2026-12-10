@@ -41,17 +41,29 @@
         {{ queueCount === 1 ? 'Solicita' : 'Solicitan' }} este horario.
         {{ queueCount === 1 ? 'Puedes contactarlo' : 'Puedes contactarlos' }} desde cada fila.
       </p>
-      <v-btn
-        v-if="allowAssign && firstWaiting && !hasPendingOffer"
-        size="small"
-        variant="tonal"
-        color="success"
-        prepend-icon="mdi-account-check-outline"
-        :loading="assigning"
-        @click="assignFirst"
-      >
-        Asignar al primero
-      </v-btn>
+      <div class="bqp__intro-actions">
+        <v-btn
+          v-if="allowAssign && firstWaiting && !hasPendingOffer"
+          size="small"
+          variant="tonal"
+          color="success"
+          prepend-icon="mdi-account-check-outline"
+          :loading="assigning"
+          @click="assignFirst"
+        >
+          Asignar al primero
+        </v-btn>
+        <v-btn
+          v-if="allowAssign && firstWaiting && !hasPendingOffer"
+          size="small"
+          variant="flat"
+          color="primary"
+          prepend-icon="mdi-link-variant"
+          @click="emit('offerSlot')"
+        >
+          Enviar link al primero
+        </v-btn>
+      </div>
     </div>
 
     <WaitlistQueueList
@@ -87,13 +99,14 @@ const props = defineProps<{
   booking: Booking;
   waitlistEntries?: WaitlistEntry[];
   tenantName?: string;
-  /** La cita fue descartada: se puede asignar el turno desde la cola. */
+  /** La cita fue cancelada: se puede asignar u ofrecer el turno desde la cola. */
   allowAssign?: boolean;
 }>();
 
 const emit = defineEmits<{
   waitlistRemove: [entry: WaitlistEntry];
   waitlistAssign: [entry: WaitlistEntry];
+  offerSlot: [];
 }>();
 
 const assigning = ref(false);
@@ -279,6 +292,12 @@ const serviceColorValue = computed(
   font-size: 11px;
   line-height: 1.5;
   color: var(--bqp-muted);
+}
+
+.bqp__intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .bqp__empty {

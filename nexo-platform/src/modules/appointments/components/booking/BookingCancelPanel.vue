@@ -22,7 +22,10 @@
             </v-icon>
             <span class="bcp__option-copy">
               <span class="bcp__option-title">Marcar disponible</span>
-              <span class="bcp__option-sub">El horario queda libre para nuevas reservas.</span>
+              <span class="bcp__option-sub">
+                El horario queda libre. Si hay alguien en la cola, se le envía el link de
+                confirmación.
+              </span>
             </span>
           </button>
 
@@ -39,7 +42,9 @@
             </v-icon>
             <span class="bcp__option-copy">
               <span class="bcp__option-title">Mantener ocupado</span>
-              <span class="bcp__option-sub">El horario queda bloqueado y no admite reservas.</span>
+              <span class="bcp__option-sub">
+                El horario queda bloqueado y no se ofrece a la cola.
+              </span>
             </span>
           </button>
         </div>
