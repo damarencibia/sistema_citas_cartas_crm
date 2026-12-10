@@ -120,7 +120,7 @@ export function useSidebarModules() {
       key: 'dashboard',
       title: 'Inicio',
       icon: 'mdi-view-dashboard-outline',
-      to: '/',
+      to: '/dashboard',
       options: [],
     });
 

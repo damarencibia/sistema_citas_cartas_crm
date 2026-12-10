@@ -55,7 +55,7 @@ async function handleRegister(payload: RegisterPayload) {
     // sin sesión (confirmación requerida), ir al login.
     if (authStore.session) {
       workspaceStore.initMode();
-      router.push('/');
+      router.push('/dashboard');
     } else {
       router.push('/auth/login');
     }

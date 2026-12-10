@@ -17,101 +17,213 @@
       <div class="awp__head">
         <h2 class="awp__title">{{ dayLong }}</h2>
         <div class="awp__meta">
-          {{ day.total }} {{ day.total === 1 ? 'reserva' : 'reservas' }} · {{ day.attended }}
-          {{ day.attended === 1 ? 'atendida' : 'atendidas' }}
+          {{ totals.total }} {{ totals.total === 1 ? 'reserva' : 'reservas' }} ·
+          {{ totals.attended }} {{ totals.attended === 1 ? 'atendida' : 'atendidas' }} ·
+          {{ formatCurrencyTotals(totals.totalRevenueByCurrency) }}
           <template v-if="dayExtras.length"> · +{{ dayExtras.length }} sin cita</template>
         </div>
         <div class="awp__seals">
-          <span v-if="day.isClosed" class="awp__seal awp__seal--closed">
-            <v-icon size="12" aria-hidden="true">mdi-check</v-icon>
-            Cierre registrado
+          <span class="awp__seal" :class="`awp__seal--${statusTone}`">
+            <v-icon v-if="day.isClosed" size="12" aria-hidden="true">mdi-check</v-icon>
+            <span v-else class="awp__seal-dot" aria-hidden="true" />
+            {{ statusLabel }}
           </span>
-          <span v-else-if="day.pendingClosure" class="awp__seal awp__seal--pending">
-            <span class="awp__seal-dot" aria-hidden="true" />
-            Pendiente de cierre
-          </span>
-          <span v-else-if="day.isFuture" class="awp__seal">Día futuro</span>
+        </div>
+        <div v-if="totals.total > 0" class="awp__progress">
+          <div class="awp__progress-track" aria-hidden="true">
+            <div
+              class="awp__progress-fill"
+              :class="{ 'awp__progress-fill--done': progressPct === 100 }"
+              :style="{ width: `${progressPct}%` }"
+            />
+          </div>
+          <span class="awp__progress-label">{{ progressPct }}%</span>
         </div>
       </div>
 
-      <div class="awp__list">
-        <AgendaDayCard
-          v-for="item in dayItems"
-          :key="`${item.kind}-${item.id}`"
-          :kind="item.kind"
-          :booking="item.booking"
-          :extra="item.extra"
-          :waitlist-count="item.booking ? (waitlistCounts[item.booking.id] ?? 0) : 0"
-          :pending-offer="item.booking ? (pendingOffers[item.booking.id] ?? null) : null"
-          :locked="cardsLocked"
-          @open="emit('open-booking', $event)"
-          @close-booking="emit('close-booking', $event)"
-          @no-show-booking="emit('no-show-booking', $event)"
-          @unmark-booking="emit('unmark-booking', $event)"
-          @remove-extra="emit('remove-extra', $event)"
-        />
+      <div class="awp__tabs" role="tablist" aria-label="Vistas del día">
+        <button
+          type="button"
+          role="tab"
+          class="awp__tab"
+          :class="{ 'awp__tab--active': activeTab === 'day' }"
+          :aria-selected="activeTab === 'day'"
+          @click="activeTab = 'day'"
+        >
+          Día
+          <span v-if="pendingBookings.length" class="awp__tab-count">{{ pendingBookings.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="awp__tab"
+          :class="{ 'awp__tab--active': activeTab === 'closure' }"
+          :aria-selected="activeTab === 'closure'"
+          @click="activeTab = 'closure'"
+        >
+          Cierre
+        </button>
+      </div>
 
-        <p v-if="dayItems.length === 0" class="awp__empty">Sin reservas para este día.</p>
-
-        <div v-if="blockedSlots && blockedSlots.length > 0" class="awp__blocks">
-          <span class="awp__eyebrow">Horarios bloqueados</span>
-          <div v-for="block in blockedSlots" :key="block.id" class="awp__block">
-            <v-icon size="14" class="awp__block-icon" aria-hidden="true">mdi-lock-outline</v-icon>
-            <span class="awp__block-time">
-              {{ block.start_time?.slice(0, 5) }}–{{ block.end_time?.slice(0, 5) }}
-            </span>
-            <span class="awp__block-reason">{{ block.reason || 'Bloqueo manual' }}</span>
+      <div ref="bodyRef" class="awp__body">
+        <template v-if="activeTab === 'day'">
+          <div class="awp__filters" role="group" aria-label="Filtrar citas del día">
             <button
+              v-for="option in filterOptions"
+              :key="option.value"
               type="button"
-              class="awp__block-release"
-              :aria-label="`Liberar bloqueo de ${block.start_time?.slice(0, 5)}`"
-              @click="emit('open-block', block)"
+              class="awp__filter"
+              :class="{ 'awp__filter--active': filter === option.value }"
+              :aria-pressed="filter === option.value"
+              @click="filter = option.value"
             >
-              Liberar
+              {{ option.label }}
+              <span class="awp__filter-count">{{ option.count }}</span>
             </button>
           </div>
-        </div>
+
+          <button
+            v-if="pendingBookings.length && !day.isClosed && !isFutureLocked && canClose"
+            type="button"
+            class="awp__bulk"
+            @click="emit('mark-all-attended', pendingBookings)"
+          >
+            <v-icon size="15" aria-hidden="true">mdi-check-all</v-icon>
+            Marcar todas · {{ pendingBookings.length }}
+          </button>
+
+          <div class="awp__list">
+            <AgendaDayCard
+              v-for="item in filteredDayItems"
+              :key="`${item.kind}-${item.id}`"
+              :kind="item.kind"
+              :booking="item.booking"
+              :extra="item.extra"
+              :waitlist-count="item.booking ? (waitlistCounts[item.booking.id] ?? 0) : 0"
+              :pending-offer="item.booking ? (pendingOffers[item.booking.id] ?? null) : null"
+              :locked="cardsLocked"
+              @open="emit('open-booking', $event)"
+              @close-booking="emit('close-booking', $event)"
+              @no-show-booking="emit('no-show-booking', $event)"
+              @unmark-booking="emit('unmark-booking', $event)"
+              @remove-extra="emit('remove-extra', $event)"
+            />
+
+            <p v-if="filteredDayItems.length === 0" class="awp__empty">{{ emptyCopy }}</p>
+
+          </div>
+
+          <PanelExtrasComposer
+            v-if="canClose && !day.isClosed && (!day.isFuture || allowFutureClose)"
+            :employee-id="employeeId"
+            :tenant-id="tenantId"
+            :date="day.date"
+            @changed="emit('extras-changed')"
+          />
+        </template>
+
+        <template v-else>
+          <section class="awp__summary" aria-label="Resumen del cierre">
+            <div class="awp__summary-total">
+              <span class="awp__summary-kicker">Total del día</span>
+              <div v-if="totalEntries.length > 1" class="awp__summary-total-grouped">
+                <span v-for="[currency, cents] in totalEntries" :key="currency">
+                  {{ formatCurrency(cents, currency) }}
+                </span>
+              </div>
+              <div v-else class="awp__summary-total-value">{{ singleTotalLabel }}</div>
+              <p class="awp__summary-meta">
+                {{ totals.totalAttended }} atendidos · {{ totals.total }} programadas
+                <template v-if="totals.extras > 0"> · {{ totals.extras }} extras</template>
+              </p>
+            </div>
+
+            <div class="awp__kpis">
+              <div v-for="kpi in kpis" :key="kpi.label" class="awp__kpi">
+                <span class="awp__kpi-value">{{ kpi.value }}</span>
+                <span class="awp__kpi-label">{{ kpi.label }}</span>
+              </div>
+            </div>
+
+            <div class="awp__ledger">
+              <div class="awp__ledger-row">
+                <span>Ingresos por programadas</span>
+                <strong>{{ formatCurrencyTotals(totals.revenueScheduledByCurrency) }}</strong>
+              </div>
+              <div class="awp__ledger-row">
+                <span>Ingresos por extras</span>
+                <strong>{{ formatCurrencyTotals(totals.revenueExtrasByCurrency) }}</strong>
+              </div>
+            </div>
+
+            <div class="awp__services">
+              <div class="awp__services-head">
+                <span class="awp__summary-kicker">Servicios realizados</span>
+                <span class="awp__services-count">{{ totals.serviceBreakdown.length }}</span>
+              </div>
+              <div v-if="totals.serviceBreakdown.length === 0" class="awp__services-empty">
+                <v-icon size="22" aria-hidden="true">mdi-scissors-cutting</v-icon>
+                <p>Sin servicios registrados. Marca asistencias para verlos aquí.</p>
+              </div>
+              <div v-else class="awp__service-rows">
+                <div
+                  v-for="row in totals.serviceBreakdown"
+                  :key="`${row.name}-${row.currency}`"
+                  class="awp__service-row"
+                >
+                  <span class="awp__service-name">
+                    {{ row.name }}
+                    <span class="awp__service-detail">
+                      {{ row.count }} × {{ formatCurrency(row.unitPrice, row.currency) }}
+                    </span>
+                  </span>
+                  <strong class="awp__service-amount">
+                    {{ formatCurrency(row.amount, row.currency) }}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="showFutureToggle" class="awp__future">
+              <div class="awp__future-text">
+                <span class="awp__future-label">Permitir cierre anticipado</span>
+                <span class="awp__future-hint">Hoy (antes de las 19 h) y días futuros · solo esta sesión</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="allowFutureClose"
+                aria-label="Permitir cierre anticipado (hoy y días futuros)"
+                class="awp__switch"
+                :class="{ 'awp__switch--on': allowFutureClose }"
+                @click="emit('update:allowFutureClose', !allowFutureClose)"
+              >
+                <span class="awp__switch-knob" />
+              </button>
+            </div>
+
+            <p v-if="!day.isClosed && day.isFuture && !allowFutureClose" class="awp__hint">
+              El cierre aplica solo a hoy o días anteriores.
+            </p>
+            <p
+              v-else-if="
+                !day.isClosed &&
+                  day.date === todayIso &&
+                  nowHour < CLOSURE_CUTOFF_HOUR &&
+                  !allowFutureClose
+              "
+              class="awp__hint"
+            >
+              El cierre del día se habilita a partir de las 19 h.
+            </p>
+          </section>
+        </template>
       </div>
 
-      <PanelExtrasComposer
-        v-if="canClose && !day.isClosed && (!day.isFuture || allowFutureClose)"
-        :employee-id="employeeId"
-        :tenant-id="tenantId"
-        :date="day.date"
-        @changed="emit('extras-changed')"
-      />
-
-      <div class="awp__actions">
-        <div v-if="day.isClosed" class="awp__balance">
-          <div class="awp__balance-head">
-            <span class="awp__balance-kicker">Balance del día</span>
-            <span class="awp__balance-total">{{
-              formatCurrencyTotals(totals.totalRevenueByCurrency)
-            }}</span>
-          </div>
-          <dl class="awp__balance-rows">
-            <div class="awp__balance-row">
-              <dt>Atendidas (citas)</dt>
-              <dd>{{ totals.attended }}</dd>
-            </div>
-            <div class="awp__balance-row">
-              <dt>Extras sin cita</dt>
-              <dd>{{ totals.extras }}</dd>
-            </div>
-            <div class="awp__balance-row">
-              <dt>No asistió</dt>
-              <dd>{{ totals.noShows }}</dd>
-            </div>
-            <div v-for="line in currencyLines" :key="line.currency" class="awp__balance-row">
-              <dt>Ingreso {{ line.currency }}</dt>
-              <dd>{{ line.label }}</dd>
-            </div>
-          </dl>
-        </div>
-
+      <div class="awp__footer">
         <div v-if="confirmingClosePanel" class="awp__confirm">
           <p class="awp__confirm-text">
-            ¿Cerrar el día? {{ totals.attended }} atendidas · ingreso estimado
+            ¿Cerrar el día? {{ totals.total }} programadas · {{ totals.totalAttended }} atendidos ·
             {{ formatCurrencyTotals(totals.totalRevenueByCurrency) }}
           </p>
           <div class="awp__confirm-row">
@@ -123,6 +235,22 @@
             </button>
           </div>
         </div>
+
+        <div v-else-if="confirmingReopen" class="awp__confirm">
+          <p class="awp__confirm-text">¿Reabrir el cierre para hacer ajustes?</p>
+          <div class="awp__confirm-row">
+            <button type="button" class="awp__cta" @click="confirmReopenPanelAction">
+              Reabrir
+            </button>
+            <button type="button" class="awp__secondary" @click="confirmingReopen = false">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+        <p v-if="day.isClosed" class="awp__footer-note">
+          Cierre registrado · {{ totals.totalAttended }} atendidos
+        </p>
 
         <div class="awp__actions-row">
           <button
@@ -146,71 +274,29 @@
             <v-icon size="18" aria-hidden="true">mdi-keyboard-outline</v-icon>
             <span>Código</span>
           </button>
+
           <button
-            v-if="!day.isClosed && day.pendingClosure && canClose && !confirmingClosePanel"
-            type="button"
-            class="awp__cta"
-            @click="onCloseDayTap"
-          >
-            <lord-icon
-              class="awp__cta-icon"
-              src="/animations/clipboard-text-reveal.json"
-              state="in-reveal"
-              trigger="loop(1500)"
-              speed="1.5"
-              loading="lazy"
-              current-color
-              @ready="onIconReady"
-            />
-            <span>Cerrar el día</span>
-          </button>
-          <button
-            v-else-if="day.isClosed"
+            v-if="primaryAction.kind === 'reopen'"
             type="button"
             class="awp__secondary"
-            @click="emit('open-closure')"
+            @click="onPrimaryAction"
           >
-            Ver el cierre
+            {{ primaryAction.label }}
           </button>
-        </div>
-
-        <template v-if="day.isClosed">
           <button
-            v-if="!confirmingReopen"
+            v-else
             type="button"
-            class="awp__secondary awp__reopen"
-            @click="confirmingReopen = true"
+            class="awp__cta"
+            :disabled="primaryAction.disabled"
+            @click="onPrimaryAction"
           >
-            Reabrir cierre
-          </button>
-          <div v-else class="awp__confirm">
-            <p class="awp__confirm-text">¿Reabrir el cierre para hacer ajustes?</p>
-            <div class="awp__confirm-row">
-              <button type="button" class="awp__cta" @click="confirmReopenPanelAction">
-                Reabrir
-              </button>
-              <button type="button" class="awp__secondary" @click="confirmingReopen = false">
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </template>
-
-        <div class="awp__future">
-          <div class="awp__future-text">
-            <span class="awp__future-label">Permitir cierre anticipado</span>
-            <span class="awp__future-hint">Hoy (antes de las 19 h) y días futuros · solo esta sesión</span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="allowFutureClose"
-            aria-label="Permitir cierre anticipado (hoy y días futuros)"
-            class="awp__switch"
-            :class="{ 'awp__switch--on': allowFutureClose }"
-            @click="emit('update:allowFutureClose', !allowFutureClose)"
-          >
-            <span class="awp__switch-knob" />
+            <v-icon v-if="primaryAction.kind === 'close'" size="18" aria-hidden="true">
+              mdi-check-decagram-outline
+            </v-icon>
+            <v-icon v-else-if="primaryAction.kind === 'review'" size="18" aria-hidden="true">
+              mdi-clipboard-clock-outline
+            </v-icon>
+            {{ primaryAction.label }}
           </button>
         </div>
 
@@ -228,7 +314,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type {
@@ -238,6 +324,7 @@ import type {
   WaitlistOfferIndicator,
 } from '../types/booking.types';
 import type { ServiceCurrency } from '../types/service.types';
+import type { ClosureFilter } from './closure/types';
 import AgendaDayCard from './AgendaDayCard.vue';
 import PanelExtrasComposer from './PanelExtrasComposer.vue';
 import { computeClosureTotals } from '../utils/closureTotals';
@@ -288,7 +375,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   'open-booking': [booking: Booking];
   'open-block': [block: BlockedSlot];
-  'open-closure': [];
   'scan-qr': [];
   'close-day': [];
   'reopen-closure': [];
@@ -297,6 +383,7 @@ const emit = defineEmits<{
   'unmark-booking': [booking: Booking];
   'remove-extra': [extra: DailyExtra];
   'extras-changed': [];
+  'mark-all-attended': [bookings: Booking[]];
   'update:allowFutureClose': [value: boolean];
   close: [];
 }>();
@@ -310,27 +397,32 @@ const brandLabel = computed(() =>
 
 const closedSet = computed(() => new Set(props.closedDates));
 
+const dayExtras = computed(() =>
+  props.selectedDate ? props.extras.filter((extra) => extra.date === props.selectedDate) : [],
+);
+
 const day = computed(() => {
   const date = props.selectedDate;
   if (!date) return null;
 
   const list = props.bookings.filter((b) => b.date === date);
+  const hasExtras = dayExtras.value.length > 0;
   const isClosed = closedSet.value.has(date);
   const isPast = date < todayIso;
   const isFuture = date > todayIso;
   let pendingClosure = false;
   if (date === todayIso) {
-    // Sin la opción: cierre desde las 19 h y con reservas. Con la opción
-    // activada, hoy también se puede cerrar antes (incluso sin reservas).
+    // Sin la opción: cierre desde las 19 h y con actividad. Con la opción
+    // activada, hoy también se puede cerrar antes (incluso sin actividad).
     pendingClosure =
       !isClosed &&
       (nowHour >= CLOSURE_CUTOFF_HOUR || props.allowFutureClose) &&
-      (list.length > 0 || props.allowFutureClose);
+      (list.length > 0 || hasExtras || props.allowFutureClose);
   } else if (isPast) {
-    pendingClosure = !isClosed && list.length > 0;
+    pendingClosure = !isClosed && (list.length > 0 || hasExtras);
   } else if (isFuture && props.allowFutureClose) {
     // Opción temporal activada en el panel: el futuro se puede cerrar igual
-    // que un día pasado, incluso sin reservas (pre-cierre de un día vacío).
+    // que un día pasado, incluso sin actividad (pre-cierre de un día vacío).
     pendingClosure = !isClosed;
   }
 
@@ -358,10 +450,6 @@ const selectedBookings = computed(() => {
     .filter((b) => b.date === date)
     .sort((a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''));
 });
-
-const dayExtras = computed(() =>
-  props.selectedDate ? props.extras.filter((extra) => extra.date === props.selectedDate) : [],
-);
 
 interface DayItem {
   kind: 'booking' | 'extra';
@@ -395,12 +483,14 @@ const dayItems = computed<DayItem[]>(() => {
 
 const totals = computed(() => computeClosureTotals(selectedBookings.value, dayExtras.value));
 
-const currencyLines = computed(() =>
-  Object.entries(totals.value.totalRevenueByCurrency).map(([currency, amount]) => ({
-    currency: currency as ServiceCurrency,
-    label: formatCurrency(amount ?? 0, currency as ServiceCurrency),
-  })),
+const totalEntries = computed(
+  () => Object.entries(totals.value.totalRevenueByCurrency) as [ServiceCurrency, number][],
 );
+
+const singleTotalLabel = computed(() => {
+  const [currency, cents] = totalEntries.value[0] ?? ['CUP', 0];
+  return formatCurrency(cents, currency);
+});
 
 const cardsLocked = computed(
   () => !!day.value?.isClosed || (!!day.value?.isFuture && !props.allowFutureClose),
@@ -408,30 +498,179 @@ const cardsLocked = computed(
 
 const confirmingClosePanel = ref(false);
 const confirmingReopen = ref(false);
+const filter = ref<ClosureFilter>('all');
+const activeTab = ref<'day' | 'closure'>(day.value?.isClosed ? 'closure' : 'day');
+const bodyRef = ref<HTMLElement | null>(null);
+
+watch(activeTab, () => {
+  void nextTick(() => {
+    const el = bodyRef.value;
+    if (el && typeof el.scrollTo === 'function') el.scrollTo({ top: 0 });
+  });
+});
+
+const kpis = computed(() => [
+  { label: 'Programadas', value: totals.value.total },
+  { label: 'Pendientes', value: totals.value.pending },
+  { label: 'Asistieron', value: totals.value.attended },
+  { label: 'No asistieron', value: totals.value.noShows },
+  { label: 'Extras', value: totals.value.extras },
+  { label: 'Atendidos', value: totals.value.totalAttended },
+]);
+
+const progressPct = computed(() =>
+  totals.value.total > 0
+    ? Math.round((totals.value.attended / totals.value.total) * 100)
+    : 0,
+);
+
+const isPendingBooking = (booking: Booking) =>
+  booking.status === 'confirmed' || booking.status === 'in_progress';
+
+const pendingBookings = computed(() => selectedBookings.value.filter(isPendingBooking));
+
+const filterOptions = computed(() => [
+  {
+    value: 'all' as const,
+    label: 'Todas',
+    count: selectedBookings.value.length + dayExtras.value.length,
+  },
+  { value: 'pending' as const, label: 'Pendientes', count: pendingBookings.value.length },
+  {
+    value: 'attended' as const,
+    label: 'Asistieron',
+    count: totals.value.attended + dayExtras.value.length,
+  },
+  { value: 'no_show' as const, label: 'No asistieron', count: totals.value.noShows },
+]);
+
+const filteredDayItems = computed<DayItem[]>(() => {
+  switch (filter.value) {
+    case 'pending':
+      return dayItems.value.filter(
+        (item) => item.kind === 'booking' && !!item.booking && isPendingBooking(item.booking),
+      );
+    case 'attended':
+      return dayItems.value.filter(
+        (item) => item.kind === 'extra' || item.booking?.status === 'completed',
+      );
+    case 'no_show':
+      return dayItems.value.filter(
+        (item) => item.kind === 'booking' && item.booking?.status === 'no_show',
+      );
+    default:
+      return dayItems.value;
+  }
+});
+
+const emptyCopy = computed(() => {
+  switch (filter.value) {
+    case 'pending':
+      return 'No quedan citas pendientes. Todo está marcado.';
+    case 'attended':
+      return 'Aún no hay asistencias marcadas.';
+    case 'no_show':
+      return 'Nadie faltó en esta vista.';
+    default:
+      return 'Sin reservas para este día.';
+  }
+});
+
+const isFutureLocked = computed(() => !!day.value?.isFuture && !props.allowFutureClose);
+
+const showFutureToggle = computed(() => {
+  const d = day.value;
+  if (!d || d.isClosed) return false;
+  return d.isFuture || (d.date === todayIso && nowHour < CLOSURE_CUTOFF_HOUR);
+});
+
+const statusLabel = computed(() => {
+  if (day.value?.isClosed) return 'Cierre registrado';
+  if (isFutureLocked.value) return 'Día futuro';
+  if (!day.value?.pendingClosure) {
+    return totals.value.total === 0 ? 'Día sin reservas' : 'En curso';
+  }
+  if (totals.value.pending === 0) return 'Listo para cerrar';
+  return 'En curso';
+});
+
+const statusTone = computed(() => {
+  if (day.value?.isClosed) return 'closed';
+  if (isFutureLocked.value) return 'future';
+  if (day.value?.pendingClosure && totals.value.pending === 0) return 'ready';
+  return 'open';
+});
+
+type PrimaryActionKind = 'close' | 'review' | 'reopen' | 'wait';
+
+const primaryAction = computed<{
+  kind: PrimaryActionKind;
+  label: string;
+  disabled: boolean;
+}>(() => {
+  if (day.value?.isClosed) {
+    return { kind: 'reopen', label: 'Reabrir cierre', disabled: false };
+  }
+  if (isFutureLocked.value) {
+    return { kind: 'wait', label: 'Día futuro', disabled: true };
+  }
+  if (!props.canClose) {
+    return { kind: 'wait', label: 'Elegí un empleado', disabled: true };
+  }
+  if (!day.value?.pendingClosure) {
+    if (day.value?.date === todayIso && nowHour < CLOSURE_CUTOFF_HOUR) {
+      return { kind: 'wait', label: 'Cierre desde las 19 h', disabled: true };
+    }
+    return { kind: 'wait', label: 'Sin cierre pendiente', disabled: true };
+  }
+  if (totals.value.pending > 0) {
+    return {
+      kind: 'review',
+      label: `Revisar pendientes · ${totals.value.pending}`,
+      disabled: false,
+    };
+  }
+  return { kind: 'close', label: 'Cerrar día', disabled: false };
+});
+
+function onPrimaryAction() {
+  if (primaryAction.value.disabled) return;
+  switch (primaryAction.value.kind) {
+    case 'reopen':
+      activeTab.value = 'closure';
+      confirmingReopen.value = true;
+      break;
+    case 'review':
+      activeTab.value = 'day';
+      filter.value = 'pending';
+      break;
+    case 'close':
+      activeTab.value = 'closure';
+      confirmingClosePanel.value = true;
+      break;
+    default:
+      break;
+  }
+}
 
 watch(
   () => [props.selectedDate, props.employeeId],
   () => {
     confirmingClosePanel.value = false;
     confirmingReopen.value = false;
+    filter.value = 'all';
+    activeTab.value = day.value?.isClosed ? 'closure' : 'day';
   },
 );
 
 watch(
   () => day.value?.isClosed,
   (closed) => {
-    if (closed) confirmingClosePanel.value = false;
+    confirmingClosePanel.value = false;
+    confirmingReopen.value = false;
+    activeTab.value = closed ? 'closure' : 'day';
   },
 );
-
-function onCloseDayTap() {
-  // Con citas sin marcar, el cierre completo se opera en el diálogo.
-  if (totals.value.pending > 0) {
-    emit('open-closure');
-    return;
-  }
-  confirmingClosePanel.value = true;
-}
 
 function confirmClosePanelAction() {
   confirmingClosePanel.value = false;
@@ -442,49 +681,24 @@ function confirmReopenPanelAction() {
   confirmingReopen.value = false;
   emit('reopen-closure');
 }
-
-// ─── Lordicon del CTA de cierre ─────────────────────────────
-let ensureLordiconOnce: Promise<void> | null = null;
-function ensureLordicon(): Promise<void> {
-  ensureLordiconOnce ??= import('@lordicon/element').then((m) => m.defineElement());
-  return ensureLordiconOnce;
-}
-
-onMounted(() => {
-  void ensureLordicon();
-});
-
-/** Con movimiento reducido el loop deja el icono en el frame 0: fijarlo al final */
-function onIconReady(event: Event) {
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const icon = event.currentTarget as (HTMLElement & { seek?: (target: string) => void }) | null;
-  try {
-    icon?.seek?.('end');
-  } catch {
-    /* noop */
-  }
-}
 </script>
 
 <style scoped>
 .awp {
-  --panel-hairline: rgb(var(--v-theme-surface), 0.14);
-  --panel-soft: rgb(var(--v-theme-surface), 0.64);
-  --panel-faint: rgb(var(--v-theme-surface), 0.42);
-  --panel-hover: rgb(var(--v-theme-surface), 0.07);
+  --panel-hairline: rgb(var(--v-theme-on-surface), 0.14);
+  --panel-soft: rgb(var(--v-theme-on-surface), 0.64);
+  --panel-faint: rgb(var(--v-theme-on-surface), 0.42);
+  --panel-hover: rgb(var(--v-theme-on-surface), 0.07);
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  background: rgb(var(--v-theme-on-surface));
-  color: rgb(var(--v-theme-surface));
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .v-theme--dark .awp {
-  --panel-hairline: rgb(var(--v-theme-on-surface), 0.14);
-  --panel-soft: rgb(var(--v-theme-on-surface), 0.64);
   --panel-faint: rgb(var(--v-theme-on-surface), 0.44);
-  --panel-hover: rgb(var(--v-theme-on-surface), 0.07);
   background: rgb(var(--v-theme-surface-variant));
   color: rgb(var(--v-theme-on-surface));
 }
@@ -545,7 +759,7 @@ function onIconReady(event: Event) {
 }
 
 .awp__close:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-surface), 0.7);
+  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
   outline-offset: 2px;
 }
 
@@ -870,8 +1084,8 @@ function onIconReady(event: Event) {
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
+  background: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-surface));
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -880,11 +1094,6 @@ function onIconReady(event: Event) {
   transition:
     transform 0.15s ease,
     filter 0.15s ease;
-}
-
-.v-theme--dark .awp__cta {
-  background: rgb(var(--v-theme-on-surface));
-  color: rgb(var(--v-theme-surface));
 }
 
 .awp__cta:active {
@@ -902,6 +1111,7 @@ function onIconReady(event: Event) {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
   background: transparent;
   color: currentColor;
   font-size: 11px;
@@ -926,7 +1136,7 @@ function onIconReady(event: Event) {
 .awp__balance {
   border: 1px solid var(--panel-hairline);
   border-radius: 16px;
-  background: rgb(var(--v-theme-surface), 0.06);
+  background: rgb(var(--v-theme-on-surface), 0.04);
   padding: 14px 16px;
   margin-bottom: 12px;
 }
@@ -967,7 +1177,7 @@ function onIconReady(event: Event) {
 }
 
 .awp__balance-row + .awp__balance-row {
-  border-top: 1px solid rgb(var(--v-theme-surface), 0.06);
+  border-top: 1px solid rgb(var(--v-theme-on-surface), 0.08);
 }
 
 .awp__balance-row dt {
@@ -985,7 +1195,6 @@ function onIconReady(event: Event) {
   border: 1px dashed rgb(var(--v-theme-warning), 0.55);
   border-radius: 14px;
   padding: 12px;
-  margin-bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1276,6 +1485,415 @@ function onIconReady(event: Event) {
   .awp__title {
     font-size: 16px;
   }
+}
+
+/* ═══ Pestañas Día / Cierre ═══ */
+.awp__tabs {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px;
+  margin-bottom: 6px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+}
+
+.awp__tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--panel-soft);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.awp__tab--active {
+  background: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-surface));
+}
+
+.awp__tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-on-surface), 0.12);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.awp__tab--active .awp__tab-count {
+  background: rgb(var(--v-theme-surface), 0.22);
+  color: rgb(var(--v-theme-surface));
+}
+
+/* ═══ Cuerpo desplazable ═══ */
+.awp__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.awp__body::-webkit-scrollbar {
+  display: none;
+}
+
+.awp__body .awp__list {
+  flex: none;
+  overflow: visible;
+  padding: 4px 0 0;
+}
+
+/* ═══ Progreso ═══ */
+.awp__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.awp__progress-track {
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-on-surface), 0.12);
+  overflow: hidden;
+}
+
+.awp__progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-on-surface), 0.55);
+  transition: width 0.25s ease;
+}
+
+.awp__progress-fill--done {
+  background: rgb(var(--v-theme-success));
+}
+
+.awp__progress-label {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-soft);
+}
+
+/* ═══ Sellos de estado ═══ */
+.awp__seal--ready {
+  border-color: rgb(var(--v-theme-success), 0.4);
+  color: rgb(var(--v-theme-success));
+}
+
+.awp__seal--ready .awp__seal-dot {
+  background: rgb(var(--v-theme-success));
+}
+
+.awp__seal--future {
+  border-style: dashed;
+}
+
+.awp__seal--open .awp__seal-dot {
+  background: rgb(var(--v-theme-info));
+}
+
+/* ═══ Filtros del día ═══ */
+.awp__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 8px;
+}
+
+.awp__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--panel-soft);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.awp__filter--active {
+  border-color: rgb(var(--v-theme-on-surface), 0.8);
+  background: rgb(var(--v-theme-on-surface), 0.08);
+  color: currentColor;
+}
+
+.awp__filter-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.awp__bulk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  margin-bottom: 4px;
+  border: 1px dashed var(--panel-hairline);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--panel-soft);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.awp__bulk:active {
+  background: var(--panel-hover);
+}
+
+/* ═══ Resumen del cierre ═══ */
+.awp__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0 8px;
+}
+
+.awp__summary-kicker {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--panel-faint);
+}
+
+.awp__summary-total-value {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.awp__summary-total-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.awp__summary-meta {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--panel-soft);
+}
+
+.awp__kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel-hairline);
+}
+
+.awp__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.awp__kpi-value {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.awp__kpi-label {
+  font-size: 8.5px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--panel-faint);
+}
+
+.awp__ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--panel-hairline);
+  border-bottom: 1px dashed var(--panel-hairline);
+}
+
+.awp__ledger-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--panel-soft);
+}
+
+.awp__ledger-row strong {
+  font-variant-numeric: tabular-nums;
+  color: currentColor;
+}
+
+.awp__services {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.awp__services-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.awp__services-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--panel-soft);
+}
+
+.awp__services-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 10px;
+  border: 1px dashed var(--panel-hairline);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--panel-faint);
+}
+
+.awp__services-empty p {
+  max-width: 220px;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.awp__service-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.awp__service-rows::-webkit-scrollbar {
+  display: none;
+}
+
+.awp__service-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.08);
+  font-size: 11px;
+}
+
+.awp__service-row:last-child {
+  border-bottom: 0;
+}
+
+.awp__service-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  color: currentColor;
+}
+
+.awp__service-detail {
+  font-size: 9.5px;
+  color: var(--panel-faint);
+}
+
+.awp__service-amount {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══ Footer fijo ═══ */
+.awp__footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--panel-hairline);
+}
+
+.awp__footer-note {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--panel-soft);
+}
+
+.awp__cta:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

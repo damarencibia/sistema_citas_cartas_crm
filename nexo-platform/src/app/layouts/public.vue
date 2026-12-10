@@ -1,7 +1,7 @@
 <template>
   <v-layout :class="`portal-font-${portalConfig.fontPair}`">
     <v-app-bar
-      v-if="tenantStore.tenant"
+      v-if="tenantStore.tenant && !isPortalHome"
       color="transparent"
       elevation="0"
       density="comfortable"
@@ -79,6 +79,9 @@ import { resolvePortalConfig } from '@/shared/types/portal.types';
 
 const route = useRoute();
 const tenantStore = useTenantStore();
+
+/** Para ocultar la navbar global solo en la portada del negocio. */
+const isPortalHome = computed(() => route.name === 'public-business-profile');
 
 const landingAnchors = [
   { id: 'inicio', label: 'Inicio' },

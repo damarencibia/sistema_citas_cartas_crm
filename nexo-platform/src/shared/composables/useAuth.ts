@@ -14,7 +14,7 @@ export function useAuth() {
     error.value = null;
     try {
       await authStore.login(payload.email, payload.password);
-      router.push('/');
+      router.push('/dashboard');
     } catch (e: any) {
       error.value = e.message || 'Error al iniciar sesión';
     } finally {
@@ -37,7 +37,7 @@ export function useAuth() {
       // Con la confirmación de email desactivada, signUp devuelve sesión:
       // entrar directo al dashboard (evita el paso de login redundante).
       if (session) {
-        router.push('/');
+        router.push('/dashboard');
       } else {
         router.push('/auth/login');
       }

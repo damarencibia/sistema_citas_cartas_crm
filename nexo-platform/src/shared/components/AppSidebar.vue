@@ -87,7 +87,7 @@ function onModeChange(mode: WorkspaceMode) {
     router.push(
       mode === 'work'
         ? { path: '/appointments/agenda', query: { tab: 'reservas' } }
-        : { path: '/' },
+        : { path: '/dashboard' },
     );
   }
 }

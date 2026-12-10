@@ -167,7 +167,7 @@
                 'mab__day--today': day.isToday && !day.isSelected,
                 'mab__day--outside': !day.inMonth,
                 'mab__day--closed': day.inMonth && day.isClosed,
-                'mab__day--marked': day.inMonth && day.total > 0,
+                'mab__day--pending': day.inMonth && day.pendingClosure && !day.isClosed,
               }"
               :disabled="!day.inMonth"
               :aria-label="dayAria(day)"
@@ -179,7 +179,13 @@
                 <v-icon v-if="day.isClosed" size="10" class="mab__mark mab__mark--closed">
                   mdi-check-decagram
                 </v-icon>
-                <span v-else-if="day.pendingClosure" class="mab__mark mab__mark--pending" />
+                <v-icon
+                  v-else-if="day.pendingClosure"
+                  size="12"
+                  class="mab__mark mab__mark--pending"
+                >
+                  mdi-alert-circle
+                </v-icon>
                 <span v-if="day.pendingApproval > 0" class="mab__mark mab__mark--approval" />
               </span>
             </button>
@@ -316,6 +322,7 @@ const weeks = computed(() => {
 function dayAria(day: (typeof days.value)[number]) {
   const base = fmt(toIsoDateWithTime(day.date), "EEEE d 'de' MMMM", { locale: es });
   const parts = [base];
+  if (day.isToday) parts.push('hoy');
   if (day.total > 0) parts.push(`${day.total} ${day.total === 1 ? 'reserva' : 'reservas'}`);
   if (day.pendingApproval > 0) parts.push(`${day.pendingApproval} pendientes de aprobación`);
   if (day.isClosed) parts.push('día cerrado');
@@ -576,16 +583,25 @@ function onPickerPick(value: unknown) {
   }
 }
 
-/* Días con reservas: subrayado punteado (señal no dependiente del color) */
-.mab__day--marked:not(.mab__day--selected) .mab__daynum {
-  text-decoration: underline dotted;
-  text-decoration-color: rgb(var(--v-theme-primary), 0.75);
-  text-underline-offset: 4px;
+/* Día pendiente de cierre: aro discontinuo ámbar (misma geometría que el cerrado) */
+.mab__day--pending .mab__daynum {
+  color: rgb(var(--v-theme-warning));
+  font-weight: 700;
+}
+
+.mab__day--pending .mab__daynum::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px dashed rgb(var(--v-theme-warning));
+  pointer-events: none;
 }
 
 /* Hoy */
 .mab__day--today .mab__daynum {
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary), 0.7);
+  color: rgb(var(--v-theme-primary));
+  box-shadow: inset 0 0 0 2px rgb(var(--v-theme-primary));
   font-weight: 700;
 }
 
@@ -595,6 +611,22 @@ function onPickerPick(value: unknown) {
   color: rgb(var(--v-theme-on-primary));
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Día seleccionado sin estado: aro discontinuo primary girando */
+.mab__day--selected:not(.mab__day--closed):not(.mab__day--pending) .mab__daynum::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px dashed rgb(var(--v-theme-primary));
+  pointer-events: none;
+  animation: mab-closed-spin 5s linear infinite;
+}
+
+/* Seleccionado pendiente: conserva el aro ámbar de estado, ahora girando */
+.mab__day--pending.mab__day--selected .mab__daynum::after {
+  animation: mab-closed-spin 5s linear infinite;
 }
 
 .mab__daymarks {
@@ -626,10 +658,7 @@ function onPickerPick(value: unknown) {
 }
 
 .mab__mark--pending {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning));
 }
 
 .mab__mark--approval {
@@ -829,7 +858,9 @@ function onPickerPick(value: unknown) {
     transform: translateY(-50%);
   }
 
-  .mab__day--closed.mab__day--selected .mab__daynum::after {
+  .mab__day--closed.mab__day--selected .mab__daynum::after,
+  .mab__day--selected:not(.mab__day--closed):not(.mab__day--pending) .mab__daynum::after,
+  .mab__day--pending.mab__day--selected .mab__daynum::after {
     animation: none;
   }
 }

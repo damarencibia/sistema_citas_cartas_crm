@@ -9,6 +9,59 @@
 
     <main class="auth-shell">
       <aside class="auth-brand" aria-hidden="true">
+        <!-- Paisaje monocromo: misma identidad visual que la landing -->
+        <svg
+          class="auth-brand__scene"
+          viewBox="0 0 640 460"
+          preserveAspectRatio="xMidYMax slice"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient
+              id="auth-far"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stop-color="#3b3b3b" />
+              <stop offset="100%" stop-color="#2a2a2a" />
+            </linearGradient>
+            <linearGradient
+              id="auth-mid"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stop-color="#202020" />
+              <stop offset="100%" stop-color="#161616" />
+            </linearGradient>
+            <linearGradient
+              id="auth-front"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stop-color="#0d0d0d" />
+              <stop offset="100%" stop-color="#000000" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 250 L90 176 L150 214 L232 150 L320 226 L400 168 L470 210 L560 158 L640 222 L640 460 L0 460 Z"
+            fill="url(#auth-far)"
+          />
+          <path
+            d="M0 320 L110 236 L196 300 L286 224 L372 306 L470 244 L556 312 L640 258 L640 460 L0 460 Z"
+            fill="url(#auth-mid)"
+          />
+          <path
+            d="M0 396 L120 322 L214 384 L320 300 L430 388 L524 330 L640 402 L640 460 L0 460 Z"
+            fill="url(#auth-front)"
+          />
+        </svg>
+
         <div class="auth-brand__top">
           <div class="auth-brand__brand">
             <span class="auth-brand__monogram">N</span>
@@ -109,21 +162,27 @@ withDefaults(
 
 <style scoped lang="scss">
 /* ============================================================
-   Nexo auth — Editorial Split
-   Onyx + Platinum + orange accent. No background images.
+   Nexo auth — Split monocromo (estilo landing «Authentik»)
+   Tinta negra sobre papel blanco, con grises finos.
    ============================================================ */
 .auth-scene {
-  --nx-onyx: #222526;
-  --nx-onyx-deep: #17191a;
-  --nx-platinum: #e0e0e0;
-  --nx-orange: #fc4c13;
+  --nx-onyx: #0a0a0a;
+  --nx-onyx-deep: #000000;
+  --nx-platinum: #f4f4f4;
+  --nx-ink: #0a0a0a;
+  --nx-orange: #0a0a0a; // compat: el acento ya es monocromo
   --nx-hairline: rgba(29, 29, 29, 0.12);
   --nx-hairline-strong: rgba(29, 29, 29, 0.22);
   --nx-surface: #ffffff;
   --nx-field: #ffffff;
   --nx-cta-bg: var(--nx-onyx);
   --nx-cta-fg: var(--nx-platinum);
-  --nx-cta-shadow: rgba(34, 37, 38, 0.28);
+  --nx-cta-shadow: rgba(10, 10, 10, 0.28);
+  // Vuetify dentro de auth también en blanco y negro.
+  --v-theme-primary: 10, 10, 10;
+  --v-theme-secondary: 82, 82, 82;
+  --v-theme-primary-darken-1: 38, 38, 38;
+  --v-theme-primary-lighten-1: 115, 115, 115;
   --nx-motion: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --nx-panel-pad: clamp(24px, 4vw, 56px);
 
@@ -166,7 +225,7 @@ withDefaults(
   right: -120px;
   width: 440px;
   height: 440px;
-  background: rgba(252, 76, 19, 0.18);
+  background: rgba(10, 10, 10, 0.05);
 }
 
 .auth-scene__glow--two {
@@ -174,7 +233,7 @@ withDefaults(
   left: 34%;
   width: 400px;
   height: 400px;
-  background: rgba(252, 76, 19, 0.08);
+  background: rgba(10, 10, 10, 0.03);
 }
 
 .auth-scene__grid {
@@ -222,9 +281,9 @@ withDefaults(
   overflow: hidden;
   color: var(--nx-platinum);
   background:
-    radial-gradient(90% 70% at 10% 0%, rgba(252, 76, 19, 0.24), transparent 56%),
-    radial-gradient(80% 60% at 92% 100%, rgba(252, 76, 19, 0.1), transparent 60%),
-    linear-gradient(160deg, #2a2d2e 0%, var(--nx-onyx) 46%, var(--nx-onyx-deep) 100%);
+    radial-gradient(90% 70% at 10% 0%, rgba(255, 255, 255, 0.1), transparent 56%),
+    radial-gradient(80% 60% at 92% 100%, rgba(255, 255, 255, 0.05), transparent 60%),
+    linear-gradient(160deg, #141414 0%, var(--nx-onyx) 46%, var(--nx-onyx-deep) 100%);
 }
 
 .auth-brand::before {
@@ -254,6 +313,16 @@ withDefaults(
   z-index: 1;
 }
 
+.auth-brand > .auth-brand__scene {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 0;
+  width: 100%;
+  height: min(58%, 430px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .auth-brand__top {
   display: flex;
   align-items: flex-start;
@@ -273,12 +342,12 @@ withDefaults(
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--nx-orange);
-  color: #ffffff;
+  background: #ffffff;
+  color: #0a0a0a;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  box-shadow: 0 10px 28px rgba(252, 76, 19, 0.32);
+  box-shadow: 0 10px 28px rgba(255, 255, 255, 0.16);
 }
 
 .auth-brand__wordmark {
@@ -312,7 +381,7 @@ withDefaults(
   width: 36px;
   height: 2px;
   margin-bottom: 24px;
-  background: var(--nx-orange);
+  background: #ffffff;
 }
 
 .auth-brand__title {
@@ -358,7 +427,7 @@ withDefaults(
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--nx-orange);
+  color: rgba(244, 244, 244, 0.62);
 }
 
 .auth-brand__point-title {
@@ -417,7 +486,7 @@ withDefaults(
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--nx-orange);
+  background: var(--nx-ink, #0a0a0a);
   color: #ffffff;
   font-size: 13px;
   font-weight: 800;

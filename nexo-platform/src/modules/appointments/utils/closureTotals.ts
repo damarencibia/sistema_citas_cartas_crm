@@ -18,17 +18,24 @@ function addToTotals(totals: CurrencyTotals, currency: ServiceCurrency, price: n
 }
 
 /**
- * Totales económicos del cierre de un día (fuente única): los usan
- * tanto el diálogo de cierre como el panel lateral de la agenda.
+ * Totales económicos del cierre de un día (fuente única del panel de agenda).
  * `bookings` y `extras` deben venir ya filtrados por empleado y fecha.
+ *
+ * Las reservas canceladas no forman parte de la jornada y no bloquean el
+ * cierre. Las pendientes de aprobación tampoco bloquean: solo las citas
+ * confirmadas o en curso cuentan como "por marcar".
  */
 export function computeClosureTotals(bookings: Booking[], extras: DailyExtra[]): ClosureTotals {
-  const total = bookings.length;
-  const attended = bookings.filter((booking) => booking.status === 'completed').length;
-  const noShows = bookings.filter((booking) => booking.status === 'no_show').length;
+  const activeBookings = bookings.filter((booking) => booking.status !== 'cancelled');
+  const total = activeBookings.length;
+  const attended = activeBookings.filter((booking) => booking.status === 'completed').length;
+  const noShows = activeBookings.filter((booking) => booking.status === 'no_show').length;
+  const pending = activeBookings.filter(
+    (booking) => booking.status === 'confirmed' || booking.status === 'in_progress',
+  ).length;
 
   const revenueScheduledByCurrency: CurrencyTotals = {};
-  for (const booking of bookings) {
+  for (const booking of activeBookings) {
     if (booking.status !== 'completed' || !booking.service) continue;
     addToTotals(revenueScheduledByCurrency, booking.service.currency ?? 'CUP', booking.service.price ?? 0);
   }
@@ -53,7 +60,7 @@ export function computeClosureTotals(bookings: Booking[], extras: DailyExtra[]):
     breakdownMap.set(key, row);
   }
 
-  for (const booking of bookings) {
+  for (const booking of activeBookings) {
     if (booking.status !== 'completed') continue;
     addRow(
       booking.service?.name || 'Servicio',
@@ -73,7 +80,7 @@ export function computeClosureTotals(bookings: Booking[], extras: DailyExtra[]):
     total,
     attended,
     noShows,
-    pending: total - attended - noShows,
+    pending,
     extras: extras.length,
     totalAttended: attended + extras.length,
     revenueScheduledByCurrency,

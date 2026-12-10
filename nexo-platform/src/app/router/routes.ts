@@ -3,6 +3,12 @@ import type { RouteRecordRaw } from 'vue-router';
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
+    name: 'landing',
+    component: () => import('@/modules/marketing/views/LandingView.vue'),
+    meta: { title: 'Nexo — Gestión de citas, clientes y eventos', standalone: true },
+  },
+  {
+    path: '/dashboard',
     component: () => import('@/app/layouts/default.vue'),
     meta: { requiresAuth: true },
     children: [
@@ -13,7 +19,7 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'Dashboard', icon: 'mdi-view-dashboard', workspace: 'admin' },
       },
       {
-        path: 'appointments',
+        path: '/appointments',
         meta: { title: 'Citas', icon: 'mdi-calendar-clock' },
         children: [
           {
@@ -73,7 +79,7 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
       {
-        path: 'events',
+        path: '/events',
         meta: { title: 'Eventos', icon: 'mdi-calendar-star', workspace: 'admin' },
         children: [
           {
@@ -85,7 +91,7 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
       {
-        path: 'crm',
+        path: '/crm',
         meta: { title: 'CRM', icon: 'mdi-account-group', workspace: 'admin' },
         children: [
           {
@@ -115,7 +121,7 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
       {
-        path: 'settings',
+        path: '/settings',
         meta: { title: 'Configuración', icon: 'mdi-cog' },
         children: [
           {

@@ -33,7 +33,7 @@
   content: '';
   width: 18px;
   height: 1px;
-  background: var(--nx-orange, #fc4c13);
+  background: var(--nx-ink, #0a0a0a);
 }
 
 .auth-title {
@@ -102,7 +102,7 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--nx-orange, #fc4c13);
+  color: var(--nx-ink, #0a0a0a);
 }
 
 .auth-section__label {
@@ -504,7 +504,7 @@
 /* ---------- Foco accesible ---------- */
 .auth-form :focus-visible,
 .auth-success :focus-visible {
-  outline: 2px solid var(--nx-orange, #fc4c13);
+  outline: 2px solid var(--nx-ink, #0a0a0a);
   outline-offset: 2px;
 }
 

@@ -109,19 +109,19 @@
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
-        @open-closure="onPanelClosure"
         @scan-qr="showQrScanner = true"
         @close-booking="onPanelCloseBooking"
         @no-show-booking="onPanelNoShowBooking"
         @unmark-booking="onUnmarkBooking"
         @remove-extra="onPanelRemoveExtra"
         @extras-changed="loadDayExtras"
+        @mark-all-attended="onMarkAllAttended"
         @close-day="onPanelCloseDay"
         @reopen-closure="onPanelReopen"
       />
     </div>
 
-    <!-- Panel del día en móvil: un solo overlay para agenda, detalle y cierre -->
+    <!-- Panel del día en móvil: un solo overlay para agenda y detalle -->
     <v-dialog
       :model-value="dayDialogOpen"
       fullscreen
@@ -150,32 +150,6 @@
         @reopen-booking="onReopenSelected"
       />
 
-      <DetailDialog
-        v-else-if="showClosure"
-        :visible="showClosure"
-        inline
-        title="Cierre del día"
-        :meta="closureMeta"
-        :sealed="dayClosed"
-        @close="closeClosure()"
-      >
-        <DailyClosureDialog
-          ref="closurePanelRef"
-          :visible="showClosure"
-          :employee-id="filters.employee_id"
-          :date="filters.date ?? ''"
-          :tenant-id="tenantId"
-          :allow-future-close="allowFutureClose"
-          @mark-attended="onMarkAttended"
-          @mark-no-show="onMarkNoShow"
-          @cancel-selection="onCancelSelection"
-          @mark-all-attended="onMarkAllAttended"
-          @remove-extra="onRemoveExtra"
-          @closure-changed="onClosureChanged"
-          @close-dialog="closeClosure()"
-        />
-      </DetailDialog>
-
       <AgendaWorkspacePanel
         v-else
         variant="dialog"
@@ -195,13 +169,13 @@
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
         @open-block="onReleaseBlock"
-        @open-closure="onPanelClosure"
         @scan-qr="showQrScanner = true"
         @close-booking="onPanelCloseBooking"
         @no-show-booking="onPanelNoShowBooking"
         @unmark-booking="onUnmarkBooking"
         @remove-extra="onPanelRemoveExtra"
         @extras-changed="loadDayExtras"
+        @mark-all-attended="onMarkAllAttended"
         @close-day="onPanelCloseDay"
         @reopen-closure="onPanelReopen"
         @close="dayDialogOpen = false"
@@ -226,34 +200,6 @@
         @rotate-offer="onRotateOffer"
         @reopen-booking="onReopenSelected"
       />
-
-      <!-- Cierre del día: pantalla completa, shell editorial compartido -->
-      <DetailDialog
-        :visible="showClosure"
-        title="Cierre del día"
-        :meta="closureMeta"
-        :sealed="dayClosed"
-        :width="920"
-        stretch
-        force-fullscreen
-        @close="closeClosure()"
-      >
-        <DailyClosureDialog
-          ref="closurePanelRef"
-          :visible="showClosure"
-          :employee-id="filters.employee_id"
-          :date="filters.date ?? ''"
-          :tenant-id="tenantId"
-          :allow-future-close="allowFutureClose"
-          @mark-attended="onMarkAttended"
-          @mark-no-show="onMarkNoShow"
-          @cancel-selection="onCancelSelection"
-          @mark-all-attended="onMarkAllAttended"
-          @remove-extra="onRemoveExtra"
-          @closure-changed="onClosureChanged"
-          @close-dialog="closeClosure()"
-        />
-      </DetailDialog>
     </template>
 
     <QrCloseDialog v-model="showQrScanner" @closed="onQrClosed" />
@@ -264,17 +210,14 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import { formatDate } from '@/shared/utils/format';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useBookingStore } from '../stores/booking.store';
 import { useEmployeeStore } from '../stores/employee.store';
 import BookingDetailDialog from '../components/BookingDetailDialog.vue';
 import WaitlistPanel from '../components/WaitlistPanel.vue';
-import DailyClosureDialog from '../components/DailyClosureDialog.vue';
 import QrCloseDialog from '../components/QrCloseDialog.vue';
 import AgendaEmployeePicker from '../components/AgendaEmployeePicker.vue';
 import BinarySwitch from '@/shared/components/BinarySwitch.vue';
-import DetailDialog from '../components/DetailDialog.vue';
 import MonthlyAgendaBoard from '../components/MonthlyAgendaBoard.vue';
 import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
 import { dailyExtrasRepository } from '../repositories/daily-extras.repository';
@@ -320,7 +263,6 @@ const monthClosedDates = ref<string[]>([]);
 const dayBlocks = ref<BlockedSlot[]>([]);
 const dayDialogOpen = ref(false);
 const showDetail = ref(false);
-const showClosure = ref(false);
 const showQrScanner = ref(false);
 // Apertura del escáner desde el dock móvil (AppSidebar) vía ui.store.
 watch(
@@ -332,11 +274,8 @@ watch(
 watch(showQrScanner, (open) => {
   if (!open && uiStore.qrScannerOpen) uiStore.setQrScannerOpen(false);
 });
-const dayClosed = ref(false);
-/** Opción temporal (interruptor del panel): permite cerrar días futuros en esta sesión */
 const allowFutureClose = ref(false);
 const selectedBooking = ref<Booking | null>(null);
-const closurePanelRef = ref<InstanceType<typeof DailyClosureDialog> | null>(null);
 const isEmployeeView = computed(() => authStore.userRole === 'employee');
 const { ownEmployeeId: myEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 const workspaceStore = useWorkspaceStore();
@@ -439,16 +378,6 @@ const selectedEmployeeName = computed(() => {
   return emp ? `${emp.first_name} ${emp.last_name}` : '';
 });
 
-const closureEmployeeName = computed(() => {
-  if (!filters.employee_id) return 'Sin empleado';
-  return selectedEmployeeName.value || 'Empleado';
-});
-
-/** Meta editorial del shell: fecha · empleado */
-const closureMeta = computed(
-  () => `${filters.date ? formatDate(filters.date) : ''} · ${closureEmployeeName.value}`,
-);
-
 /**
  * Reservas que participan del mapa de cola: agenda, mes y la ficha
  * seleccionada. La ficha cancelada sale de los listados, pero debe
@@ -514,7 +443,7 @@ const pendingOffersByBooking = computed<Record<string, WaitlistOfferIndicator>>(
   // Collect all notified entries with valid offers across all bookings
   let earliestEntry: WaitlistEntry | null = null;
   let earliestExpires = Infinity;
-  for (const [bookingId, entries] of Object.entries(waitlistBySlot.value)) {
+  for (const [, entries] of Object.entries(waitlistBySlot.value)) {
     for (const entry of entries) {
       if (
         entry.status === 'notified' &&
@@ -559,28 +488,6 @@ async function loadDayBlocks() {
     );
   } catch {
     dayBlocks.value = [];
-  }
-}
-
-function openClosure() {
-  if (!filters.employee_id || !filters.date) return;
-  showClosure.value = true;
-  employeeStore.fetchEmployeeServices(filters.employee_id);
-}
-
-async function loadDayClosed() {
-  if (!filters.employee_id || !filters.date) {
-    dayClosed.value = false;
-    return;
-  }
-  try {
-    const closure = await dailyClosureRepository.getByEmployeeAndDate(
-      filters.employee_id,
-      filters.date,
-    );
-    dayClosed.value = !!closure;
-  } catch {
-    dayClosed.value = false;
   }
 }
 
@@ -682,8 +589,6 @@ watch(
   },
 );
 
-watch(() => [filters.employee_id, filters.date], loadDayClosed, { immediate: true });
-
 watch(() => [filters.employee_id, filters.date], loadDayBlocks, { immediate: true });
 
 watch(monthAnchor, () => {
@@ -727,7 +632,6 @@ watch(
 watch(dayDialogOpen, (open) => {
   if (!open) {
     showDetail.value = false;
-    showClosure.value = false;
   }
 });
 
@@ -778,7 +682,6 @@ async function refreshAgenda() {
       }),
       loadMonthData(true),
       loadMonthClosedDates(),
-      loadDayClosed(),
       loadDayExtras(),
       loadDayBlocks(),
       bookingStore.fetchWaitlist(),
@@ -799,17 +702,6 @@ watch(
   { flush: 'post' },
 );
 
-/** Cerrar/reabrir un día actualiza tanto el estado del día como el set mensual */
-function onClosureChanged(closed: boolean) {
-  dayClosed.value = closed;
-  const date = filters.date;
-  if (!date) return;
-  const set = new Set(monthClosedDates.value);
-  if (closed) set.add(date);
-  else set.delete(date);
-  monthClosedDates.value = [...set];
-}
-
 function openDetail(booking: Booking) {
   selectedBooking.value = booking;
   showDetail.value = true;
@@ -818,11 +710,6 @@ function openDetail(booking: Booking) {
 /** Cierra el detalle sin tocar el panel de agenda que queda detrás. */
 function closeDetail() {
   showDetail.value = false;
-}
-
-/** Cierra el cierre del día sin tocar el panel de agenda que queda detrás. */
-function closeClosure() {
-  showClosure.value = false;
 }
 
 /**
@@ -839,20 +726,12 @@ function onDayDialogUpdate(value: boolean) {
     closeDetail();
     return;
   }
-  if (showClosure.value) {
-    closeClosure();
-    return;
-  }
   dayDialogOpen.value = false;
 }
 
 /** Acciones del panel del día: el panel queda detrás para volver a la agenda */
 function onPanelBooking(booking: Booking) {
   openDetail(booking);
-}
-
-function onPanelClosure() {
-  openClosure();
 }
 
 async function refreshBookings() {
@@ -958,11 +837,10 @@ async function onWaitlistCancel(entry: WaitlistEntry) {
 }
 
 // Cierre por QR: la RPC ya cerró la cita y registró el log; aquí solo
-// se refrescan agenda, mes y panel de cierre.
+// se refrescan agenda, mes y panel del día.
 async function onQrClosed(result: QrCloseResult) {
   await refreshBookings();
   await loadMonthData();
-  closurePanelRef.value?.loadExtras();
   if (result.already_completed) {
     notification.info(`La cita de ${result.customer_name} ya estaba cerrada`);
   } else {
@@ -970,7 +848,7 @@ async function onQrClosed(result: QrCloseResult) {
   }
 }
 
-// Daily closure handlers
+// Handlers del panel del día: asistencia, no-show y extras
 async function onMarkAttended(booking: Booking) {
   try {
     // Si estaba marcada como no asistió, primero se reabre para liberar oferta/bloqueo.
@@ -982,7 +860,6 @@ async function onMarkAttended(booking: Booking) {
     await refreshBookings();
     await bookingStore.fetchWaitlist();
     await loadDayBlocks();
-    closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
   }
@@ -997,7 +874,6 @@ async function onMarkNoShow(booking: Booking) {
       `${booking.customer_name || 'Cliente'} marcado como no asistido; turno cerrado`,
     );
     await refreshAfterSlotChange();
-    closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
   }
@@ -1014,7 +890,6 @@ async function onUnmarkBooking(booking: Booking) {
     }
     notification.success('Cita desmarcada');
     await refreshAfterSlotChange();
-    closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'No pudimos desmarcar la cita');
   }
@@ -1030,7 +905,6 @@ async function refreshAfterSlotChange() {
     if (fresh) selectedBooking.value = fresh;
   }
 }
-
 
 async function onOfferSlot() {
   const booking = selectedBooking.value;
@@ -1106,17 +980,6 @@ async function onReopenSelected() {
   if (selectedBooking.value) await onUnmarkBooking(selectedBooking.value);
 }
 
-async function onCancelSelection(booking: Booking) {
-  try {
-    await bookingStore.updateStatus(booking.id, 'confirmed');
-    notification.success('Selección cancelada — cita vuelta a pendiente');
-    await refreshBookings();
-    closurePanelRef.value?.loadExtras();
-  } catch (e) {
-    notification.error((e as Error).message || 'Error al cancelar selección');
-  }
-}
-
 async function onMarkAllAttended(bookings: Booking[]) {
   try {
     for (const b of bookings) {
@@ -1124,7 +987,7 @@ async function onMarkAllAttended(bookings: Booking[]) {
     }
     notification.success(`${bookings.length} citas marcadas como asistidas`);
     await refreshBookings();
-    closurePanelRef.value?.loadExtras();
+    await loadMonthData();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estados');
   }
@@ -1134,7 +997,6 @@ async function onRemoveExtra(extra: DailyExtra) {
   try {
     await dailyExtrasRepository.remove(extra.id);
     notification.success('Extra eliminado');
-    closurePanelRef.value?.loadExtras();
   } catch (e) {
     notification.error((e as Error).message || 'Error al eliminar extra');
   }

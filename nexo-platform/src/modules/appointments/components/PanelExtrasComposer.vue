@@ -290,7 +290,6 @@ async function submit() {
   flex-shrink: 0;
   border-top: 1px solid var(--panel-hairline);
   padding-top: 14px;
-  color-scheme: dark;
 }
 
 .pec__toggle {
@@ -358,7 +357,7 @@ async function submit() {
 }
 
 .pec__mode--active {
-  background: rgb(var(--v-theme-surface), 0.16);
+  background: rgb(var(--v-theme-on-surface), 0.12);
   color: inherit;
 }
 
@@ -388,7 +387,7 @@ async function submit() {
   padding: 0 12px;
   border: 1px solid var(--panel-hairline);
   border-radius: 12px;
-  background: rgb(var(--v-theme-surface), 0.07);
+  background: rgb(var(--v-theme-on-surface), 0.04);
   color: inherit;
   font: inherit;
   font-size: 14px;
@@ -396,7 +395,7 @@ async function submit() {
 }
 
 .pec__input:focus {
-  border-color: rgb(var(--v-theme-surface), 0.45);
+  border-color: rgb(var(--v-theme-on-surface), 0.45);
 }
 
 .pec__select-wrap {
@@ -449,7 +448,7 @@ async function submit() {
   text-align: center;
   border: 1px solid var(--panel-hairline);
   border-radius: 12px;
-  background: rgb(var(--v-theme-surface), 0.07);
+  background: rgb(var(--v-theme-on-surface), 0.04);
   color: inherit;
   font: inherit;
   font-size: 15px;

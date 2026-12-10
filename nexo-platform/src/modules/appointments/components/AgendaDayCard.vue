@@ -446,7 +446,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 .adc:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-surface), 0.65);
+  outline: 2px solid rgb(var(--v-theme-on-surface), 0.65);
   outline-offset: 2px;
 }
 
@@ -470,14 +470,14 @@ function onKeydown(e: KeyboardEvent) {
 .adc__reveal--primary {
   justify-content: flex-start;
   background: color-mix(in srgb, rgb(var(--v-theme-error)) 26%, transparent);
-  color: color-mix(in srgb, rgb(var(--v-theme-error)) 45%, white);
+  color: rgb(var(--v-theme-error));
 }
 
 /* Swipe ← (revela a la derecha): asistió. */
 .adc__reveal--attend {
   justify-content: flex-end;
   background: color-mix(in srgb, rgb(var(--v-theme-success)) 26%, transparent);
-  color: color-mix(in srgb, rgb(var(--v-theme-success)) 45%, white);
+  color: rgb(var(--v-theme-success));
 }
 
 .adc__card {
@@ -490,7 +490,7 @@ function onKeydown(e: KeyboardEvent) {
   overflow: hidden;
   border: 1px solid var(--panel-hairline);
   border-radius: 16px;
-  background: rgb(var(--v-theme-surface), 0.07);
+  background: rgb(var(--v-theme-on-surface), 0.04);
   color: inherit;
   will-change: transform;
   touch-action: pan-y;
@@ -512,7 +512,7 @@ function onKeydown(e: KeyboardEvent) {
 
 @media (hover: hover) {
   .adc__card:hover {
-    background: rgb(var(--v-theme-surface), 0.11);
+    background: rgb(var(--v-theme-on-surface), 0.07);
   }
 }
 
@@ -591,7 +591,7 @@ function onKeydown(e: KeyboardEvent) {
   border-radius: 999px;
   border: 1px solid rgb(var(--v-theme-info), 0.5);
   background: rgb(var(--v-theme-info), 0.12);
-  color: color-mix(in srgb, rgb(var(--v-theme-info)) 72%, white);
+  color: rgb(var(--v-theme-info));
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -625,13 +625,13 @@ function onKeydown(e: KeyboardEvent) {
   place-items: center;
   background: rgb(var(--v-theme-success), 0.12);
   box-shadow: inset 0 0 0 1px rgb(var(--v-theme-success), 0.3);
-  color: color-mix(in srgb, rgb(var(--v-theme-success)) 72%, white);
+  color: rgb(var(--v-theme-success));
 }
 
 .adc__seal--noshow {
   background: rgb(var(--v-theme-error), 0.12);
   box-shadow: inset 0 0 0 1px rgb(var(--v-theme-error), 0.3);
-  color: color-mix(in srgb, rgb(var(--v-theme-error)) 72%, white);
+  color: rgb(var(--v-theme-error));
 }
 
 /* Drawer interno: al tocar la tarjeta se desliza desde la derecha dentro
@@ -648,7 +648,7 @@ function onKeydown(e: KeyboardEvent) {
   border: 1px solid var(--panel-hairline);
   /* Superficie sólida (sin cristal): tono del panel ligeramente elevado,
      para que el drawer se lea como una hoja interna y no como un parche. */
-  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 88%, rgb(var(--v-theme-surface)));
+  background: rgb(var(--v-theme-surface));
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
   transform: translateX(calc(100% + 12px));
   visibility: hidden;
@@ -689,7 +689,7 @@ function onKeydown(e: KeyboardEvent) {
   padding: 3px 7px;
   border-radius: 7px;
   background: rgb(var(--v-theme-info), 0.14);
-  color: color-mix(in srgb, rgb(var(--v-theme-info)) 68%, white);
+  color: rgb(var(--v-theme-info));
   font-size: 10px;
   font-weight: 600;
   line-height: 1.3;
@@ -733,7 +733,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 .adc__drawer-btn--attend {
-  color: color-mix(in srgb, rgb(var(--v-theme-success)) 65%, white);
+  color: rgb(var(--v-theme-success));
 }
 
 .adc__drawer-btn--attend:hover:not(:disabled) {
@@ -742,7 +742,7 @@ function onKeydown(e: KeyboardEvent) {
 
 .adc__drawer-btn--noshow,
 .adc__drawer-btn--remove {
-  color: color-mix(in srgb, rgb(var(--v-theme-error)) 65%, white);
+  color: rgb(var(--v-theme-error));
 }
 
 .adc__drawer-btn--noshow:hover:not(:disabled),
@@ -751,7 +751,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 .adc__drawer-btn--unmark {
-  color: color-mix(in srgb, rgb(var(--v-theme-warning)) 65%, white);
+  color: rgb(var(--v-theme-warning));
 }
 
 .adc__drawer-btn--unmark:hover:not(:disabled) {
