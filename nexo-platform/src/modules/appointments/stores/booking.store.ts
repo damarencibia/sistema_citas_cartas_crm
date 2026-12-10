@@ -359,8 +359,11 @@ export const useBookingStore = defineStore('appointments/bookings', {
     },
 
     /** Ofrece a la cola el turno liberado por una cancelación. */
-    async offerWaitlistSlot(bookingId: string): Promise<WaitlistSlotOfferResult> {
-      return bookingRepository.offerWaitlistSlot(bookingId);
+    async offerWaitlistSlot(
+      bookingId: string,
+      waitlistId?: string | null,
+    ): Promise<WaitlistSlotOfferResult> {
+      return bookingRepository.offerWaitlistSlot(bookingId, waitlistId);
     },
 
     async reopenBooking(bookingId: string): Promise<Booking> {

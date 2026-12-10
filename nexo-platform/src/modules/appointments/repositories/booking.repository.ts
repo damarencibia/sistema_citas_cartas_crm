@@ -896,10 +896,14 @@ export const bookingRepository = {
     return row as NoShowResolution;
   },
 
-  /** Ofrece el turno de una cita cancelada al primero en la cola. */
-  async offerWaitlistSlot(bookingId: string): Promise<WaitlistSlotOfferResult> {
+  /** Ofrece el turno de una cita cancelada a la cola (primero o persona concreta). */
+  async offerWaitlistSlot(
+    bookingId: string,
+    waitlistId?: string | null,
+  ): Promise<WaitlistSlotOfferResult> {
     const { data, error } = await (supabase as any).rpc('offer_waitlist_slot', {
       p_booking_id: bookingId,
+      p_waitlist_id: waitlistId ?? null,
     });
     if (error) throw new Error(error.message || 'No pudimos ofrecer el turno.');
     const row = Array.isArray(data) ? data[0] : data;

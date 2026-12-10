@@ -295,6 +295,7 @@ import type {
   DailyExtra,
   BlockedSlot,
   QrCloseResult,
+  CancelTurnPayload,
 } from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
 
@@ -448,9 +449,22 @@ const closureMeta = computed(
   () => `${filters.date ? formatDate(filters.date) : ''} · ${closureEmployeeName.value}`,
 );
 
+/**
+ * Reservas que participan del mapa de cola: agenda, mes y la ficha
+ * seleccionada. La ficha cancelada sale de los listados, pero debe
+ * seguir mostrando su oferta y su link.
+ */
+const waitlistBookings = computed<Booking[]>(() => {
+  const byId = new Map<string, Booking>();
+  for (const b of bookingStore.bookings) byId.set(b.id, b);
+  for (const b of monthBookings.value) byId.set(b.id, b);
+  if (selectedBooking.value) byId.set(selectedBooking.value.id, selectedBooking.value);
+  return [...byId.values()];
+});
+
 const waitlistBySlot = computed<Record<string, WaitlistEntry[]>>(() => {
   const map: Record<string, WaitlistEntry[]> = {};
-  for (const b of bookingStore.bookings) {
+  for (const b of waitlistBookings.value) {
     if (!b.date || !b.start_time) continue;
     const time = b.start_time.slice(0, 5);
     const matches = bookingStore.waitlist.filter(
@@ -459,7 +473,8 @@ const waitlistBySlot = computed<Record<string, WaitlistEntry[]>>(() => {
         (!e.entry_expires_at || new Date(e.entry_expires_at) > new Date()) &&
         e.service_id === b.service_id &&
         e.preferred_date === b.date &&
-        (e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
+        (e.preference === 'flexible' ||
+          e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
           (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
         (e.employee_id === null || e.employee_id === b.employee_id),
     );
@@ -844,7 +859,7 @@ async function refreshBookings() {
   await bookingStore.fetchBookings();
 }
 
-async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
+async function onCancelTurn(data: CancelTurnPayload) {
   const booking = selectedBooking.value;
   if (!booking) return;
   try {
@@ -881,25 +896,31 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
       return;
     }
 
-    // Cancelar libera el turno: se activa la cola y se ofrece al primero.
+    // El panel de cancelación ya decidió qué hacer con el turno:
+    // liberarlo sin oferta, ofrecerlo al primero o a una persona concreta.
     let offered = false;
-    try {
-      const result = await bookingStore.offerWaitlistSlot(booking.id);
-      offered = result.action === 'offer';
-      if (offered) {
-        notification.success(
-          `Turno cancelado. Link de confirmación generado para ${
-            result.customer_name || 'el primero en la cola'
-          }.`,
+    if (data.queueAction === 'release') {
+      notification.success('Turno cancelado; el horario quedó disponible');
+    } else {
+      try {
+        const waitlistId = data.queueAction === 'specific' ? data.waitlistId : null;
+        const result = await bookingStore.offerWaitlistSlot(booking.id, waitlistId);
+        offered = result.action === 'offer';
+        if (offered) {
+          notification.success(
+            `Turno cancelado. Link de confirmación generado para ${
+              result.customer_name || 'la persona seleccionada'
+            }.`,
+          );
+        } else {
+          notification.success('Turno cancelado; el horario quedó disponible');
+        }
+      } catch (offerError) {
+        notification.warning(
+          (offerError as Error).message ||
+            'Turno cancelado, pero no pudimos ofrecerlo a la lista de espera',
         );
-      } else {
-        notification.success('Turno cancelado; el horario quedó disponible');
       }
-    } catch (offerError) {
-      notification.warning(
-        (offerError as Error).message ||
-          'Turno cancelado, pero no pudimos ofrecerlo a la lista de espera',
-      );
     }
 
     await refreshAfterSlotChange();

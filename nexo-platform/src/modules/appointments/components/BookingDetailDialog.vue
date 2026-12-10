@@ -39,6 +39,7 @@
             :pending-offer="pendingOffer"
             :tenant-slug="tenantSlug"
             :queue-count="waitingCount"
+            :waitlist-entries="waitlistEntries"
             @cancel-turn="onCancelTurn"
             @offer-slot="emit('offerSlot')"
             @assign-first="emit('assignFirst')"
@@ -76,7 +77,11 @@ import DetailDialog from './DetailDialog.vue';
 import BookingDetailOverview from './booking/BookingDetailOverview.vue';
 import BookingQueuePanel from './booking/BookingQueuePanel.vue';
 import { formatDate } from '@/shared/utils/format';
-import type { Booking, WaitlistEntry } from '../types/booking.types';
+import type {
+  Booking,
+  CancelTurnPayload,
+  WaitlistEntry,
+} from '../types/booking.types';
 
 const props = defineProps<{
   visible: boolean;
@@ -91,7 +96,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  cancelTurn: [data: { keepBlocked: boolean; reason: string }];
+  cancelTurn: [data: CancelTurnPayload];
   waitlistRemove: [entry: WaitlistEntry];
   waitlistAssign: [entry: WaitlistEntry];
   offerSlot: [];
@@ -126,7 +131,7 @@ const detailMeta = computed(() => {
     .join(' · ');
 });
 
-function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
+function onCancelTurn(data: CancelTurnPayload) {
   emit('cancelTurn', data);
 }
 

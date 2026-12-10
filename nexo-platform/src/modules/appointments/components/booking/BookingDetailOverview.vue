@@ -181,6 +181,7 @@
         <div v-if="cancelOpen" ref="cancelPanelEl">
           <BookingCancelPanel
             :booking="booking"
+            :waitlist-entries="waitlistEntries"
             @close="cancelOpen = false"
             @confirm="onCancelConfirm"
           />
@@ -207,7 +208,11 @@ import { formatCurrency, formatDate, formatTime } from '@/shared/utils/format';
 import BookingCancelPanel from './BookingCancelPanel.vue';
 import BookingQrDialog from '../BookingQrDialog.vue';
 import WaitlistOfferCard from './WaitlistOfferCard.vue';
-import type { Booking, WaitlistEntry } from '../../types/booking.types';
+import type {
+  Booking,
+  CancelTurnPayload,
+  WaitlistEntry,
+} from '../../types/booking.types';
 
 const props = defineProps<{
   booking: Booking;
@@ -216,10 +221,11 @@ const props = defineProps<{
   pendingOffer?: WaitlistEntry | null;
   tenantSlug?: string;
   queueCount?: number;
+  waitlistEntries?: WaitlistEntry[];
 }>();
 
 const emit = defineEmits<{
-  cancelTurn: [data: { keepBlocked: boolean; reason: string }];
+  cancelTurn: [data: CancelTurnPayload];
   offerSlot: [];
   assignFirst: [];
   cancelOffer: [entry: WaitlistEntry];
@@ -371,7 +377,7 @@ async function openCancel() {
   cancelPanelEl.value?.scrollIntoView({ block: 'nearest' });
 }
 
-function onCancelConfirm(data: { keepBlocked: boolean; reason: string }) {
+function onCancelConfirm(data: CancelTurnPayload) {
   cancelOpen.value = false;
   emit('cancelTurn', data);
 }

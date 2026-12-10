@@ -308,6 +308,16 @@ export interface WaitlistSlotOfferResult {
   message: string | null;
 }
 
+export type CancelQueueAction = 'first' | 'specific' | 'release';
+
+/** Decisión tomada en el panel de cancelación sobre el turno liberado. */
+export interface CancelTurnPayload {
+  keepBlocked: boolean;
+  reason: string;
+  queueAction: CancelQueueAction;
+  waitlistId: string | null;
+}
+
 /** Datos mínimos que devuelve la RPC pública del link de oferta. */
 export interface WaitlistOfferSummary {
   waitlist_id: string;
