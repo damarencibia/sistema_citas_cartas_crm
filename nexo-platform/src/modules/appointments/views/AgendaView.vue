@@ -855,7 +855,15 @@ async function onCancelTurn(data: { keepBlocked: boolean; reason: string }) {
     if (pending) {
       await bookingStore.cancelWaitlistOffer(pending.id);
     }
-    await bookingStore.updateStatus(booking.id, 'cancelled', data.reason || undefined, 'employee');
+    const updated = await bookingStore.updateStatus(
+      booking.id,
+      'cancelled',
+      data.reason || undefined,
+      'employee',
+    );
+    // La cita cancelada sale del listado de agenda; conservamos la ficha
+    // actualizada para que el detalle refleje el estado y las acciones de cola.
+    selectedBooking.value = updated;
 
     if (data.keepBlocked && booking.employee_id) {
       await blockedSlotsRepository.create({
