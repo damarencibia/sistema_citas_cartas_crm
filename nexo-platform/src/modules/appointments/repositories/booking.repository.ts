@@ -97,9 +97,12 @@ export const bookingRepository = {
         '*, service:service_id(name, duration_minutes, color, price, currency, category:category_id(name)), employee:employee_id(first_name, last_name, color)',
       )
       .is('deleted_at', null)
-      .not('status', 'eq', 'cancelled')
       .order('date', { ascending: true })
       .order('start_time', { ascending: true });
+
+    if (!filters.includeCancelled) {
+      query = query.not('status', 'eq', 'cancelled');
+    }
 
     if (filters.date) {
       query = query.eq('date', filters.date);

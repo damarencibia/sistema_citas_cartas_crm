@@ -142,6 +142,8 @@ export interface BookingFilters {
   date_from?: string;
   date_to?: string;
   employee_id?: string | null;
+  /** Cuando true, incluye también citas canceladas (útil para ofertas de waitlist vigentes). */
+  includeCancelled?: boolean;
 }
 
 export interface AvailableSlot {

@@ -110,7 +110,6 @@
             />
 
             <p v-if="filteredDayItems.length === 0" class="awp__empty">{{ emptyCopy }}</p>
-
           </div>
 
           <PanelExtrasComposer
@@ -354,6 +353,8 @@ const props = withDefaults(
     waitlistCounts?: Record<string, number>;
     /** Oferta pendiente de confirmación por id de cita. */
     pendingOffers?: Record<string, WaitlistOfferIndicator>;
+    /** Citas canceladas del día con oferta de waitlist vigente (para mostrarlas en el tab Día). */
+    cancelledBookingsWithOffers?: Booking[];
     variant?: 'panel' | 'dialog';
   }>(),
   {
@@ -368,6 +369,7 @@ const props = withDefaults(
     tenantId: '',
     waitlistCounts: () => ({}),
     pendingOffers: () => ({}),
+    cancelledBookingsWithOffers: () => [],
     variant: 'panel',
   },
 );
@@ -446,9 +448,13 @@ const dayLong = computed(() => {
 const selectedBookings = computed(() => {
   const date = props.selectedDate;
   if (!date) return [];
-  return props.bookings
-    .filter((b) => b.date === date)
-    .sort((a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''));
+  const fromMonth = props.bookings.filter((b) => b.date === date);
+  const fromCancelled = (props.cancelledBookingsWithOffers ?? []).filter(
+    (b) => b.date === date,
+  );
+  return [...fromMonth, ...fromCancelled].sort(
+    (a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''),
+  );
 });
 
 interface DayItem {

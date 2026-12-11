@@ -106,6 +106,7 @@
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
         :pending-offers="pendingOffersByBooking"
+        :cancelled-bookings-with-offers="cancelledBookingsWithOffers"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
@@ -170,6 +171,7 @@
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
         :pending-offers="pendingOffersByBooking"
+        :cancelled-bookings-with-offers="cancelledBookingsWithOffers"
         :allow-future-close="allowFutureClose"
         @update:allow-future-close="allowFutureClose = $event"
         @open-booking="onPanelBooking"
@@ -270,6 +272,8 @@ const monthLoading = ref(false);
 const refreshing = ref(false);
 /** Reservas del mes visible (para la grilla y el panel del día) */
 const monthBookings = ref<Booking[]>([]);
+/** Citas canceladas del día/empleado que aún tienen una oferta de waitlist vigente */
+const cancelledBookingsWithOffers = ref<Booking[]>([]);
 /** Fechas del mes visible con cierre vigente */
 const monthClosedDates = ref<string[]>([]);
 const dayBlocks = ref<BlockedSlot[]>([]);
@@ -401,6 +405,7 @@ const waitlistBookings = computed<Booking[]>(() => {
   const byId = new Map<string, Booking>();
   for (const b of bookingStore.bookings) byId.set(b.id, b);
   for (const b of monthBookings.value) byId.set(b.id, b);
+  for (const b of cancelledBookingsWithOffers.value) byId.set(b.id, b);
   if (selectedBooking.value) byId.set(selectedBooking.value.id, selectedBooking.value);
   return [...byId.values()];
 });
@@ -563,6 +568,42 @@ async function loadMonthData(silent = false) {
   }
 }
 
+/** Citas canceladas del día/empleado que aún tienen una oferta de waitlist vigente.
+   Se necesitan porque getByFilters excluye las canceladas, pero el panel de día
+   debe mostrar la cita (y su indicador de "esperando confirmación") mientras la
+   oferta no se resuelva. */
+async function loadCancelledBookingsWithOffers() {
+  cancelledBookingsWithOffers.value = [];
+  if (!filters.employee_id || !filters.date) return;
+  try {
+    const cancelled = await bookingRepository.getByFilters({
+      date: filters.date,
+      employee_id: filters.employee_id,
+      includeCancelled: true,
+    });
+    const now = Date.now();
+    cancelledBookingsWithOffers.value = cancelled.filter((b) => {
+      if (b.status !== 'cancelled') return false;
+      const time = b.start_time?.slice(0, 5) ?? '';
+      return bookingStore.waitlist.some(
+        (e) =>
+          e.status === 'notified' &&
+          !!e.offer_token &&
+          !!e.offer_expires_at &&
+          new Date(e.offer_expires_at).getTime() > now &&
+          e.preferred_date === b.date &&
+          e.service_id === b.service_id &&
+          (e.preference === 'flexible' ||
+            e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
+            (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
+          (e.employee_id === null || e.employee_id === b.employee_id),
+      );
+    });
+  } catch {
+    cancelledBookingsWithOffers.value = [];
+  }
+}
+
 /** Cierres vigentes del mes visible (sello en la grilla y CTA del panel) */
 async function loadMonthClosedDates() {
   if (!filters.employee_id) {
@@ -617,10 +658,17 @@ watch(
   () => {
     loadMonthData();
     loadMonthClosedDates();
+    void loadCancelledBookingsWithOffers();
   },
 );
 
 watch(() => [filters.employee_id, filters.date], loadDayBlocks, { immediate: true });
+watch(
+  () => filters.date,
+  () => {
+    void loadCancelledBookingsWithOffers();
+  },
+);
 
 watch(monthAnchor, () => {
   loadMonthData();
