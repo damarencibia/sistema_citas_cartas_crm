@@ -77,6 +77,9 @@ const {
   --sb-collapsed-width: 56px;
   --sb-expanded-width: 280px;
   --sb-content-gap: 12px;
+  --app-navbar-height: 52px;
+  --app-navbar-gap: var(--sb-content-gap, 12px);
+  --app-navbar-total: calc(var(--app-navbar-height, 52px) + var(--app-navbar-gap, 12px));
 }
 
 .app-main {
@@ -87,6 +90,7 @@ const {
 @media (min-width: 960px) {
   .app-main {
     padding-left: calc(var(--sb-collapsed-width) + var(--sb-content-gap)) !important;
+    padding-top: var(--app-navbar-total) !important;
   }
 }
 
@@ -105,7 +109,7 @@ const {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
-  padding-top: 0 !important;
+  padding-top: 0;
 }
 
 .main-content--immersive {
@@ -113,6 +117,17 @@ const {
   height: 100%;
   padding: 0;
   margin: 0;
+}
+
+/* Agenda inmersiva: pegada al borde inferior del navbar, extendida hasta abajo. */
+@media (min-width: 960px) {
+  .app-layout--immersive .app-main--immersive {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding-top: var(--app-navbar-height, 52px) !important;
+    margin-top: 0 !important;
+    overflow: hidden !important;
+  }
 }
 
 @media (max-width: 768px) {

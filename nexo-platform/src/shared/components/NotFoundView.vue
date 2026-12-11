@@ -5,7 +5,7 @@
     icon="mdi-file-question-outline"
   >
     <template #actions>
-      <v-btn color="primary" to="/dashboard">Ir al Dashboard</v-btn>
+      <v-btn color="primary" to="/appointments/agenda?tab=reservas">Ir a Reservas</v-btn>
     </template>
   </v-empty-state>
 </template>

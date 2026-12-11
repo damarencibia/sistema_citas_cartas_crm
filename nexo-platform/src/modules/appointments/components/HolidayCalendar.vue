@@ -128,6 +128,7 @@
           <span class="hc__field-label">Cerrado todo el día</span>
           <v-switch
             v-model="form.is_closed"
+            inset
             color="on-surface"
             density="compact"
             hide-details

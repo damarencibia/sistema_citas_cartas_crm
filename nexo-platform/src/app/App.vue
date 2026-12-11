@@ -1,12 +1,16 @@
 <template>
   <v-app :theme="uiStore.theme">
     <router-view />
+    <!-- Cards reservadas: solo eventos PWA (citas nuevas / lista de espera). -->
+    <AppToast />
+    <!-- Feedback ordinario de acciones: snackbar simple, un solo mensaje. -->
     <v-snackbar
       v-model="uiStore.snackbar.visible"
       :color="uiStore.snackbar.color"
-      :timeout="timeout"
-      location="bottom right"
+      :timeout="feedbackTimeout"
+      :location="smAndDown ? 'top' : 'bottom'"
       variant="flat"
+      max-width="420"
     >
       {{ uiStore.snackbar.message }}
       <template #actions>
@@ -26,9 +30,20 @@
 
 <script setup lang="ts">
 import { computed, watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import AppToast from '@/shared/components/AppToast.vue';
 import { useUiStore } from '@/shared/stores/ui.store';
 
 const uiStore = useUiStore();
+const { smAndDown } = useDisplay();
+
+/**
+ * Duración contextual del feedback: los errores requieren más lectura.
+ * Convención: 4s éxito/info · 8s error/warning.
+ */
+const feedbackTimeout = computed(() =>
+  uiStore.snackbar.color === 'error' || uiStore.snackbar.color === 'warning' ? 8000 : 4000,
+);
 
 /**
  * Tema del PWA: la barra superior debe tomar el color del tema de la app
@@ -46,13 +61,5 @@ watch(
     if (meta) meta.content = THEME_COLORS[theme] ?? THEME_COLORS.light;
   },
   { immediate: true },
-);
-
-/**
- * Duración contextual: los errores requieren más lectura que las confirmaciones.
- * Convención: 3s éxito/info · 6s error/warning (doc 11_ui-design-system).
- */
-const timeout = computed(() =>
-  ['error', 'warning'].includes(uiStore.snackbar.color) ? 6000 : 3000,
 );
 </script>

@@ -39,6 +39,20 @@ export const useCustomerStore = defineStore('crm/customers', {
       }
     },
 
+    async fetchCustomersForEmployee(employeeId: string | null) {
+      const tenantId = useAuthStore().user?.tenant_id;
+      if (!tenantId || !employeeId) {
+        this.customers = [];
+        return;
+      }
+      this.loading = true;
+      try {
+        this.customers = await customerRepository.getAttendedByEmployee(tenantId, employeeId);
+      } finally {
+        this.loading = false;
+      }
+    },
+
     async fetchTags() {
       const tenantId = useAuthStore().user?.tenant_id;
       if (!tenantId) return;
@@ -74,8 +88,18 @@ export const useCustomerStore = defineStore('crm/customers', {
      * Eliminado lógico con remoción local inmediata (sin refetch).
      */
     async deleteCustomer(id: string): Promise<void> {
-      await customerRepository.softDelete(id);
-      this.customers = this.customers.filter((c) => c.id !== id);
+      await this.deleteCustomers([id]);
+    },
+
+    /**
+     * Eliminación lógica agrupada: admite seleccionados o todos los filtrados.
+     */
+    async deleteCustomers(ids: string[]): Promise<void> {
+      const uniqueIds = [...new Set(ids)].filter(Boolean);
+      if (uniqueIds.length === 0) return;
+      await customerRepository.softDeleteMany(uniqueIds);
+      const removed = new Set(uniqueIds);
+      this.customers = this.customers.filter((c) => !removed.has(c.id));
     },
 
     /**

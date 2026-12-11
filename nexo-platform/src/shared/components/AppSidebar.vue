@@ -1,6 +1,14 @@
 <template>
+  <AppNavbar
+    v-if="mdAndUp"
+    @navigate="go"
+    @toggle-theme="uiStore.toggleTheme()"
+    @logout="handleLogout"
+  />
+
   <SidebarRailDesktop
     v-if="!smAndDown"
+    :hide-shared-actions="mdAndUp"
     @navigate="go"
     @toggle-theme="uiStore.toggleTheme()"
     @logout="handleLogout"
@@ -40,6 +48,7 @@ import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useTenantStore } from '@/shared/stores/tenant.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
+import AppNavbar from './AppNavbar.vue';
 import SidebarMobileDock from './sidebar/SidebarMobileDock.vue';
 import SidebarMobileSheet from './sidebar/SidebarMobileSheet.vue';
 import SidebarRailDesktop from './sidebar/SidebarRailDesktop.vue';
@@ -50,7 +59,7 @@ const workspaceStore = useWorkspaceStore();
 const tenantStore = useTenantStore();
 const route = useRoute();
 const router = useRouter();
-const { smAndDown } = useDisplay();
+const { smAndDown, mdAndUp } = useDisplay();
 
 const { modules, dockSlots, dockActiveKey } = useSidebarNav();
 
@@ -82,13 +91,18 @@ function onModeChange(mode: WorkspaceMode) {
   if (!workspaceStore.setMode(mode)) return;
 
   uiStore.sidebar = false;
+
+  const reservas = { path: '/appointments/agenda', query: { tab: 'reservas' } };
+
+  if (mode === 'admin') {
+    // Al entrar en administración, abrimos siempre Reservas (nunca Inicio/Dashboard).
+    router.push(reservas);
+    return;
+  }
+
   const required = route.meta.workspace as string | undefined;
   if (required && required !== mode) {
-    router.push(
-      mode === 'work'
-        ? { path: '/appointments/agenda', query: { tab: 'reservas' } }
-        : { path: '/dashboard' },
-    );
+    router.push(reservas);
   }
 }
 

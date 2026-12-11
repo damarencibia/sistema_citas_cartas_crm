@@ -49,7 +49,16 @@ const sizePx = computed(() =>
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  line-height: 1;
   color: var(--sb-glyph-color, rgb(var(--v-theme-on-surface), 0.58));
+}
+
+.sb-glyph :deep(svg),
+.sb-glyph :deep(.v-icon) {
+  display: block;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
 }
 
 .sb-glyph--active {

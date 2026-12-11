@@ -7,48 +7,49 @@
     @update:model-value="emit('close')"
   >
     <v-card class="service-form">
-      <v-card-title class="service-form__header">
-        <v-avatar
-          :color="localForm.color || 'primary'"
-          variant="tonal"
-          size="48"
-          class="service-form__avatar"
-        >
+      <!-- Header (mismo estilo que Nueva Categoría) -->
+      <div class="form-header">
+        <span class="form-header__icon">
           <v-icon>mdi-content-cut</v-icon>
-        </v-avatar>
-        <div class="service-form__heading">
-          <div class="service-form__title">
+        </span>
+        <div class="flex-grow-1">
+          <h3 class="form-header__title">
             {{ editing ? 'Editar Servicio' : 'Nuevo Servicio' }}
-          </div>
-          <div class="service-form__subtitle">
+          </h3>
+          <p class="form-header__subtitle">
             {{ editing ? 'Actualiza los datos del servicio' : 'Datos básicos del servicio' }}
-          </div>
+          </p>
         </div>
-        <v-spacer />
         <v-btn
           icon="mdi-close"
+          size="small"
           variant="text"
           aria-label="Cerrar"
           @click="emit('close')"
         />
-      </v-card-title>
-      <v-card-text class="service-form__body">
-        <v-form
-          ref="formRef"
-          class="service-form__form"
-          @submit.prevent="onSubmit"
-        >
+      </div>
+
+      <v-form
+        ref="formRef"
+        class="service-form__form"
+        @submit.prevent="onSubmit"
+      >
+        <div class="form-body">
           <v-text-field
             v-model="localForm.name"
             label="Nombre del servicio"
             prepend-inner-icon="mdi-tag-outline"
-            :rules="[(v) => !!v || 'Requerido']"
+            :rules="[(v) => !!v?.trim() || 'Requerido']"
+            maxlength="255"
+            counter
+            autofocus
           />
           <v-textarea
             v-model="localForm.description"
             label="Descripción (opcional)"
             prepend-inner-icon="mdi-text-short"
             rows="2"
+            auto-grow
           />
           <v-select
             v-model="localForm.category_id"
@@ -149,22 +150,23 @@
               {{ localForm.color?.toUpperCase() }}
             </span>
           </div>
-        </v-form>
-      </v-card-text>
-      <v-card-actions class="service-form__actions">
-        <v-spacer />
-        <v-btn variant="text" @click="emit('close')">Cancelar</v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          class="service-form__submit"
-          :prepend-icon="editing ? 'mdi-content-save-outline' : 'mdi-plus'"
-          :loading="submitting"
-          @click="onSubmit"
-        >
-          {{ editing ? 'Guardar' : 'Crear' }}
-        </v-btn>
-      </v-card-actions>
+        </div>
+
+        <div class="form-actions">
+          <v-btn variant="outlined" type="button" @click="emit('close')">Cancelar</v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            class="service-form__submit"
+            type="submit"
+            :prepend-icon="editing ? 'mdi-content-save-outline' : 'mdi-plus'"
+            :loading="submitting"
+            :disabled="!localForm.name?.trim()"
+          >
+            {{ editing ? 'Guardar' : 'Crear' }}
+          </v-btn>
+        </div>
+      </v-form>
     </v-card>
   </v-dialog>
 </template>
@@ -291,77 +293,81 @@ onMounted(() => {
 });
 
 async function onSubmit() {
+  if (submitting.value) return;
   const { valid } = await formRef.value.validate();
   if (!valid) return;
+  const name = (localForm.name ?? '').trim();
+  if (!name) return;
   submitting.value = true;
-  const payload: CreateServiceDTO = { ...localForm };
+  const payload: CreateServiceDTO = { ...localForm, name };
   emit('save', payload);
   submitting.value = false;
 }
 </script>
 
 <style scoped>
+/* Mismo lenguaje visual que CategoryForm */
 .service-form {
-  border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+  padding: 24px;
   border-radius: 16px;
   background: rgb(var(--v-theme-surface));
-}
-
-.service-form__header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 22px 24px 10px;
-  background: linear-gradient(
-    135deg,
-    rgb(var(--v-theme-primary), 0.09),
-    rgb(var(--v-theme-primary), 0.02) 55%,
-    transparent 78%
-  );
-}
-
-.service-form__avatar {
-  flex: 0 0 auto;
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-on-surface), 0.08);
-}
-
-.service-form__heading {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.service-form__title {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  border: 1px solid rgb(var(--v-border));
   color: rgb(var(--v-theme-on-surface));
-}
-
-.service-form__subtitle {
-  font-size: 12px;
-  line-height: 1.35;
-  color: rgb(var(--v-theme-on-surface), 0.62);
-}
-
-.service-form__body {
-  padding: 14px 24px 4px;
-}
-
-.service-form__form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .service-form :deep(.v-field) {
   border-radius: 12px;
 }
 
-.service-form__form :deep(.v-label) {
+.service-form__form :deep(.v-label),
+.service-form__form :deep(.v-field-label) {
   font-weight: 600;
+}
+
+/* Header */
+.form-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.form-header__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 14%, transparent);
+  color: rgb(var(--v-theme-primary));
+  border: 1px solid color-mix(in srgb, rgb(var(--v-theme-primary)) 30%, transparent);
+}
+
+.form-header__title {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.form-header__subtitle {
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface), 0.62);
+  margin: 4px 0 0;
+}
+
+/* Body */
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.service-form__form {
+  display: flex;
+  flex-direction: column;
 }
 
 .service-form__row {
@@ -379,6 +385,7 @@ async function onSubmit() {
   padding: 12px;
   border-radius: 12px;
   background: rgb(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.06);
 }
 
 .service-form__duration-head {
@@ -423,6 +430,7 @@ async function onSubmit() {
   padding: 12px;
   border-radius: 12px;
   background: rgb(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.06);
 }
 
 .service-form__color-label {
@@ -473,16 +481,15 @@ async function onSubmit() {
   color: rgb(var(--v-theme-on-surface), 0.72);
 }
 
-.service-form__actions {
+/* Actions */
+.form-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 16px 24px 20px;
-  background: rgb(var(--v-theme-on-surface), 0.028);
-}
-
-.service-form__actions :deep(.v-btn) {
-  min-height: 46px;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgb(var(--v-border));
 }
 
 .service-form__submit {
@@ -491,10 +498,12 @@ async function onSubmit() {
 }
 
 @media (max-width: 600px) {
-  .service-form__header,
-  .service-form__body,
-  .service-form__actions {
-    padding-inline: 16px;
+  .service-form {
+    padding: 16px;
+  }
+  .form-actions :deep(.v-btn) {
+    flex: 1;
+    min-height: 46px;
   }
 }
 </style>

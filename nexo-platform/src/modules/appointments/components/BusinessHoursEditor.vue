@@ -35,6 +35,7 @@
                 </span>
               </div>
               <v-switch
+                inset
                 :model-value="day.active"
                 :aria-label="`Activar ${day.label}`"
                 color="on-surface"

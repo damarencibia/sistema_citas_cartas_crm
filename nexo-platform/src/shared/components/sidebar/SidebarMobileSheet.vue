@@ -4,10 +4,9 @@
     :model-value="visible"
     class="sb-sheet"
     :scrim="true"
-    :style="{ '--sb-brand': tenantPrimary }"
     @update:model-value="onUpdate"
   >
-    <div class="sb-sheet__panel">
+    <div class="sb-sheet__panel" :style="{ '--sb-brand': tenantPrimary }">
       <header class="sb-sheet__head">
         <div class="sb-sheet__brand">
           <span class="sb-sheet__avatar">
@@ -106,7 +105,29 @@ function onUpdate(value: unknown) {
   height: 100%;
   min-height: 0;
   background: rgb(var(--v-theme-surface));
-  --sb-brand: #FC4C13;
+
+  /* Mismos tokens de enfasis que el sidebar desktop. */
+  --sb-nav-muted: rgb(var(--v-theme-on-surface), 0.64);
+  --sb-nav-ink: rgb(var(--v-theme-on-surface), 0.96);
+  --sb-nav-focus: rgb(var(--v-theme-on-surface), 0.8);
+  --sb-nav-hover-bg: rgb(var(--v-theme-on-surface), 0.055);
+  --sb-nav-active-bg: color-mix(in srgb, var(--sb-brand) 10%, transparent);
+  --sb-nav-active-ring: var(--sb-brand);
+  --sb-nav-active-ink: var(--sb-brand);
+  --sb-glyph-color: rgb(var(--v-theme-on-surface), 0.62);
+  --sb-glyph-active: var(--sb-brand);
+  --sb-util-color: rgb(var(--v-theme-on-surface), 0.6);
+  --sb-util-hover-bg: rgb(var(--v-theme-on-surface), 0.055);
+  --sb-util-active-bg: rgb(var(--v-theme-on-surface), 0.12);
+  --sb-util-focus: rgb(var(--v-theme-on-surface), 0.8);
+  --sb-util-badge-ring: rgb(var(--v-theme-surface));
+  --sb-mode-track: rgb(var(--v-theme-on-surface), 0.06);
+  --sb-mode-track-ring: rgb(var(--v-theme-on-surface), 0.08);
+  --sb-mode-text: rgb(var(--v-theme-on-surface), 0.45);
+  --sb-mode-text-hover: rgb(var(--v-theme-on-surface), 0.7);
+  --sb-mode-text-active: var(--sb-brand);
+  --sb-mode-focus: rgb(var(--v-theme-on-surface), 0.8);
+
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

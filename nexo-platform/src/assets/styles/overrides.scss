@@ -519,11 +519,63 @@
 }
 
 .ws-switch .v-switch__track {
-  opacity: 0.35;
+  background-color: rgba(var(--v-theme-on-surface), 0.14) !important;
+  border-radius: 999px;
+  opacity: 1 !important;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
-.ws-switch.v-switch--selected .v-switch__track {
-  opacity: 0.75;
+.ws-switch.v-switch--inset .v-switch__track {
+  min-width: 42px;
+  height: 24px;
+  padding: 0;
+}
+
+.ws-switch.v-switch--inset .v-switch__thumb {
+  width: 18px;
+  height: 18px;
+}
+
+.ws-switch.v-switch--selected .v-switch__track,
+.ws-switch .v-selection-control--dirty .v-switch__track {
+  background-color: rgba(var(--v-theme-on-surface), 0.34) !important;
+  opacity: 1 !important;
+}
+
+.ws-switch .v-switch__thumb {
+  background-color: #000000 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.v-theme--light .ws-switch .v-switch__thumb {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+.v-theme--dark .ws-switch .v-switch__thumb {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+.v-theme--dark .ws-switch .v-switch__track {
+  background-color: rgba(var(--v-theme-on-surface), 0.18) !important;
+}
+
+.v-theme--dark .ws-switch.v-switch--selected .v-switch__track,
+.v-theme--dark .ws-switch .v-selection-control--dirty .v-switch__track {
+  background-color: rgba(var(--v-theme-on-surface), 0.38) !important;
+}
+
+.ws-switch .v-selection-control--disabled .v-switch__thumb,
+.ws-switch.v-selection-control--disabled .v-switch__thumb {
+  opacity: 0.55;
 }
 
 .ws-dialog-body {

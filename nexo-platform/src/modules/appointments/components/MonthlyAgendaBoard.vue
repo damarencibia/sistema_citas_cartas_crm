@@ -46,7 +46,12 @@
         title="Volver a sincronizar los turnos"
         @click="emit('refresh')"
       >
-        <v-icon v-if="!refreshing" size="18">mdi-refresh</v-icon>
+        <RefreshCw
+          v-if="!refreshing"
+          :size="18"
+          :stroke-width="1.8"
+          aria-hidden="true"
+        />
       </v-btn>
       <div class="mab__nav-inline">
         <v-btn
@@ -209,13 +214,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { RefreshCw } from 'lucide-vue-next';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { Booking, WaitlistOfferIndicator } from '../types/booking.types';
+import { CLOSURE_FALLBACK_MINUTES, localDateIso } from '../utils/closureSchedule';
 
 const WEEKDAYS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
-const CLOSURE_CUTOFF_HOUR = 19;
 /** Rango de años navegables en calendario y date picker */
 const MIN_YEAR = 2026;
 const MAX_YEAR = 2035;
@@ -230,6 +236,8 @@ const props = defineProps<{
   closedDates?: string[];
   /** Ofertas de waitlist activas (en espera de confirmación), agrupadas por fecha del slot ofrecido */
   offersByDate?: Record<string, WaitlistOfferIndicator[]>;
+  /** Hora mínima de cierre por fecha (minutos desde las 00:00). */
+  closureCutoffsByDate?: Record<string, number>;
   selectedDate: string | null;
   loading: boolean;
   /** Sincronización manual en curso (spinner del botón, sin esqueleto). */
@@ -249,9 +257,23 @@ const emit = defineEmits<{
 const pickerMenu = ref(false);
 
 // ─── Helpers de fecha ───────────────────────────────────────
-const todayIso = computed(() => new Date().toISOString().split('T')[0]);
+const now = ref(new Date());
+const todayIso = computed(() => localDateIso(now.value));
 const anchorDate = computed(() => new Date(`${props.monthAnchor}T12:00:00`));
-const today = computed(() => new Date());
+const today = computed(() => now.value);
+const nowMinutes = computed(() => now.value.getHours() * 60 + now.value.getMinutes());
+
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    now.value = new Date();
+  }, 30_000);
+});
+
+onBeforeUnmount(() => {
+  if (clockTimer) clearInterval(clockTimer);
+});
 
 const prevYear = computed(() => anchorDate.value.getFullYear() - 1);
 const nextYear = computed(() => anchorDate.value.getFullYear() + 1);
@@ -303,8 +325,8 @@ const days = computed(() =>
     const dayOffers = offersByDate.value[date] ?? [];
     let pendingClosure = false;
     if (date === todayIso.value) {
-      pendingClosure =
-        !isClosed && today.value.getHours() >= CLOSURE_CUTOFF_HOUR && list.length > 0;
+      const cutoffMinutes = props.closureCutoffsByDate?.[date] ?? CLOSURE_FALLBACK_MINUTES;
+      pendingClosure = !isClosed && nowMinutes.value >= cutoffMinutes && list.length > 0;
     } else if (isPast) {
       pendingClosure = !isClosed && list.length > 0;
     }
@@ -817,8 +839,15 @@ function onPickerPick(value: unknown) {
   }
 
   .mab__day {
-    min-height: 40px;
+    min-height: 44px;
     padding: 2px 0;
+  }
+
+  .mab__refresh.v-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .mab__daynum {

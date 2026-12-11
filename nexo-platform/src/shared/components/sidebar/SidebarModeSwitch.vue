@@ -232,6 +232,7 @@ function select(mode: WorkspaceMode) {
 
 .sb-mode__icon {
   flex: 0 0 auto;
+  line-height: 1;
   font-size: 15px;
   opacity: 0.85;
   transition:

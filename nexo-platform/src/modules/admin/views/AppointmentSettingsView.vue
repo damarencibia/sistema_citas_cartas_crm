@@ -5,7 +5,7 @@
         <v-btn
           color="primary"
           :loading="saving"
-          :disabled="!hasChanges"
+          :disabled="!hasChanges || !!validationError"
           @click="save"
         >
           <v-icon start>mdi-content-save</v-icon>
@@ -14,11 +14,15 @@
       </template>
     </PageHeader>
 
-    <v-card class="pa-6 mt-4 rounded-lg">
-      <div class="d-flex align-center justify-space-between mb-5">
-        <div>
-          <div class="text-subtitle-1 font-weight-medium">Margen mínimo de antelación</div>
-          <div class="text-caption text-medium-emphasis">
+    <v-card class="nexo-card mt-4">
+      <!-- Section header -->
+      <header class="section-header">
+        <span class="section-header__icon">
+          <v-icon>mdi-account-clock-outline</v-icon>
+        </span>
+        <div class="flex-grow-1">
+          <div class="section-header__title">Margen mínimo de antelación</div>
+          <div class="section-header__desc">
             Tiempo mínimo antes del inicio de la cita para poder ofrecer el turno liberado a la
             cola de espera. Si se cancela con menos margen, solo se podrá registrar asistencia /
             no asistencia.
@@ -28,73 +32,65 @@
           :color="currentTotalMinutes >= 60 ? 'success' : 'warning'"
           variant="tonal"
           size="small"
+          class="section-header__chip"
         >
-          <v-icon start size="16" color="white">
+          <v-icon start size="16">
             {{ currentTotalMinutes >= 60 ? 'mdi-check-circle' : 'mdi-clock-alert-outline' }}
           </v-icon>
           {{ currentLabel }} antes del inicio
         </v-chip>
-      </div>
+      </header>
 
       <!-- Inputs días / horas / minutos -->
-      <v-row dense align="center">
-        <v-col cols="12" sm="4" class="mb-4">
-          <v-text-field
-            v-model.number="waitlistLead.days"
-            label="Días"
-            type="number"
-            min="0"
-            max="30"
-            hide-details
-            prefix="Días"
-          />
-        </v-col>
-        <v-col cols="12" sm="4" class="mb-4">
-          <v-text-field
-            v-model.number="waitlistLead.hours"
-            label="Horas"
-            type="number"
-            min="0"
-            max="23"
-            hide-details
-            prefix="Horas"
-          />
-        </v-col>
-        <v-col cols="12" sm="4" class="mb-4">
-          <v-text-field
-            v-model.number="waitlistLead.minutes"
-            label="Minutos"
-            type="number"
-            min="0"
-            max="59"
-            hide-details
-            prefix="Minutos"
-          />
-        </v-col>
-        <v-col cols="12" sm="4" class="mb-4 d-flex flex-column justify-end">
-          <div class="text-body-2 font-weight-semibold">
-            Total: {{ currentLabel }}
-          </div>
-          <div class="text-caption text-medium-emphasis">
-            Mínimo permitido: 15 minutos
-          </div>
-        </v-col>
-      </v-row>
+      <div class="duration-grid">
+        <v-text-field
+          v-model.number="waitlistLead.days"
+          label="Días"
+          type="number"
+          min="0"
+          max="30"
+          hide-details
+        />
+        <v-text-field
+          v-model.number="waitlistLead.hours"
+          label="Horas"
+          type="number"
+          min="0"
+          max="23"
+          hide-details
+        />
+        <v-text-field
+          v-model.number="waitlistLead.minutes"
+          label="Minutos"
+          type="number"
+          min="0"
+          max="59"
+          hide-details
+        />
+      </div>
+
+      <!-- Total + mínimo -->
+      <div class="duration-summary">
+        <span class="duration-summary__total">Total: {{ currentLabel }}</span>
+        <span class="duration-summary__min">Mínimo permitido: 15 minutos</span>
+      </div>
 
       <!-- Presets -->
-      <div class="mb-5">
-        <span class="text-caption text-medium-emphasis mr-3">Márgenes rápidos</span>
-        <v-chip
-          v-for="preset in waitlistPresets"
-          :key="preset.minutes"
-          size="small"
-          variant="tonal"
-          :color="currentTotalMinutes === preset.minutes ? 'primary' : undefined"
-          :disabled="currentTotalMinutes === preset.minutes"
-          @click="applyWaitlistPreset(preset.minutes)"
-        >
-          {{ preset.label }}
-        </v-chip>
+      <div class="presets">
+        <span class="presets__label">Márgenes rápidos</span>
+        <div class="presets__chips">
+          <v-chip
+            v-for="preset in waitlistPresets"
+            :key="preset.minutes"
+            size="small"
+            variant="tonal"
+            :color="currentTotalMinutes === preset.minutes ? 'primary' : undefined"
+            :disabled="currentTotalMinutes === preset.minutes"
+            @click="applyWaitlistPreset(preset.minutes)"
+          >
+            {{ preset.label }}
+          </v-chip>
+        </div>
       </div>
 
       <!-- Validación -->
@@ -120,23 +116,32 @@
       </v-alert>
 
       <!-- Vista previa / ejemplo -->
-      <div class="settings-home__preview">
-        <div class="d-flex align-center justify-space-between mb-2">
-          <div class="text-caption text-medium-emphasis">Ejemplo de aplicación</div>
-          <span class="text-body-1 font-weight-semibold">Cita a las 13:00</span>
+      <div class="waitlist-preview">
+        <div class="waitlist-preview__header">
+          <div class="waitlist-preview__title">
+            <v-icon size="18" color="primary">mdi-clock-time-one-outline</v-icon>
+            Ejemplo de aplicación
+          </div>
+          <span class="waitlist-preview__appointment">Cita a las 13:00</span>
         </div>
+
+        <p class="waitlist-preview__lead">
+          Con un margen de <strong>{{ currentLabel }}</strong> antes del inicio, el límite para
+          ofrecer la cola es <strong>{{ currentLabel }}</strong> antes de las 13:00.
+        </p>
+
         <div class="timeline">
-          <div class="timeline__item">
-            <span class="timeline__label">12:00 o antes</span>
-            <span class="timeline__status text-success font-weight-semibold">✓ Se ofrece a la cola</span>
+          <div class="timeline__item timeline__item--ok">
+            <span class="timeline__label">Con más de {{ currentLabel }} de antelación</span>
+            <span class="timeline__status timeline__status--ok">Se ofrece a la cola</span>
           </div>
-          <div class="timeline__item">
-            <span class="timeline__label">12:01 a 12:59</span>
-            <span class="timeline__status text-warning font-weight-semibold">⚠ Se bloquea la oferta</span>
+          <div class="timeline__item timeline__item--warn">
+            <span class="timeline__label">Con menos de {{ currentLabel }} de antelación</span>
+            <span class="timeline__status timeline__status--warn">No se ofrece; queda bloqueado</span>
           </div>
-          <div class="timeline__item">
-            <span class="timeline__label">13:00 en adelante</span>
-            <span class="timeline__status text-secondary font-weight-semibold">Solo asistencia / no asistencia</span>
+          <div class="timeline__item timeline__item--muted">
+            <span class="timeline__label">Desde 13:00 en adelante</span>
+            <span class="timeline__status timeline__status--muted">Solo asistencia / no asistencia</span>
           </div>
         </div>
       </div>
@@ -145,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
 import { useNotification } from '@/shared/composables/useNotification';
@@ -193,7 +198,7 @@ const currentLabel = computed(() => {
 
 const validationError = computed(() => {
   const total = currentTotalMinutes.value;
-  if (total > 0 && total < MIN_WAITLIST_LEAD) {
+  if (total < MIN_WAITLIST_LEAD) {
     return `El margen mínimo es ${MIN_WAITLIST_LEAD} minutos.`;
   }
   return '';
@@ -210,17 +215,16 @@ function applyWaitlistPreset(totalMinutes: number) {
   setWaitlistLead(totalMinutes);
 }
 
-const hasChanges = computed(() => {
+const savedLeadMinutes = computed(() => {
   const config = (tenantStore.tenant as any)?.config?.appointments;
   const lead = config?.waitlist_policy?.min_lead_minutes;
-  const current = typeof lead === 'number' ? lead : DEFAULT_WAITLIST_LEAD;
-  return currentTotalMinutes.value !== current;
+  return typeof lead === 'number' ? Math.max(MIN_WAITLIST_LEAD, lead) : DEFAULT_WAITLIST_LEAD;
 });
 
+const hasChanges = computed(() => currentTotalMinutes.value !== savedLeadMinutes.value);
+
 function load() {
-  const config = (tenantStore.tenant as any)?.config?.appointments;
-  const lead = config?.waitlist_policy?.min_lead_minutes;
-  setWaitlistLead(typeof lead === 'number' ? lead : DEFAULT_WAITLIST_LEAD);
+  setWaitlistLead(savedLeadMinutes.value);
 }
 
 async function save() {
@@ -252,13 +256,6 @@ async function save() {
   }
 }
 
-watch(currentTotalMinutes, () => {
-  // Forzar mínimo visual si el usuario escribe un valor inválido.
-  if (currentTotalMinutes.value > 0 && currentTotalMinutes.value < MIN_WAITLIST_LEAD) {
-    setWaitlistLead(MIN_WAITLIST_LEAD);
-  }
-});
-
 // Carga inicial.
 load();
 </script>
@@ -270,12 +267,133 @@ load();
   padding: 0 16px 48px;
 }
 
-.settings-home__preview {
+/* Section header */
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.section-header__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 12%, transparent);
+  color: rgb(var(--v-theme-primary));
+}
+
+.section-header__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-header__desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.45;
+  max-width: 560px;
+}
+
+.section-header__chip {
+  flex-shrink: 0;
+}
+
+/* Duration inputs */
+.duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.duration-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-variant));
+  border: 1px solid rgb(var(--v-border));
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+
+.duration-summary__total {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.duration-summary__min {
+  color: var(--text-muted);
+}
+
+/* Presets */
+.presets {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.presets__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-top: 4px;
+}
+
+.presets__chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Preview */
+.waitlist-preview {
   margin-top: 20px;
   padding: 16px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--sb-brand) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--sb-brand) 20%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 6%, transparent);
+  border: 1px solid color-mix(in srgb, rgb(var(--v-theme-primary)) 20%, transparent);
+}
+
+.waitlist-preview__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.waitlist-preview__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.waitlist-preview__appointment {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.waitlist-preview__lead {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+  line-height: 1.5;
 }
 
 .timeline {
@@ -288,9 +406,10 @@ load();
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
+  gap: 12px;
+  padding: 10px 12px;
   border-radius: 8px;
-  background: #fff;
+  background: rgb(var(--v-theme-surface));
   border: 1px solid rgb(var(--v-border));
   font-size: 13px;
 }
@@ -302,5 +421,33 @@ load();
 
 .timeline__status {
   font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.timeline__status--ok {
+  color: rgb(var(--v-theme-success));
+}
+
+.timeline__status--warn {
+  color: rgb(var(--v-theme-warning));
+}
+
+.timeline__status--muted {
+  color: var(--text-secondary, var(--text-muted));
+}
+
+.timeline__item--muted .timeline__label {
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .duration-grid {
+    grid-template-columns: 1fr;
+  }
+  .timeline__item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 </style>

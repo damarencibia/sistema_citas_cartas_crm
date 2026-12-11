@@ -186,7 +186,7 @@
             <div v-if="showFutureToggle" class="awp__future">
               <div class="awp__future-text">
                 <span class="awp__future-label">Permitir cierre anticipado</span>
-                <span class="awp__future-hint">Hoy (antes de las 19 h) y días futuros · solo esta sesión</span>
+                <span class="awp__future-hint">Hoy (antes de las {{ closureCutoffLabel }}) y días futuros · solo esta sesión</span>
               </div>
               <button
                 type="button"
@@ -208,12 +208,12 @@
               v-else-if="
                 !day.isClosed &&
                   day.date === todayIso &&
-                  nowHour < CLOSURE_CUTOFF_HOUR &&
+                  nowMinutes < closureCutoffMinutes &&
                   !allowFutureClose
               "
               class="awp__hint"
             >
-              El cierre del día se habilita a partir de las 19 h.
+              El cierre del día se habilita a partir de las {{ closureCutoffLabel }}.
             </p>
           </section>
         </template>
@@ -287,6 +287,8 @@
             type="button"
             class="awp__cta"
             :disabled="primaryAction.disabled"
+            :title="closeButtonHint || undefined"
+            :aria-description="closeButtonHint || undefined"
             @click="onPrimaryAction"
           >
             <v-icon v-if="primaryAction.kind === 'close'" size="18" aria-hidden="true">
@@ -313,7 +315,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type {
@@ -327,9 +329,14 @@ import type { ClosureFilter } from './closure/types';
 import AgendaDayCard from './AgendaDayCard.vue';
 import PanelExtrasComposer from './PanelExtrasComposer.vue';
 import { computeClosureTotals } from '../utils/closureTotals';
+import {
+  CLOSURE_FALLBACK_MINUTES,
+  localDateIso,
+  minutesToLabel,
+} from '../utils/closureSchedule';
 import { formatCurrency, formatCurrencyTotals } from '@/shared/utils/format';
 
-const CLOSURE_CUTOFF_HOUR = 19;
+
 
 const props = withDefaults(
   defineProps<{
@@ -351,6 +358,8 @@ const props = withDefaults(
     tenantId?: string;
     /** Conteo de lista de espera por id de cita. */
     waitlistCounts?: Record<string, number>;
+    /** Minutos desde las 00:00 desde los que puede cerrarse el día (por horario del día). */
+    closureCutoffMinutes?: number;
     /** Oferta pendiente de confirmación por id de cita. */
     pendingOffers?: Record<string, WaitlistOfferIndicator>;
     /** Citas canceladas del día con oferta de waitlist vigente (para mostrarlas en el tab Día). */
@@ -369,6 +378,7 @@ const props = withDefaults(
     tenantId: '',
     waitlistCounts: () => ({}),
     pendingOffers: () => ({}),
+    closureCutoffMinutes: CLOSURE_FALLBACK_MINUTES,
     cancelledBookingsWithOffers: () => [],
     variant: 'panel',
   },
@@ -390,8 +400,23 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const todayIso = new Date().toISOString().split('T')[0];
-const nowHour = new Date().getHours();
+const now = ref(new Date());
+const todayIso = computed(() => localDateIso(now.value));
+const nowMinutes = computed(() => now.value.getHours() * 60 + now.value.getMinutes());
+const closureCutoffMinutes = computed(() => props.closureCutoffMinutes ?? CLOSURE_FALLBACK_MINUTES);
+const closureCutoffLabel = computed(() => minutesToLabel(closureCutoffMinutes.value));
+
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    now.value = new Date();
+  }, 30_000);
+});
+
+onBeforeUnmount(() => {
+  if (clockTimer) clearInterval(clockTimer);
+});
 
 const brandLabel = computed(() =>
   props.employeeName ? `Agenda de ${props.employeeName}` : 'Agenda',
@@ -410,15 +435,16 @@ const day = computed(() => {
   const list = props.bookings.filter((b) => b.date === date);
   const hasExtras = dayExtras.value.length > 0;
   const isClosed = closedSet.value.has(date);
-  const isPast = date < todayIso;
-  const isFuture = date > todayIso;
+  const today = todayIso.value;
+  const isPast = date < today;
+  const isFuture = date > today;
   let pendingClosure = false;
-  if (date === todayIso) {
-    // Sin la opción: cierre desde las 19 h y con actividad. Con la opción
-    // activada, hoy también se puede cerrar antes (incluso sin actividad).
+  if (date === today) {
+    // Sin la opción: cierre a partir de la hora real de fin de horario.
+    // Con la opción activada, hoy también se puede cerrar antes (incluso sin actividad).
     pendingClosure =
       !isClosed &&
-      (nowHour >= CLOSURE_CUTOFF_HOUR || props.allowFutureClose) &&
+      (nowMinutes.value >= closureCutoffMinutes.value || props.allowFutureClose) &&
       (list.length > 0 || hasExtras || props.allowFutureClose);
   } else if (isPast) {
     pendingClosure = !isClosed && (list.length > 0 || hasExtras);
@@ -452,7 +478,16 @@ const selectedBookings = computed(() => {
   const fromCancelled = (props.cancelledBookingsWithOffers ?? []).filter(
     (b) => b.date === date,
   );
-  return [...fromMonth, ...fromCancelled].sort(
+
+  // `cancelledBookingsWithOffers` sólo complementa canceladas ausentes;
+  // nunca debe renderizar una segunda tarjeta para el mismo `Booking`.
+  const byId = new Map<string, Booking>();
+  for (const booking of fromMonth) byId.set(booking.id, booking);
+  for (const booking of fromCancelled) {
+    if (!byId.has(booking.id)) byId.set(booking.id, booking);
+  }
+
+  return [...byId.values()].sort(
     (a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''),
   );
 });
@@ -587,7 +622,7 @@ const isFutureLocked = computed(() => !!day.value?.isFuture && !props.allowFutur
 const showFutureToggle = computed(() => {
   const d = day.value;
   if (!d || d.isClosed) return false;
-  return d.isFuture || (d.date === todayIso && nowHour < CLOSURE_CUTOFF_HOUR);
+  return d.isFuture || (d.date === todayIso.value && nowMinutes.value < closureCutoffMinutes.value);
 });
 
 const statusLabel = computed(() => {
@@ -624,8 +659,12 @@ const primaryAction = computed<{
     return { kind: 'wait', label: 'Elegí un empleado', disabled: true };
   }
   if (!day.value?.pendingClosure) {
-    if (day.value?.date === todayIso && nowHour < CLOSURE_CUTOFF_HOUR) {
-      return { kind: 'wait', label: 'Cierre desde las 19 h', disabled: true };
+    if (day.value?.date === todayIso.value && nowMinutes.value < closureCutoffMinutes.value) {
+      return {
+        kind: 'wait',
+        label: `Cierre a partir de las ${closureCutoffLabel.value}`,
+        disabled: true,
+      };
     }
     return { kind: 'wait', label: 'Sin cierre pendiente', disabled: true };
   }
@@ -637,6 +676,11 @@ const primaryAction = computed<{
     };
   }
   return { kind: 'close', label: 'Cerrar día', disabled: false };
+});
+
+const closeButtonHint = computed(() => {
+  if (primaryAction.value.kind === 'reopen') return '';
+  return `Puedes cerrar el día a partir de las ${closureCutoffLabel.value}.`;
 });
 
 function onPrimaryAction() {
@@ -774,7 +818,7 @@ function confirmReopenPanelAction() {
   flex-direction: column;
   gap: 6px;
   padding-bottom: 20px;
-  border-bottom: 1px solid var(--panel-hairline);
+  border-bottom: 0;
 }
 
 .awp__eyebrow {
@@ -1092,9 +1136,9 @@ function confirmReopenPanelAction() {
   border-radius: 999px;
   background: rgb(var(--v-theme-on-surface));
   color: rgb(var(--v-theme-surface));
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
   transition:
@@ -1681,6 +1725,31 @@ function confirmReopenPanelAction() {
 
 .awp__bulk:active {
   background: var(--panel-hover);
+}
+
+@media (max-width: 699px) {
+  .awp__tab {
+    min-height: 38px;
+    font-size: 10px;
+  }
+
+  .awp__filter {
+    min-height: 32px;
+    padding-inline: 10px;
+    font-size: 10px;
+  }
+
+  .awp__bulk {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 699px) and (pointer: coarse) {
+  .awp__tab,
+  .awp__filter,
+  .awp__bulk {
+    min-height: 44px;
+  }
 }
 
 /* ═══ Resumen del cierre ═══ */

@@ -75,6 +75,7 @@
                 :bookings="monthBookings"
                 :closed-dates="monthClosedDates"
                 :offers-by-date="offersByDate"
+                :closure-cutoffs-by-date="closureCutoffsByDate"
                 :selected-date="filters.date"
                 :loading="monthLoading"
                 :refreshing="refreshing"
@@ -105,6 +106,7 @@
         :employee-id="filters.employee_id"
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
+        :closure-cutoff-minutes="closureCutoffMinutes"
         :pending-offers="pendingOffersByBooking"
         :cancelled-bookings-with-offers="cancelledBookingsWithOffers"
         :allow-future-close="allowFutureClose"
@@ -172,6 +174,7 @@
         :employee-id="filters.employee_id"
         :tenant-id="tenantId"
         :waitlist-counts="waitlistCounts"
+        :closure-cutoff-minutes="closureCutoffMinutes"
         :pending-offers="pendingOffersByBooking"
         :cancelled-bookings-with-offers="cancelledBookingsWithOffers"
         :allow-future-close="allowFutureClose"
@@ -237,7 +240,9 @@ import MonthlyAgendaBoard from '../components/MonthlyAgendaBoard.vue';
 import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
 import { dailyExtrasRepository } from '../repositories/daily-extras.repository';
 import { dailyClosureRepository } from '../repositories/daily-closure.repository';
+import { scheduleRepository } from '../repositories/schedule.repository';
 import { computeClosureTotals } from '../utils/closureTotals';
+import { resolveClosureCutoffMinutes } from '../utils/closureSchedule';
 import { waitlistMatchesBookingSlotAndOrigin } from '../utils/waitlistSlotMatching';
 import { bookingRepository } from '../repositories/booking.repository';
 import { isOffline, pendingOpsCount } from '@/shared/offline/sync';
@@ -248,6 +253,7 @@ import { useUiStore } from '@/shared/stores/ui.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useOwnEmployee } from '../composables/useOwnEmployee';
 import { useAgendaRealtime } from '../composables/useAgendaRealtime';
+import type { HolidayException, Schedule } from '../types/schedule.types';
 import type {
   Booking,
   WaitlistEntry,
@@ -281,6 +287,9 @@ const monthBookings = ref<Booking[]>([]);
 const cancelledBookingsWithOffers = ref<Booking[]>([]);
 /** Fechas del mes visible con cierre vigente */
 const monthClosedDates = ref<string[]>([]);
+/** Horario semanal + excepciones, para calcular la hora de cierre por día. */
+const closureSchedules = ref<Schedule[]>([]);
+const closureHolidays = ref<HolidayException[]>([]);
 const dayBlocks = ref<BlockedSlot[]>([]);
 const dayDialogOpen = ref(false);
 const showDetail = ref(false);
@@ -471,6 +480,29 @@ const waitlistCounts = computed<Record<string, number>>(() =>
   ),
 );
 
+const closureCutoffMinutes = computed(() =>
+  resolveClosureCutoffMinutes({
+    date: filters.date ?? null,
+    employeeId: filters.employee_id ?? null,
+    schedules: closureSchedules.value,
+    holidays: closureHolidays.value,
+  }),
+);
+
+const closureCutoffsByDate = computed<Record<string, number>>(() => {
+  const map: Record<string, number> = {};
+  const employeeId = filters.employee_id ?? null;
+  for (const date of monthDates.value) {
+    map[date] = resolveClosureCutoffMinutes({
+      date,
+      employeeId,
+      schedules: closureSchedules.value,
+      holidays: closureHolidays.value,
+    });
+  }
+  return map;
+});
+
 /** Ofertas enviadas y aún vigentes, una por cita (la de expiración más temprana de cada una). */
 const pendingOffersByBooking = computed<Record<string, WaitlistOfferIndicator>>(() => {
   const map: Record<string, WaitlistOfferIndicator> = {};
@@ -637,6 +669,32 @@ async function loadMonthClosedDates() {
   }
 }
 
+async function loadClosureSchedule() {
+  const employeeId = filters.employee_id ?? null;
+  if (!employeeId || !tenantId.value) {
+    closureSchedules.value = [];
+    closureHolidays.value = [];
+    return;
+  }
+
+  try {
+    const [employeeSchedules, businessSchedules, holidays] = await Promise.all([
+      scheduleRepository.getByEmployee(employeeId),
+      scheduleRepository.getByEmployee(null),
+      scheduleRepository.getHolidays(tenantId.value, employeeId),
+    ]);
+    const schedulesById = new Map<string, Schedule>();
+    for (const schedule of [...businessSchedules, ...employeeSchedules]) {
+      schedulesById.set(schedule.id, schedule);
+    }
+    closureSchedules.value = [...schedulesById.values()];
+    closureHolidays.value = holidays;
+  } catch {
+    closureSchedules.value = [];
+    closureHolidays.value = [];
+  }
+}
+
 function shiftMonth(delta: number) {
   const d = new Date(`${monthAnchor.value}T12:00:00`);
   d.setDate(1);
@@ -673,7 +731,9 @@ watch(
     loadMonthData();
     loadMonthClosedDates();
     void loadCancelledBookingsWithOffers();
+    void loadClosureSchedule();
   },
+  { immediate: true },
 );
 
 watch(() => [filters.employee_id, filters.date], loadDayBlocks, { immediate: true });

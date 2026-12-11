@@ -15,8 +15,8 @@ export const routes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'dashboard',
-        component: () => import('@/modules/admin/views/DashboardView.vue'),
-        meta: { title: 'Dashboard', icon: 'mdi-view-dashboard', workspace: 'admin' },
+        redirect: { path: '/appointments/agenda', query: { tab: 'reservas' } },
+        meta: { title: 'Reservas', icon: 'mdi-clipboard-text-outline', workspace: 'admin' },
       },
       {
         path: '/appointments',
@@ -49,16 +49,35 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: 'Mis Servicios', role: 'employee', workspace: 'work' },
           },
           {
+            path: 'customers',
+            name: 'my-customers',
+            component: () => import('@/modules/crm/views/CustomerListView.vue'),
+            props: { scope: 'employee' },
+            meta: { title: 'Clientes', role: 'employee', workspace: 'work' },
+          },
+          {
             path: 'my-stats',
             name: 'my-stats',
-            component: () => import('@/modules/appointments/views/MyStatsView.vue'),
-            meta: { title: 'Mis Estadísticas', role: 'employee', workspace: 'work' },
+            component: () => import('@/modules/appointments/views/StatisticsView.vue'),
+            meta: { title: 'Estadísticas', role: 'employee', workspace: 'work' },
+          },
+          {
+            path: 'stats',
+            name: 'statistics',
+            component: () => import('@/modules/appointments/views/StatisticsView.vue'),
+            meta: { title: 'Estadísticas', workspace: 'admin' },
           },
           {
             path: 'employees',
             name: 'employees',
             component: () => import('@/modules/appointments/views/EmployeesView.vue'),
             meta: { title: 'Empleados', role: 'admin', workspace: 'admin' },
+          },
+          {
+            path: 'service-directory',
+            name: 'service-directory',
+            component: () => import('@/modules/appointments/views/ServiceDirectoryView.vue'),
+            meta: { title: 'Categorias', role: 'admin', workspace: 'admin' },
           },
           {
             path: 'schedules',
@@ -98,6 +117,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'customers',
             name: 'customers',
             component: () => import('@/modules/crm/views/CustomerListView.vue'),
+            props: { scope: 'admin' },
             meta: { title: 'Clientes' },
           },
           {

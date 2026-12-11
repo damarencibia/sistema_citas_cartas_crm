@@ -1,11 +1,25 @@
 import { defineStore } from 'pinia';
 import { supabase } from '@/shared/api/supabase.client';
+import { useUiStore } from '@/shared/stores/ui.store';
 import { notificationRepository } from '../repositories/notification.repository';
-import type { AppNotification } from '../types/notification.types';
+import {
+  NOTIFICATION_TYPE_LABELS,
+  type AppNotification,
+  type NotificationType,
+} from '../types/notification.types';
 
 type RealtimeChannel = ReturnType<typeof supabase.channel>;
 
 const PAGE_SIZE = 20;
+
+const REALTIME_TOAST_META: Record<
+  NotificationType,
+  { color: 'success' | 'error' | 'warning' | 'info'; icon: string }
+> = {
+  booking_created: { color: 'info', icon: 'mdi-calendar-plus' },
+  booking_pending_approval: { color: 'warning', icon: 'mdi-calendar-clock' },
+  waitlist_offer: { color: 'info', icon: 'mdi-clock-alert-outline' },
+};
 
 export const useNotificationStore = defineStore('notifications', {
   state: () => ({
@@ -108,6 +122,7 @@ export const useNotificationStore = defineStore('notifications', {
 
     subscribe() {
       if (this.channel) return;
+      const uiStore = useUiStore();
       this.channel = supabase
         .channel('notifications')
         .on(
@@ -120,6 +135,20 @@ export const useNotificationStore = defineStore('notifications', {
               this.items.unshift(incoming);
               this.items = this.items.slice(0, 50);
               this.unreadCount += 1;
+
+              const meta = REALTIME_TOAST_META[incoming.type] ?? {
+                color: 'info' as const,
+                icon: 'mdi-bell-outline',
+              };
+              const title =
+                incoming.title || NOTIFICATION_TYPE_LABELS[incoming.type] || 'Notificación';
+              // Cards reservadas: solo eventos PWA (citas nuevas / lista de espera).
+              uiStore.showEventNotification(incoming.type, {
+                title,
+                message: incoming.body || '',
+                color: meta.color,
+                icon: meta.icon,
+              });
             }
           },
         )

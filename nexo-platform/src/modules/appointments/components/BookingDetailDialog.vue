@@ -197,6 +197,8 @@ watch(
   min-width: 0;
   padding: 0 0 0 28px;
   overflow-x: auto;
+  scroll-padding-inline: 18px;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
 
@@ -228,6 +230,7 @@ watch(
   letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
+  scroll-snap-align: start;
   cursor: pointer;
   transition:
     color 0.12s ease,
@@ -319,10 +322,11 @@ watch(
   .bdd__steps {
     gap: 16px;
     padding: 0 18px;
+    scroll-padding-inline: 18px;
   }
 
   .bdd__panel {
-    padding: 20px 18px 26px;
+    padding: 20px 18px calc(26px + env(safe-area-inset-bottom, 0px));
   }
 }
 

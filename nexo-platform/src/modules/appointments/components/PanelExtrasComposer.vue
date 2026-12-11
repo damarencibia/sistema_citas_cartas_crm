@@ -50,33 +50,75 @@
           >
         </label>
 
-        <label class="pec__field">
+        <div class="pec__field">
           <span class="pec__label">Servicio <span class="pec__optional">(opcional)</span></span>
-          <span class="pec__select-wrap">
-            <select v-model="singleForm.service_id" class="pec__input pec__select">
-              <option value="">Sin servicio</option>
-              <option v-for="service in serviceOptions" :key="service.value" :value="service.value">
-                {{ service.text }}
-              </option>
-            </select>
-            <v-icon class="pec__select-icon" size="16" aria-hidden="true">mdi-chevron-down</v-icon>
-          </span>
-        </label>
+          <v-select
+            v-model="singleForm.service_id"
+            :items="singleServiceItems"
+            item-title="title"
+            item-value="value"
+            density="comfortable"
+            variant="outlined"
+            hide-details
+            placeholder="Sin servicio"
+            class="pec__service-select"
+            menu-content-class="pec__service-menu"
+            aria-label="Servicio opcional"
+          >
+            <template #item="{ props: itemProps, item }">
+              <v-list-item v-bind="itemProps" class="pec__service-option">
+                <template v-if="item.raw.duration" #append>
+                  <span class="pec__service-append">{{ item.raw.duration }}m</span>
+                </template>
+              </v-list-item>
+            </template>
+            <template #selection="{ item }">
+              <span v-if="!item.raw.value" class="pec__service-selection pec__service-selection--muted">
+                Sin servicio
+              </span>
+              <span v-else class="pec__service-selection">
+                <span class="pec__service-selection-name">{{ item.raw.title }}</span>
+                <span v-if="item.raw.duration" class="pec__service-selection-meta">{{ item.raw.duration }}m</span>
+              </span>
+            </template>
+          </v-select>
+        </div>
       </template>
 
       <template v-else>
-        <label class="pec__field">
+        <div class="pec__field">
           <span class="pec__label">Servicio</span>
-          <span class="pec__select-wrap">
-            <select v-model="batchForm.service_id" class="pec__input pec__select" required>
-              <option value="" disabled>Elige un servicio</option>
-              <option v-for="service in serviceOptions" :key="service.value" :value="service.value">
-                {{ service.text }}
-              </option>
-            </select>
-            <v-icon class="pec__select-icon" size="16" aria-hidden="true">mdi-chevron-down</v-icon>
-          </span>
-        </label>
+          <v-select
+            v-model="batchForm.service_id"
+            :items="batchServiceItems"
+            item-title="title"
+            item-value="value"
+            density="comfortable"
+            variant="outlined"
+            hide-details
+            placeholder="Elige un servicio"
+            class="pec__service-select"
+            menu-content-class="pec__service-menu"
+            aria-label="Servicio"
+          >
+            <template #item="{ props: itemProps, item }">
+              <v-list-item v-bind="itemProps" class="pec__service-option">
+                <template v-if="item.raw.duration" #append>
+                  <span class="pec__service-append">{{ item.raw.duration }}m</span>
+                </template>
+              </v-list-item>
+            </template>
+            <template #selection="{ item }">
+              <span v-if="!item.raw.value" class="pec__service-selection pec__service-selection--muted">
+                Elige un servicio
+              </span>
+              <span v-else class="pec__service-selection">
+                <span class="pec__service-selection-name">{{ item.raw.title }}</span>
+                <span v-if="item.raw.duration" class="pec__service-selection-meta">{{ item.raw.duration }}m</span>
+              </span>
+            </template>
+          </v-select>
+        </div>
 
         <div class="pec__field">
           <span class="pec__label">Cantidad</span>
@@ -193,17 +235,33 @@ const batchForm = ref({ service_id: '', count: 1 });
 const serviceOptions = computed(() =>
   employeeStore.employeeServices.map((service) => ({
     value: service.id,
+    title: service.name,
+    name: service.name,
     text: `${service.name} (${service.duration_minutes}m)`,
+    duration: service.duration_minutes,
+    color: service.color || '',
+    category: service.category_name || '',
+    meta: [service.category_name, `${service.duration_minutes}m`].filter(Boolean).join(' · '),
     price: service.price ?? 0,
     currency: (service.currency ?? 'CUP') as ServiceCurrency,
   })),
 );
 
+const singleServiceItems = computed(() => [
+  { value: '', title: 'Sin servicio', name: 'Sin servicio', kind: 'none', color: '', duration: 0 },
+  ...serviceOptions.value,
+]);
+
+const batchServiceItems = computed(() => [
+  { value: '', title: 'Elige un servicio', name: 'Elige un servicio', kind: 'placeholder', color: '', duration: 0, disabled: true },
+  ...serviceOptions.value,
+]);
+
 const batchService = computed(() =>
   serviceOptions.value.find((service) => service.value === batchForm.value.service_id),
 );
 
-const batchServiceName = computed(() => batchService.value?.text.split(' (')[0] ?? '');
+const batchServiceName = computed(() => batchService.value?.name ?? batchService.value?.title ?? '');
 
 const batchTotal = computed(
   () =>
@@ -307,6 +365,7 @@ async function submit() {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  margin-bottom: 12px;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
@@ -398,23 +457,74 @@ async function submit() {
   border-color: rgb(var(--v-theme-on-surface), 0.45);
 }
 
-.pec__select-wrap {
-  position: relative;
-  display: block;
+.pec__service-select {
+  width: 100%;
+  color: inherit;
 }
 
-.pec__select {
-  appearance: none;
-  padding-right: 36px;
+.pec__service-select :deep(.v-field) {
+  min-height: 48px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-on-surface), 0.04);
+  box-shadow: none;
 }
 
-.pec__select-icon {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.pec__service-select :deep(.v-field__outline) {
+  color: var(--panel-hairline);
+}
+
+.pec__service-select :deep(.v-field--focused .v-field__outline) {
+  color: rgb(var(--v-theme-on-surface), 0.45);
+}
+
+.pec__service-select :deep(.v-field__input) {
+  min-height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+  color: inherit;
+  font-size: 14px;
+}
+
+.pec__service-select :deep(.v-select__selection-text),
+.pec__service-select :deep(.v-field__append-inner) {
+  color: inherit;
+}
+
+.pec__service-select :deep(.v-field__append-inner) {
   color: var(--panel-faint);
+}
+
+.pec__service-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pec__service-selection--muted {
+  color: var(--panel-faint);
+}
+
+.pec__service-selection-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pec__service-selection-meta,
+.pec__service-append {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--panel-hairline);
+  border-radius: 999px;
+  background: rgb(var(--v-theme-on-surface), 0.05);
+  color: var(--panel-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .pec__stepper {

@@ -147,6 +147,16 @@ describe('AgendaWorkspacePanel · cierre integrado', () => {
     expect(wrapper.text()).toContain('¿Reabrir el cierre para hacer ajustes?');
   });
 
+  it('no renderiza dos veces la misma cita cancelada con oferta', () => {
+    const cancelled = booking({ id: 'cancelled-with-offer', status: 'cancelled' });
+    const wrapper = mountPanel({
+      bookings: [cancelled],
+      cancelledBookingsWithOffers: [cancelled],
+    });
+
+    expect(wrapper.findAll('.day-card')).toHaveLength(1);
+  });
+
   it('las citas canceladas no bloquean el cierre', async () => {
     const wrapper = mountPanel({
       bookings: [

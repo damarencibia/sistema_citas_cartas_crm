@@ -28,26 +28,17 @@
         <v-btn variant="text" @click="dismiss">Ahora no</v-btn>
       </template>
     </v-banner>
-
-    <v-snackbar
-      v-if="pushStore.error"
-      v-model="showError"
-      color="error"
-      timeout="6000"
-      location="top"
-    >
-      {{ pushStore.error }}
-    </v-snackbar>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import { usePushStore } from '@/shared/stores/push.store';
+import { useUiStore } from '@/shared/stores/ui.store';
 
 const pushStore = usePushStore();
-const showError = ref(false);
+const uiStore = useUiStore();
 const { smAndDown } = useDisplay();
 
 const isDesktop = computed(() => !smAndDown.value);
@@ -62,7 +53,6 @@ const isIos = computed(() => {
 
 async function enable() {
   await pushStore.enable();
-  if (pushStore.error) showError.value = true;
 }
 
 function dismiss() {
@@ -72,7 +62,7 @@ function dismiss() {
 watch(
   () => pushStore.error,
   (err) => {
-    if (err) showError.value = true;
+    if (err) uiStore.showNotification(err, 'error');
   },
 );
 

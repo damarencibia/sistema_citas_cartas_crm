@@ -7,7 +7,7 @@
     <v-tooltip
       v-for="item in flatItems"
       :key="item.key"
-      :location="item.group ? 'right' : 'right'"
+      location="right"
       :offset="12"
       :open-delay="120"
       :close-delay="80"
@@ -35,8 +35,8 @@
           </span>
           <span class="sb-nav__label">{{ item.title }}</span>
           <span class="sb-nav__group-arrow">
-            <v-icon size="14" color="text-faint">
-              {{ isGroupOpen(item.key) ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
+            <v-icon size="14" aria-hidden="true">
+              mdi-chevron-right
             </v-icon>
           </span>
         </button>
@@ -194,6 +194,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
   padding: 0 14px;
   border-radius: 0;
   color: var(--sb-muted);
+  line-height: 1.3;
   cursor: pointer;
   transition: color 0.14s ease;
 }
@@ -250,6 +251,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
   width: 20px;
   height: 20px;
   flex: 0 0 20px;
+  line-height: 1;
 }
 
 .sb-nav__label {
@@ -281,11 +283,20 @@ const flatItems = computed<FlatNavItem[]>(() =>
   font-weight: 700;
 }
 
+.sb-nav__group .sb-nav__label {
+  max-width: none;
+}
+
 .sb-nav__group-arrow {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
   font-size: 12px;
+  transform-origin: center;
   transition: transform 0.2s ease;
 }
 
@@ -343,13 +354,19 @@ const flatItems = computed<FlatNavItem[]>(() =>
     transform 0.08s ease;
 }
 
+/* Rail cerrado: ocultar el chevron del grupo para que quede alineado
+   con los demás botones (solo icono centrado). */
+.sb-nav--rail:not(.sb-nav--expanded) .sb-nav__group-arrow {
+  display: none;
+}
+
 /* En rail cerrado, los submódulos se ocultan (no tiene sentido mostrar lista). */
 .sb-nav--rail:not(.sb-nav--expanded) .sb-nav__sub {
   display: none;
 }
 
 .sb-nav--sheet .sb-nav__item {
-  gap: 10px;
+  gap: 8px;
   min-height: 46px;
   padding: 0 6px;
   border-radius: 10px;

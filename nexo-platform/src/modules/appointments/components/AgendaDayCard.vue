@@ -84,6 +84,7 @@
         <div class="adc__drawer-actions">
           <template v-if="kind === 'booking'">
             <button
+              v-if="canAttend"
               type="button"
               class="adc__drawer-btn adc__drawer-btn--attend"
               role="menuitem"
@@ -96,6 +97,7 @@
               <span>Confirmar</span>
             </button>
             <button
+              v-if="canNoShow"
               type="button"
               class="adc__drawer-btn adc__drawer-btn--noshow"
               role="menuitem"
@@ -108,6 +110,7 @@
               <span>No asistió</span>
             </button>
             <button
+              v-if="canUnmark"
               type="button"
               class="adc__drawer-btn adc__drawer-btn--unmark"
               role="menuitem"
@@ -610,8 +613,40 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 @media (max-width: 420px) {
-  .adc__offer-text {
-    display: none;
+  .adc__card {
+    padding: 12px;
+  }
+
+  .adc__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .adc__marks {
+    grid-column: 1 / -1;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .adc__offer {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .adc--menu-open .adc__card {
+    min-height: 220px;
+  }
+
+  .adc__drawer-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adc__drawer-btn {
+    min-height: 42px;
   }
 }
 
@@ -789,6 +824,10 @@ function onKeydown(e: KeyboardEvent) {
   .adc__drawer,
   .adc__drawer-btn {
     transition: none;
+  }
+
+  .adc__drawer-btn:active:not(:disabled) {
+    transform: none;
   }
 }
 </style>

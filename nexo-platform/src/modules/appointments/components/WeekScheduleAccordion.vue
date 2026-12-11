@@ -67,6 +67,7 @@
           </v-menu>
 
           <v-switch
+            inset
             :model-value="isEnabled(day.value)"
             :disabled="readonly || (!isBusinessDay(day.value) && !isEnabled(day.value))"
             :aria-label="`Activar ${day.label}`"

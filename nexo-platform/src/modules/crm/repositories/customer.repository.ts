@@ -73,11 +73,50 @@ export const customerRepository = {
   },
 
   async softDelete(id: string): Promise<void> {
+    await this.softDeleteMany([id]);
+  },
+
+  async softDeleteMany(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
     const { error } = await supabase
       .from(CUSTOMERS)
       .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq('id', id);
+      .in('id', ids);
     if (error) throw error;
+  },
+
+  /**
+   * Clientes del negocio que han sido atendidos por un empleado.
+   * Un cliente queda en su lista si tiene al menos una cita completada con ese empleado.
+   */
+  async getAttendedByEmployee(tenantId: string, employeeId: string): Promise<Customer[]> {
+    const { data: attendedBookings, error: bookingsError } = await supabase
+      .from('bookings')
+      .select('customer_id')
+      .eq('tenant_id', tenantId)
+      .eq('employee_id', employeeId)
+      .eq('status', 'completed')
+      .is('deleted_at', null);
+    if (bookingsError) throw bookingsError;
+
+    const customerIds = [
+      ...new Set(
+        (attendedBookings ?? [])
+          .map((booking) => booking.customer_id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      ),
+    ];
+    if (customerIds.length === 0) return [];
+
+    const { data, error } = await supabase
+      .from(CUSTOMERS)
+      .select('*')
+      .eq('tenant_id', tenantId)
+      .in('id', customerIds)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as unknown as Customer[];
   },
 
   /** Timeline del cliente: reservas con nombre de servicio (últimas 50) */

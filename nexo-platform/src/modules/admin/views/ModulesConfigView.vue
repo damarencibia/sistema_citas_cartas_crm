@@ -27,7 +27,7 @@
         cols="12"
         md="4"
       >
-        <v-card :class="{ 'opacity-50': !mod.active }" class="pa-4">
+        <v-card :class="{ 'opacity-50': !mod.active }" class="nexo-card">
           <div class="d-flex align-center mb-4">
             <v-avatar
               :color="mod.active ? 'primary' : 'grey'"

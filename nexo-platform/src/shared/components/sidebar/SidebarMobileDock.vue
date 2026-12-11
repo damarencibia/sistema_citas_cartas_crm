@@ -97,8 +97,8 @@ function iconFor(key: string): Component {
 <style scoped>
 .sb-dock {
   position: fixed;
-  left: 10px;
-  right: 10px;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 995;
   overflow: visible;

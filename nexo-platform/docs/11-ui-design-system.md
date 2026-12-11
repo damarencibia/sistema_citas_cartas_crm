@@ -365,7 +365,8 @@ Usamos el sistema de espaciado de Vuetify (basado en un factor de 4px).
 
 ### Notificaciones
 
-- **Snackbars** para confirmaciones y errores (duración: 3s éxito, 6s error).
+- **Feedback de acciones:** snackbar simple para confirmaciones y errores (duración: 4s éxito/info, 8s error/warning).
+- **Cards de eventos (reservadas):** solo citas nuevas, citas pendientes de aprobación y ofertas de lista de espera — los mismos tipos que la PWA envía por push (`booking_created`, `booking_pending_approval`, `waitlist_offer`). Se apilan en cascada estilo tarjetero, la última delante.
 - **Banners** para información persistente (ej: "Estás en periodo de prueba").
 - **Badges** en el sidebar para notificaciones de nuevas reservas.
 

@@ -154,20 +154,32 @@
           </div>
 
           <div class="portal-editor__colors mt-5">
-            <v-text-field
-              v-model="primaryColor"
-              label="Color primario"
-              type="color"
-              density="comfortable"
-              hide-details
-            />
-            <v-text-field
-              v-model="secondaryColor"
-              label="Color secundario"
-              type="color"
-              density="comfortable"
-              hide-details
-            />
+            <label class="portal-editor__color">
+              <span class="portal-editor__color-label">Color primario</span>
+              <span class="portal-editor__color-input">
+                <input
+                  v-model="primaryColor"
+                  type="color"
+                  aria-label="Color primario"
+                >
+                <span class="portal-editor__color-hex font-numeric">
+                  {{ (primaryColor || '').toUpperCase() }}
+                </span>
+              </span>
+            </label>
+            <label class="portal-editor__color">
+              <span class="portal-editor__color-label">Color secundario</span>
+              <span class="portal-editor__color-input">
+                <input
+                  v-model="secondaryColor"
+                  type="color"
+                  aria-label="Color secundario"
+                >
+                <span class="portal-editor__color-hex font-numeric">
+                  {{ (secondaryColor || '').toUpperCase() }}
+                </span>
+              </span>
+            </label>
           </div>
         </v-card>
 
@@ -507,6 +519,14 @@ async function save() {
 .portal-editor__card {
   padding: 20px;
   border-radius: 14px;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgb(var(--v-border));
+  box-shadow: 0 1px 3px var(--overlay-shadow);
+  transition: border-color 0.15s ease;
+}
+
+.portal-editor__card:hover {
+  border-color: rgb(var(--v-border-strong));
 }
 
 .portal-editor__card-head {
@@ -514,6 +534,18 @@ async function save() {
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.portal-editor__card-head :deep(.v-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  padding: 7px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 12%, transparent);
 }
 
 .portal-editor__card-title {
@@ -525,6 +557,8 @@ async function save() {
 .portal-editor__card-desc {
   font-size: 12px;
   color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.4;
 }
 
 /* Plantillas */
@@ -779,6 +813,59 @@ async function save() {
   gap: 12px;
 }
 
+.portal-editor__color {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.portal-editor__color-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.portal-editor__color-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--v-border));
+  background: rgb(var(--v-theme-surface));
+}
+
+.portal-editor__color-input input[type='color'] {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.14);
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  cursor: pointer;
+}
+
+.portal-editor__color-input input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.portal-editor__color-input input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+.portal-editor__color-input input[type='color']::-moz-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+.portal-editor__color-hex {
+  font-size: 12px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
 /* Secciones */
 .portal-editor__section-row {
   display: flex;
@@ -786,6 +873,12 @@ async function save() {
   gap: 8px;
   min-height: 44px;
   border-bottom: 1px solid rgb(var(--v-border));
+  transition: background-color 0.12s ease;
+  padding-inline: 4px;
+}
+
+.portal-editor__section-row:hover {
+  background-color: rgb(var(--v-theme-on-surface), 0.03);
 }
 
 .portal-editor__section-row:last-child {
@@ -832,6 +925,10 @@ async function save() {
   background: rgb(var(--v-theme-background));
   height: min(78vh, 860px);
   box-shadow: 0 16px 44px rgba(29, 29, 29, 0.1);
+}
+
+.v-theme--dark .portal-editor__frame {
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.4);
 }
 
 .portal-editor__frame--mobile {

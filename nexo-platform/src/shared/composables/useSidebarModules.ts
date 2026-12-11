@@ -52,9 +52,10 @@ const CRM_OPTIONS: SidebarOption[] = [
 ];
 
 /**
- * Configuración: entrada padre que se expande en el sidebar para mostrar sus
- * submódulos (Negocio, Página pública, Módulos, Citas). Las opciones
- * operativas (Catálogo, Empleados, Historial) viven fuera de este grupo.
+ * Ajustes: entrada padre que se expande en el sidebar para mostrar sus
+ * submódulos (Negocio, Página pública, Módulos, Citas + Categorias).
+ * Las opciones operativas (Catálogo, Empleados, Historial) viven fuera de
+ * este grupo. `Categorias` solo se añade si el módulo de citas está activo.
  */
 const CONFIG_OPTIONS: SidebarOption[] = [
   { title: 'Negocio', icon: 'mdi-store-outline', to: '/settings/business' },
@@ -62,6 +63,12 @@ const CONFIG_OPTIONS: SidebarOption[] = [
   { title: 'Módulos', icon: 'mdi-puzzle-outline', to: '/settings/modules' },
   { title: 'Citas', icon: 'mdi-calendar-cursor', to: '/settings/appointments-config' },
 ];
+
+const CATEGORIES_CONFIG_OPTION: SidebarOption = {
+  title: 'Categorias',
+  icon: 'mdi-book-open-outline',
+  to: '/appointments/service-directory',
+};
 
 export function useSidebarModules() {
   const authStore = useAuthStore();
@@ -107,6 +114,13 @@ export function useSidebarModules() {
           options: [],
         });
         list.push({
+          key: 'my-customers',
+          title: 'Clientes',
+          icon: 'mdi-account-outline',
+          to: '/appointments/customers',
+          options: [],
+        });
+        list.push({
           key: 'my-stats',
           title: 'Estadísticas',
           icon: 'mdi-chart-box-outline',
@@ -118,14 +132,6 @@ export function useSidebarModules() {
     }
 
     // ── Espacio de administración (gestión del negocio) ────────────────
-    list.push({
-      key: 'dashboard',
-      title: 'Inicio',
-      icon: 'mdi-view-dashboard-outline',
-      to: '/dashboard',
-      options: [],
-    });
-
     if (m.events && admin) {
       list.push({
         key: 'events',
@@ -146,6 +152,26 @@ export function useSidebarModules() {
       });
     }
 
+    if (m.appointments && admin) {
+      list.push({
+        key: 'schedules',
+        title: 'Horario',
+        icon: 'mdi-clock-outline',
+        to: '/appointments/schedules',
+        options: [],
+      });
+    }
+
+    if (m.appointments && admin) {
+      list.push({
+        key: 'stats',
+        title: 'Estadísticas',
+        icon: 'mdi-chart-box-outline',
+        to: '/appointments/stats',
+        options: [],
+      });
+    }
+
     if (m.crm && admin) {
       list.push({
         key: 'crm',
@@ -162,7 +188,7 @@ export function useSidebarModules() {
         title: 'Ajustes',
         icon: 'mdi-cog-outline',
         to: '/settings/business',
-        options: CONFIG_OPTIONS,
+        options: m.appointments ? [...CONFIG_OPTIONS, CATEGORIES_CONFIG_OPTION] : CONFIG_OPTIONS,
       });
     }
 
@@ -189,11 +215,14 @@ export function useSidebarModules() {
       return (route.query.tab as string | undefined) === 'espera' ? 'espera' : 'reservas';
     }
     if (path === '/appointments/schedules') {
-      return workspaceStore.isWorkMode ? 'mi-horario' : 'config';
+      return workspaceStore.isWorkMode ? 'mi-horario' : 'schedules';
     }
+    if (path === '/appointments/service-directory') return 'config';
     if (path === '/appointments/history') return 'agenda';
     if (path === '/appointments/my-services') return 'my-services';
+    if (path === '/appointments/customers') return 'my-customers';
     if (path === '/appointments/my-stats') return 'my-stats';
+    if (path === '/appointments/stats') return 'stats';
     if (path.startsWith('/events')) return 'events';
     if (path.startsWith('/crm/')) return 'crm';
     if (path.startsWith('/appointments/')) return 'config';

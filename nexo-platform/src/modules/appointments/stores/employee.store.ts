@@ -65,6 +65,10 @@ export const useEmployeeStore = defineStore('appointments/employees', {
       return employeeRepository.getEmployeesByService(serviceId);
     },
 
+    async setEmployeeServiceEnabled(employeeId: string, serviceId: string, enabled: boolean): Promise<void> {
+      await employeeRepository.setEmployeeServiceEnabled(employeeId, serviceId, enabled);
+    },
+
     async setServiceEnabled(employeeId: string, serviceId: string, enabled: boolean): Promise<void> {
       await employeeRepository.setServiceEnabled(employeeId, serviceId, enabled);
       if (this.currentEmployee?.id === employeeId) {

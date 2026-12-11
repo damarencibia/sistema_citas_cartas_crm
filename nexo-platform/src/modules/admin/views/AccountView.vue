@@ -26,7 +26,7 @@
           </v-card-text>
         </v-card>
 
-        <v-card v-if="ownEmployeeId" class="mt-4">
+        <v-card v-if="ownEmployeeId" class="nexo-card mt-4">
           <v-card-title class="text-subtitle-1">Perfil de empleado</v-card-title>
           <v-card-text>
             <p class="text-caption text-medium-emphasis mb-4">

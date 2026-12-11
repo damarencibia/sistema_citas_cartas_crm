@@ -96,6 +96,16 @@ export const employeeRepository = {
       .filter((e: any) => e && !e.deleted_at && e.is_active);
   },
 
+  async setEmployeeServiceEnabled(employeeId: string, serviceId: string, enabled: boolean): Promise<void> {
+    // Admin: asigna o quita cualquier servicio del tenant para un empleado.
+    const { error } = await (supabase as any).rpc('set_employee_service_enabled', {
+      p_employee_id: employeeId,
+      p_service_id: serviceId,
+      p_enabled: enabled,
+    });
+    if (error) throw error;
+  },
+
   async setServiceEnabled(employeeId: string, serviceId: string, enabled: boolean): Promise<void> {
     if (enabled) {
       const { error } = await (supabase as any)

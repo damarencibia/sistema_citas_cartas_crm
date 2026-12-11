@@ -39,6 +39,7 @@
       </v-tooltip>
 
       <v-tooltip
+        v-if="!hideSharedActions"
         location="right"
         :offset="12"
         :open-delay="120"
@@ -70,6 +71,7 @@
       </v-tooltip>
 
       <v-tooltip
+        v-if="!hideSharedActions"
         location="right"
         :offset="12"
         :open-delay="120"
@@ -94,6 +96,7 @@
       </v-tooltip>
 
       <v-tooltip
+        v-if="!hideSharedActions"
         location="right"
         :offset="12"
         :open-delay="120"
@@ -130,8 +133,10 @@ const props = withDefaults(
   defineProps<{
     expanded?: boolean;
     variant?: 'rail' | 'sheet';
+    /** Oculta acciones que viven en la navbar superior de escritorio. */
+    hideSharedActions?: boolean;
   }>(),
-  { expanded: false, variant: 'rail' },
+  { expanded: false, variant: 'rail', hideSharedActions: false },
 );
 
 const iconSize = computed(() => (props.variant === 'sheet' ? 19 : 17));
@@ -207,6 +212,7 @@ const notificationStore = useNotificationStore();
   width: 20px;
   height: 20px;
   flex: 0 0 20px;
+  line-height: 1;
 }
 
 .sb-utilities__unread {
@@ -259,7 +265,7 @@ const notificationStore = useNotificationStore();
 }
 
 .sb-utilities--sheet .sb-utilities__item {
-  gap: 10px;
+  gap: 8px;
   min-height: 46px;
   padding: 0 6px;
   border-radius: 10px;

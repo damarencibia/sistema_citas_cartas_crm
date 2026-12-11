@@ -68,6 +68,7 @@
 
         <SidebarUtilities
           :expanded="expanded"
+          :hide-shared-actions="hideSharedActions"
           @navigate="emit('navigate', $event)"
           @toggle-theme="emit('toggle-theme')"
           @logout="emit('logout')"
@@ -90,6 +91,14 @@ import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import SidebarNavList from './SidebarNavList.vue';
 import SidebarModeSwitch from './SidebarModeSwitch.vue';
 import SidebarUtilities from './SidebarUtilities.vue';
+
+withDefaults(
+  defineProps<{
+    /** La navbar superior ya agrupa tema, cuenta y logout en escritorio. */
+    hideSharedActions?: boolean;
+  }>(),
+  { hideSharedActions: false },
+);
 
 const emit = defineEmits<{
   navigate: [to: string];
