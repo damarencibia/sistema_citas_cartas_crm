@@ -8,7 +8,9 @@
     @update:options="onUpdateOptions"
   >
     <template v-for="(_, slot) in $slots" #[slot]="scope">
-      <slot :name="slot" v-bind="scope" />
+      <!-- Vuetify puede invocar slots sin props (scope=null); sin este
+           fallback, Vue revienta en renderSlot al leer `key`. -->
+      <slot :name="slot" v-bind="scope || {}" />
     </template>
     <template #bottom>
       <div class="d-flex align-center justify-end pa-4">
