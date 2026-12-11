@@ -30,6 +30,7 @@ import {
 
 export const isOffline = ref(typeof navigator !== 'undefined' ? !navigator.onLine : false);
 export const pendingOpsCount = ref(0);
+export const isSyncing = ref(false);
 
 let initialized = false;
 let flushPromise: Promise<void> | null = null;
@@ -109,6 +110,7 @@ async function executeOp(op: OutboxOp): Promise<void> {
 export function flushOutbox(): Promise<void> {
   if (flushPromise) return flushPromise;
   flushPromise = (async () => {
+    isSyncing.value = true;
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       const ops = await listOps();
@@ -133,6 +135,7 @@ export function flushOutbox(): Promise<void> {
       }
       await refreshPendingCount();
     } finally {
+      isSyncing.value = false;
       flushPromise = null;
     }
   })();

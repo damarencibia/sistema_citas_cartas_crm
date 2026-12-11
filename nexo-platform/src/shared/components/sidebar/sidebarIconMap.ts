@@ -19,6 +19,7 @@ import {
   Tag,
   User,
   Users,
+  UsersRound,
 } from 'lucide-vue-next';
 
 /**
@@ -41,6 +42,7 @@ const SIDEBAR_ICONS: Record<string, Component> = {
   'mdi-calendar-cursor': CalendarClock,
   'mdi-book-open-outline': BookOpen,
   'mdi-account-group-outline': Users,
+  'mdi-account-multiple-outline': UsersRound,
   'mdi-history': History,
   'mdi-content-cut': Scissors,
   'mdi-chart-box-outline': ChartColumn,

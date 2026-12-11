@@ -846,11 +846,12 @@ onMounted(async () => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin-bottom: 12px;
 }
 
 .stats__heading {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -890,12 +891,13 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
 .stats__employee {
-  flex: 0 1 248px;
-  min-width: 220px;
+  flex: 0 0 248px;
+  min-width: 0;
 }
 
 /* Selector de empleado */
@@ -903,9 +905,9 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  width: 100%;
-  min-width: 220px;
-  max-width: 280px;
+  width: 248px;
+  min-width: 0;
+  max-width: 248px;
   height: 42px;
   padding: 4px 10px 4px 5px;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.13);
@@ -1097,6 +1099,7 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex: 0 0 auto;
   height: 42px;
   padding: 3px;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
@@ -1724,6 +1727,21 @@ onMounted(async () => {
   }
 }
 
+@media (max-width: 900px) {
+  .stats__head {
+    flex-wrap: wrap;
+  }
+
+  .stats__heading {
+    flex: 1 1 100%;
+  }
+
+  .stats__controls {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+}
+
 @media (max-width: 768px) {
   .stats-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1745,19 +1763,53 @@ onMounted(async () => {
   }
 }
 
-@media (max-width: 480px) {
-  .stats-kpis {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 560px) {
+  /* Empleado y periodo siempre en la misma fila, compactos */
+  .stats__controls {
+    width: 100%;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .stats__employee {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .stats-emp {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    gap: 6px;
+    padding-right: 7px;
+  }
+
+  .stats-emp__avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .stats-emp__value {
+    max-width: none;
   }
 
   .stats-seg {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     justify-content: space-between;
   }
 
   .stats-seg__btn {
     flex: 1 1 0;
-    padding: 6px 4px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-kpis {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

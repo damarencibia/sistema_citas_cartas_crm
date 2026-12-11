@@ -154,6 +154,16 @@ export function useSidebarModules() {
 
     if (m.appointments && admin) {
       list.push({
+        key: 'employees',
+        title: 'Empleados',
+        icon: 'mdi-account-multiple-outline',
+        to: '/appointments/employees',
+        options: [],
+      });
+    }
+
+    if (m.appointments && admin) {
+      list.push({
         key: 'schedules',
         title: 'Horario',
         icon: 'mdi-clock-outline',
@@ -217,6 +227,7 @@ export function useSidebarModules() {
     if (path === '/appointments/schedules') {
       return workspaceStore.isWorkMode ? 'mi-horario' : 'schedules';
     }
+    if (path === '/appointments/employees') return 'employees';
     if (path === '/appointments/service-directory') return 'config';
     if (path === '/appointments/history') return 'agenda';
     if (path === '/appointments/my-services') return 'my-services';

@@ -49,7 +49,10 @@ function detectInitialTheme(): 'light' | 'dark' {
   } catch {
     // localStorage puede estar bloqueado (modo privado) — caemos a la preferencia del sistema
   }
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  ) {
     return 'dark';
   }
   return 'light';

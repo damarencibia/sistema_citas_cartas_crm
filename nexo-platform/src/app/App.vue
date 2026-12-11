@@ -1,6 +1,8 @@
 <template>
   <v-app :theme="uiStore.theme">
     <router-view />
+    <!-- Cambios offline pendientes / sincronización global -->
+    <OfflineSyncBanner />
     <!-- Cards reservadas: solo eventos PWA (citas nuevas / lista de espera). -->
     <AppToast />
     <!-- Feedback ordinario de acciones: snackbar simple, un solo mensaje. -->
@@ -32,6 +34,7 @@
 import { computed, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import AppToast from '@/shared/components/AppToast.vue';
+import OfflineSyncBanner from '@/shared/components/OfflineSyncBanner.vue';
 import { useUiStore } from '@/shared/stores/ui.store';
 
 const uiStore = useUiStore();

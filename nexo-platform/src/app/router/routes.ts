@@ -206,6 +206,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/platform/views/TenantDetailView.vue'),
         meta: { title: 'Detalle de tenant' },
       },
+      {
+        path: 'account',
+        name: 'platform-account',
+        component: () => import('@/modules/platform/views/PlatformAccountView.vue'),
+        meta: { title: 'Mi cuenta' },
+      },
     ],
   },
   {

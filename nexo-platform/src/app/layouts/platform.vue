@@ -4,14 +4,11 @@
       v-model:drawer="drawer"
       :permanent="mdAndUp"
       @logout="logout"
+      @toggle-theme="uiStore.toggleTheme()"
     />
 
     <v-app-bar flat height="64" class="platform-appbar">
-      <v-app-bar-nav-icon
-        v-if="!mdAndUp"
-        aria-label="Abrir menú"
-        @click="drawer = !drawer"
-      />
+      <v-app-bar-nav-icon v-if="!mdAndUp" aria-label="Abrir menú" @click="drawer = !drawer" />
       <div class="d-flex flex-column">
         <span class="platform-appbar__title">{{ pageTitle }}</span>
         <span class="platform-appbar__subtitle">Modo Dios · acceso total</span>
@@ -24,13 +21,13 @@
         class="mr-3 platform-env-chip"
         prepend-icon="mdi-shield-check-outline"
       >
-        {{ envLabel }}
+        <span class="platform-env-chip__label">{{ envLabel }}</span>
       </v-chip>
       <v-menu>
         <template #activator="{ props }">
           <v-btn v-bind="props" icon aria-label="Cuenta">
             <v-avatar size="32" color="primary">
-              <span class="text-white text-caption font-weight-bold">{{ initials }}</span>
+              <span class="text-white text-caption font-weight-bold">{{ authStore.initials }}</span>
             </v-avatar>
           </v-btn>
         </template>
@@ -41,10 +38,16 @@
           />
           <v-divider />
           <v-list-item
-            prepend-icon="mdi-logout"
-            title="Cerrar sesión"
-            @click="logout"
+            prepend-icon="mdi-account-circle-outline"
+            title="Mi cuenta"
+            to="/platform/account"
           />
+          <v-list-item
+            prepend-icon="mdi-theme-light-dark"
+            :title="uiStore.theme === 'dark' ? 'Tema claro' : 'Tema oscuro'"
+            @click="uiStore.toggleTheme()"
+          />
+          <v-list-item prepend-icon="mdi-logout" title="Cerrar sesión" @click="logout" />
         </v-list>
       </v-menu>
     </v-app-bar>
@@ -76,22 +79,16 @@ import PlatformSidebar from '@/shared/components/platform/PlatformSidebar.vue';
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue';
 import { useConfirm } from '@/shared/composables/useConfirm';
 import { useAuthStore } from '@/shared/stores/auth.store';
+import { useUiStore } from '@/shared/stores/ui.store';
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const uiStore = useUiStore();
 const { mdAndUp } = useDisplay();
 
-const {
-  visible,
-  title,
-  message,
-  danger,
-  confirmText,
-  cancelText,
-  onConfirm,
-  onCancel,
-} = useConfirm();
+const { visible, title, message, danger, confirmText, cancelText, onConfirm, onCancel } =
+  useConfirm();
 
 const drawer = ref(false);
 
@@ -109,16 +106,6 @@ const envLabel = computed(() =>
   import.meta.env.MODE === 'production' ? 'Producción' : 'Desarrollo',
 );
 
-const initials = computed(() => {
-  const name = authStore.userName || 'SA';
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-});
-
 async function logout() {
   await authStore.logout();
   router.push('/auth/login');
@@ -128,13 +115,13 @@ async function logout() {
 <style scoped>
 .platform-main {
   background:
-    radial-gradient(900px 420px at 85% -10%, rgb(var(--v-theme-primary) / 0.07), transparent 60%),
+    radial-gradient(900px 420px at 85% -10%, rgba(var(--v-theme-primary), 0.07), transparent 60%),
     rgb(var(--v-theme-background));
 }
 
 .platform-appbar {
-  border-bottom: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
-  background: rgb(var(--v-theme-surface) / 0.88);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  background: rgba(var(--v-theme-surface), 0.88);
   backdrop-filter: blur(14px);
 }
 
@@ -148,12 +135,25 @@ async function logout() {
 .platform-appbar__subtitle {
   font-size: 12px;
   line-height: 1.3;
-  color: rgb(var(--v-theme-on-surface) / 0.55);
+  color: rgba(var(--v-theme-on-surface), 0.55);
 }
 
 .platform-env-chip {
   border-radius: 999px;
   font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .platform-env-chip__label {
+    display: none;
+  }
+
+  .platform-appbar__title {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .platform-container {
@@ -168,7 +168,7 @@ async function logout() {
    Acotado a .platform-layout (diálogos .platform-* viajan por teleport). */
 
 .platform-card {
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 18px;
   background: rgb(var(--v-theme-surface));
   box-shadow:
@@ -182,20 +182,20 @@ async function logout() {
   text-transform: uppercase;
   letter-spacing: 0.07em;
   font-weight: 700;
-  color: rgb(var(--v-theme-on-surface) / 0.52);
-  border-bottom: 1px solid rgb(var(--v-theme-on-surface) / 0.09);
+  color: rgba(var(--v-theme-on-surface), 0.52);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.09);
 }
 
 .platform-layout .v-data-table tbody td,
 .platform-layout .v-table tbody td {
   padding-top: 12px;
   padding-bottom: 12px;
-  border-bottom-color: rgb(var(--v-theme-on-surface) / 0.06);
+  border-bottom-color: rgba(var(--v-theme-on-surface), 0.06);
 }
 
 .platform-layout .v-data-table tbody tr:hover > td,
 .platform-layout .v-table tbody tr:hover > td {
-  background: rgb(var(--v-theme-primary) / 0.045);
+  background: rgba(var(--v-theme-primary), 0.045);
 }
 
 .platform-layout .v-field {
@@ -209,7 +209,7 @@ async function logout() {
 
 /* Tabs tipo píldora (detalle de tenant) */
 .platform-tabs {
-  background: rgb(var(--v-theme-on-surface) / 0.05);
+  background: rgba(var(--v-theme-on-surface), 0.05);
   border-radius: 999px;
   padding: 4px;
   width: fit-content;
@@ -262,12 +262,12 @@ async function logout() {
   align-items: center;
   justify-content: center;
   flex: none;
-  background: rgb(var(--v-theme-primary) / 0.12);
+  background: rgba(var(--v-theme-primary), 0.12);
   color: rgb(var(--v-theme-primary));
 }
 
 .platform-dialog__icon--danger {
-  background: rgb(var(--v-theme-error) / 0.12);
+  background: rgba(var(--v-theme-error), 0.12);
   color: rgb(var(--v-theme-error));
 }
 
@@ -278,7 +278,7 @@ async function logout() {
 .platform-dialog__slug {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: rgb(var(--v-theme-on-surface) / 0.5);
+  color: rgba(var(--v-theme-on-surface), 0.5);
 }
 
 .platform-dialog__body {
@@ -295,7 +295,7 @@ async function logout() {
 }
 
 .platform-layout ::-webkit-scrollbar-thumb {
-  background: rgb(var(--v-theme-on-surface) / 0.2);
+  background: rgba(var(--v-theme-on-surface), 0.2);
   border-radius: 999px;
   border: 3px solid transparent;
   background-clip: content-box;

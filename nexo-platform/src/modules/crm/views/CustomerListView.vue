@@ -15,7 +15,9 @@
           class="customers__create"
           @click="openCreate"
         >
-          <v-icon start aria-hidden="true">mdi-plus</v-icon>
+          <template #prepend>
+            <UserPlus :size="16" :stroke-width="2.2" aria-hidden="true" />
+          </template>
           Nuevo Cliente
         </v-btn>
       </div>
@@ -116,8 +118,15 @@
         :description="emptyDescription"
       >
         <template v-if="canManage" #actions>
-          <v-btn color="primary" variant="flat" @click="openCreate">
-            <v-icon start>mdi-plus</v-icon>
+          <v-btn
+            color="primary"
+            variant="flat"
+            class="customers__create"
+            @click="openCreate"
+          >
+            <template #prepend>
+              <UserPlus :size="16" :stroke-width="2.2" aria-hidden="true" />
+            </template>
             {{ canManage ? 'Agregar primer cliente' : 'Añadir cliente' }}
           </v-btn>
         </template>
@@ -261,6 +270,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { UserPlus } from 'lucide-vue-next';
 import EmptyState from '@/shared/components/EmptyState.vue';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useConfirm } from '@/shared/composables/useConfirm';
@@ -519,7 +529,38 @@ async function onDeleteSelected() {
 }
 
 .customers__create {
-  border-radius: 10px;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid rgb(var(--v-theme-primary));
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  transition:
+    filter 0.16s ease,
+    transform 0.12s ease,
+    border-color 0.16s ease;
+}
+
+.customers__create:hover {
+  filter: brightness(1.07);
+}
+
+.customers__create:active {
+  transform: scale(0.98);
+  filter: brightness(0.97);
+}
+
+.customers__create:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary), 0.55);
+  outline-offset: 2px;
+}
+
+.customers__create svg {
+  flex: 0 0 auto;
 }
 
 /* KPIs */

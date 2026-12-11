@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { supabase } from '@/shared/api/supabase.client';
+import { resolvePlatformColors, type PlatformColors } from '@/shared/utils/platformTheme';
 import type { Database } from '@/shared/types/supabase.gen';
 
 type User = Database['public']['Tables']['users']['Row'];
@@ -21,6 +22,12 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => !!state.session,
     userRole: (state) => state.user?.role,
     userName: (state) => (state.user ? `${state.user.first_name} ${state.user.last_name}` : ''),
+    initials: (state) => {
+      if (!state.user) return 'SA';
+      const first = state.user.first_name?.charAt(0) ?? '';
+      const last = state.user.last_name?.charAt(0) ?? '';
+      return `${first}${last}`.toUpperCase() || 'SA';
+    },
     /**
      * Tenant efectivo incluso sin red: el perfil puede no haberse cargado
      * (fetchProfile falla offline), pero el claim del JWT sigue en la sesión
@@ -28,7 +35,8 @@ export const useAuthStore = defineStore('auth', {
      */
     tenantId: (state): string | null =>
       state.user?.tenant_id ??
-      ((state.session?.user?.app_metadata?.tenant_id as string | undefined) ?? null),
+      (state.session?.user?.app_metadata?.tenant_id as string | undefined) ??
+      null,
     isAdmin: (state) => {
       const role = state.user?.role;
       return role === 'super_admin' || role === 'owner' || role === 'admin';
@@ -92,7 +100,8 @@ export const useAuthStore = defineStore('auth', {
           .abortSignal(controller.signal)
           .maybeSingle();
         if (data) {
-          this.user = data;
+          this.user = data as unknown as User;
+          await this.applyPlatformColors();
         } else {
           // Sin fila visible: RLS filtró el perfil (claims del JWT) o el
           // registro en public.users no existe para este usuario.
@@ -107,6 +116,44 @@ export const useAuthStore = defineStore('auth', {
       } finally {
         clearTimeout(timeoutId);
       }
+    },
+
+    /**
+     * Aplica los colores guardados de la consola (solo super_admin).
+     * El tenant nunca entra acá: su marca la aplica tenant.store.
+     */
+    async applyPlatformColors() {
+      if (this.user?.role !== 'super_admin') return;
+      const colors = resolvePlatformColors(this.user.ui_preferences);
+      if (!colors) return;
+      // Import dinámico: el plugin carga CSS de Vuetify y no debe entrar
+      // en el grafo estático del store (tests SSR lo rechazan).
+      const { applyTenantTheme } = await import('@/app/plugins/vuetify');
+      applyTenantTheme(colors);
+    },
+
+    /**
+     * Persiste los colores de la consola en la fila propia de `users`.
+     * Devuelve false si RLS/red impiden el guardado (0 filas actualizadas).
+     */
+    async saveUiPreferences(colors: PlatformColors): Promise<boolean> {
+      const supabaseUserId = this.user?.supabase_user_id ?? this.session?.user?.id;
+      if (!supabaseUserId) return false;
+
+      const uiPreferences = { primary: colors.primary, secondary: colors.secondary };
+      const { data, error } = await supabase
+        .from('users')
+        .update({ ui_preferences: uiPreferences })
+        .eq('supabase_user_id', supabaseUserId)
+        .select('id, ui_preferences')
+        .maybeSingle();
+
+      if (error || !data) return false;
+
+      if (this.user) {
+        this.user = { ...this.user, ui_preferences: uiPreferences };
+      }
+      return true;
     },
 
     /** Recupera la sesión persistida si el store quedó desincronizado (p. ej. tras un TOKEN_REFRESH_FAILED transitorio). */

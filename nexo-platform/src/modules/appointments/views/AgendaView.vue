@@ -1,15 +1,5 @@
 <template>
   <div class="agenda">
-    <div v-if="isOffline || pendingOpsCount > 0" class="agenda__offline" role="status">
-      <v-icon size="16" aria-hidden="true">mdi-cloud-off-outline</v-icon>
-      <span>
-        {{ isOffline ? 'Sin conexión: trabajando con datos locales' : 'Sincronizando cambios…' }}
-        <template v-if="pendingOpsCount > 0">
-          · {{ pendingOpsCount }}
-          {{ pendingOpsCount === 1 ? 'cambio por sincronizar' : 'cambios por sincronizar' }}
-        </template>
-      </span>
-    </div>
     <div class="agenda__body">
       <div class="agenda__main">
         <div class="agenda__context">
@@ -245,7 +235,7 @@ import { computeClosureTotals } from '../utils/closureTotals';
 import { resolveClosureCutoffMinutes } from '../utils/closureSchedule';
 import { waitlistMatchesBookingSlotAndOrigin } from '../utils/waitlistSlotMatching';
 import { bookingRepository } from '../repositories/booking.repository';
-import { isOffline, pendingOpsCount } from '@/shared/offline/sync';
+import { pendingOpsCount } from '@/shared/offline/sync';
 import { blockedSlotsRepository } from '../repositories/blocked-slots.repository';
 import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
@@ -1386,20 +1376,6 @@ watch(
   flex-direction: column;
   overflow: hidden;
   background: rgb(var(--v-theme-background));
-}
-
-.agenda__offline {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgb(var(--v-theme-on-surface), 0.85);
-  background: rgb(var(--v-theme-on-surface), 0.07);
-  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
 }
 
 .agenda__body {

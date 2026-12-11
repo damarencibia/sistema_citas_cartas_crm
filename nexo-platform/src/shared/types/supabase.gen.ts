@@ -1951,6 +1951,7 @@ export type Database = {
           role: string
           supabase_user_id: string
           tenant_id: string | null
+          ui_preferences: { primary?: string; secondary?: string }
           updated_at: string
         }
         Insert: {
@@ -1968,6 +1969,7 @@ export type Database = {
           role?: string
           supabase_user_id: string
           tenant_id?: string | null
+          ui_preferences?: { primary?: string; secondary?: string }
           updated_at?: string
         }
         Update: {
@@ -1985,6 +1987,7 @@ export type Database = {
           role?: string
           supabase_user_id?: string
           tenant_id?: string | null
+          ui_preferences?: { primary?: string; secondary?: string }
           updated_at?: string
         }
         Relationships: [

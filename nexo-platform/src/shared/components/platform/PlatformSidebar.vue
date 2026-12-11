@@ -36,13 +36,26 @@
 
     <template #append>
       <div class="platform-drawer__footer">
-        <v-avatar size="34" color="primary" variant="tonal">
-          <span class="text-caption font-weight-bold">{{ initials }}</span>
-        </v-avatar>
-        <div class="min-width-0 platform-drawer__user">
-          <div class="platform-drawer__user-name text-truncate">{{ userName }}</div>
-          <div class="platform-drawer__email text-truncate">{{ email }}</div>
-        </div>
+        <RouterLink
+          to="/platform/account"
+          class="platform-drawer__account-link"
+          aria-label="Ir a mi cuenta"
+        >
+          <v-avatar size="34" color="primary" variant="tonal">
+            <span class="text-caption font-weight-bold">{{ initials }}</span>
+          </v-avatar>
+          <span class="min-width-0 platform-drawer__user">
+            <span class="platform-drawer__user-name text-truncate">{{ userName }}</span>
+            <span class="platform-drawer__email text-truncate">{{ email }}</span>
+          </span>
+        </RouterLink>
+        <v-btn
+          icon="mdi-theme-light-dark"
+          size="small"
+          variant="text"
+          aria-label="Cambiar tema claro u oscuro"
+          @click="emit('toggle-theme')"
+        />
         <v-btn
           icon="mdi-logout"
           size="small"
@@ -64,21 +77,14 @@ defineProps<{
   permanent: boolean;
 }>();
 
-const emit = defineEmits<{ logout: [] }>();
+const emit = defineEmits<{ logout: []; 'toggle-theme': [] }>();
 const drawer = defineModel<boolean>('drawer', { default: true });
 const route = useRoute();
 const authStore = useAuthStore();
 
 const userName = computed(() => authStore.userName || 'Super Admin');
 const email = computed(() => authStore.user?.email ?? '');
-const initials = computed(() =>
-  userName.value
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join(''),
-);
+const initials = computed(() => authStore.initials);
 
 const items = [
   {
@@ -92,6 +98,12 @@ const items = [
     title: 'Tenants',
     icon: 'mdi-store-outline',
     to: '/platform/tenants',
+  },
+  {
+    name: 'platform-account',
+    title: 'Mi cuenta',
+    icon: 'mdi-account-circle-outline',
+    to: '/platform/account',
   },
 ];
 
@@ -125,9 +137,9 @@ function isActive(item: { name: string }): boolean {
   background: linear-gradient(
     135deg,
     rgb(var(--v-theme-primary)),
-    rgb(var(--v-theme-primary) / 0.55)
+    rgba(var(--v-theme-primary), 0.55)
   );
-  box-shadow: 0 8px 18px -6px rgb(var(--v-theme-primary) / 0.65);
+  box-shadow: 0 8px 18px -6px rgba(var(--v-theme-primary), 0.65);
 }
 
 .platform-drawer__name {
@@ -170,7 +182,7 @@ function isActive(item: { name: string }): boolean {
 }
 
 .platform-drawer__item.v-list-item--active {
-  background: rgb(var(--v-theme-primary) / 0.16);
+  background: rgba(var(--v-theme-primary), 0.16);
   font-weight: 700;
 }
 
@@ -185,8 +197,31 @@ function isActive(item: { name: string }): boolean {
   background: rgba(255, 255, 255, 0.04);
 }
 
-.platform-drawer__user {
+.platform-drawer__account-link {
+  display: flex;
+  align-items: center;
   flex: 1 1 auto;
+  min-width: 0;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.platform-drawer__account-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.platform-drawer__account-link:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
+.platform-drawer__user {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .platform-drawer__user-name {
