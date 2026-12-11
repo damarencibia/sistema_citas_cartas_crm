@@ -230,34 +230,34 @@ onBeforeUnmount(() => {
 .sb-rail {
   /* Fondo blanco sólido, igual que el calendario y el panel lateral de agenda,
      en modo claro y oscuro. La marca se inyecta por la variable --sb-brand. */
-  --sb-surface: #ffffff;
+  --sb-surface: rgb(var(--v-theme-background));
   --sb-brand: #FC4C13;
-  --sb-text: rgba(0, 0, 0, 0.87);
-  --sb-text-dim: rgba(0, 0, 0, 0.54);
-  --sb-line: rgba(0, 0, 0, 0.10);
-  --sb-hover: rgba(0, 0, 0, 0.04);
+  --sb-text: rgb(var(--v-theme-on-background), 0.92);
+  --sb-text-dim: rgb(var(--v-theme-on-background), 0.56);
+  --sb-line: rgb(var(--v-theme-on-background), 0.12);
+  --sb-hover: rgb(var(--v-theme-on-background), 0.08);
 
   /* Tokens consumidos por los componentes hijos (con fallback al tema). */
-  --sb-nav-muted: rgba(0, 0, 0, 0.6);
-  --sb-nav-ink: rgba(0, 0, 0, 0.9);
-  --sb-nav-focus: rgba(0, 0, 0, 0.75);
+  --sb-nav-muted: rgb(var(--v-theme-on-background), 0.64);
+  --sb-nav-ink: rgb(var(--v-theme-on-background), 0.96);
+  --sb-nav-focus: rgb(var(--v-theme-on-background), 0.8);
   --sb-nav-hover-bg: var(--sb-hover);
   --sb-nav-active-bg: color-mix(in srgb, var(--sb-brand) 10%, transparent);
   --sb-nav-active-ring: var(--sb-brand);
   --sb-nav-active-ink: var(--sb-brand);
-  --sb-glyph-color: rgba(0, 0, 0, 0.6);
+  --sb-glyph-color: rgb(var(--v-theme-on-background), 0.62);
   --sb-glyph-active: var(--sb-brand);
-  --sb-util-color: rgba(0, 0, 0, 0.6);
+  --sb-util-color: rgb(var(--v-theme-on-background), 0.6);
   --sb-util-hover-bg: var(--sb-hover);
-  --sb-util-active-bg: rgba(0, 0, 0, 0.06);
-  --sb-util-focus: rgba(0, 0, 0, 0.75);
-  --sb-util-badge-ring: #ffffff;
-  --sb-mode-track: rgba(0, 0, 0, 0.05);
-  --sb-mode-track-ring: rgba(0, 0, 0, 0.08);
-  --sb-mode-text: rgba(0, 0, 0, 0.55);
-  --sb-mode-text-hover: rgba(0, 0, 0, 0.75);
+  --sb-util-active-bg: rgb(var(--v-theme-on-background), 0.12);
+  --sb-util-focus: rgb(var(--v-theme-on-background), 0.8);
+  --sb-util-badge-ring: rgb(var(--v-theme-background));
+  --sb-mode-track: rgb(var(--v-theme-on-background), 0.06);
+  --sb-mode-track-ring: rgb(var(--v-theme-on-background), 0.08);
+  --sb-mode-text: rgb(var(--v-theme-on-background), 0.45);
+  --sb-mode-text-hover: rgb(var(--v-theme-on-background), 0.7);
   --sb-mode-text-active: var(--sb-brand);
-  --sb-mode-focus: rgba(0, 0, 0, 0.75);
+  --sb-mode-focus: rgb(var(--v-theme-on-background), 0.8);
 
   position: fixed;
   top: 0;

@@ -97,7 +97,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
 
 <style scoped>
 .sb-nav {
-  --sb-muted: var(--sb-nav-muted, rgba(0, 0, 0, 0.6));
+  --sb-muted: var(--sb-nav-muted, rgb(var(--v-theme-on-surface), 0.58));
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -133,7 +133,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav__item:hover::before {
-  background: var(--sb-nav-hover-bg, rgba(0, 0, 0, 0.04));
+  background: var(--sb-nav-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
 }
 
 .sb-nav__item--active {
@@ -153,11 +153,11 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav__item:active::before {
-  background: rgba(0, 0, 0, 0.09);
+  background: rgb(var(--v-theme-on-surface), 0.09);
 }
 
 .sb-nav__item:focus-visible {
-  outline: 2px solid var(--sb-nav-focus, rgba(0, 0, 0, 0.75));
+  outline: 2px solid var(--sb-nav-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 

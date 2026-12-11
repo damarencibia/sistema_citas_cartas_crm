@@ -108,14 +108,14 @@ function iconFor(key: string): Component {
   gap: 1px;
   min-height: 60px;
   padding: 5px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   border-radius: 18px;
-  background: #ffffff;
+  background: rgba(var(--v-theme-surface), 0.92);
   --sb-brand: #FC4C13;
   box-shadow:
-    inset 0 1px 0 rgba(0, 0, 0, 0.06),
-    0 12px 32px rgb(0 0 0 / 0.10),
-    0 2px 8px rgb(0 0 0 / 0.06);
+    inset 0 1px 0 rgb(var(--v-theme-on-surface), 0.07),
+    0 12px 32px rgb(0 0 0 / 0.14),
+    0 2px 8px rgb(0 0 0 / 0.08);
 }
 
 .sb-dock__item {
@@ -127,7 +127,7 @@ function iconFor(key: string): Component {
   min-width: 0;
   min-height: 50px;
   border-radius: 12px;
-  color: rgba(0, 0, 0, 0.6);
+  color: rgb(var(--v-theme-on-surface), 0.55);
   cursor: pointer;
 }
 
@@ -158,7 +158,7 @@ function iconFor(key: string): Component {
 }
 
 .sb-dock__item:focus-visible {
-  outline: 2px solid rgba(0, 0, 0, 0.7);
+  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
   outline-offset: 2px;
 }
 
@@ -170,9 +170,9 @@ function iconFor(key: string): Component {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  border: 1.5px solid rgba(0, 0, 0, 0.32);
+  border: 1.5px solid rgb(var(--v-theme-on-surface), 0.32);
   background: transparent;
-  color: rgba(0, 0, 0, 0.85);
+  color: rgb(var(--v-theme-on-surface), 0.85);
   display: grid;
   place-items: center;
   cursor: pointer;

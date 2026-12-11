@@ -134,8 +134,8 @@ function select(mode: WorkspaceMode) {
   padding: 0;
   border: 0;
   border-radius: 10px;
-  background: var(--sb-mode-track, rgba(0, 0, 0, 0.05));
-  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgba(0, 0, 0, 0.1));
+  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
+  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06));
   color: var(--sb-mode-text-active, var(--sb-brand));
   cursor: pointer;
   user-select: none;
@@ -146,11 +146,11 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__mini:hover {
-  color: var(--sb-mode-text-hover, rgba(0, 0, 0, 0.75));
+  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
 }
 
 .sb-mode__mini:focus-visible {
-  outline: 2px solid var(--sb-mode-focus, rgba(0, 0, 0, 0.75));
+  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 
@@ -165,8 +165,8 @@ function select(mode: WorkspaceMode) {
   width: 100%;
   padding: 2px;
   border-radius: 999px;
-  background: var(--sb-mode-track, rgba(0, 0, 0, 0.05));
-  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgba(0, 0, 0, 0.1));
+  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
+  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06));
 }
 
 .sb-mode__thumb {
@@ -201,7 +201,7 @@ function select(mode: WorkspaceMode) {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--sb-mode-text, rgba(0, 0, 0, 0.45));
+  color: var(--sb-mode-text, rgb(var(--v-theme-on-surface), 0.48));
   font: inherit;
   font-size: 10px;
   font-weight: 700;
@@ -214,7 +214,7 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__btn:hover {
-  color: var(--sb-mode-text-hover, rgba(0, 0, 0, 0.75));
+  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
 }
 
 .sb-mode__btn:active {
@@ -222,7 +222,7 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__btn:focus-visible {
-  outline: 2px solid var(--sb-mode-focus, rgba(0, 0, 0, 0.75));
+  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 

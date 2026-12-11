@@ -105,7 +105,7 @@ function onUpdate(value: unknown) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: #ffffff;
+  background: rgb(var(--v-theme-surface));
   --sb-brand: #FC4C13;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -118,7 +118,7 @@ function onUpdate(value: unknown) {
   flex-shrink: 0;
   min-height: 72px;
   padding: 12px 12px 12px 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.08);
 }
 
 .sb-sheet__brand {

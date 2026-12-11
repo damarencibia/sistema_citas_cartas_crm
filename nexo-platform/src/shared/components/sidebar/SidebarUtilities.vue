@@ -160,7 +160,7 @@ const notificationStore = useNotificationStore();
   height: 1px;
   flex: 0 0 auto;
   margin: 3px 12px 5px;
-  background: var(--sb-util-line, rgba(0, 0, 0, 0.1));
+  background: var(--sb-util-line, rgb(var(--v-theme-on-background), 0.1));
 }
 
 .sb-utilities__actions {
@@ -179,7 +179,7 @@ const notificationStore = useNotificationStore();
   min-height: 36px;
   padding: 0 14px;
   border-radius: 0;
-  color: var(--sb-util-color, rgba(0, 0, 0, 0.6));
+  color: var(--sb-util-color, rgb(var(--v-theme-on-surface), 0.56));
   cursor: pointer;
   transition:
     background-color 0.14s ease,
@@ -187,15 +187,15 @@ const notificationStore = useNotificationStore();
 }
 
 .sb-utilities__item:hover {
-  background: var(--sb-util-hover-bg, rgba(0, 0, 0, 0.04));
+  background: var(--sb-util-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
 }
 
 .sb-utilities__item:active {
-  background: var(--sb-util-active-bg, rgba(0, 0, 0, 0.06));
+  background: var(--sb-util-active-bg, rgb(var(--v-theme-on-surface), 0.07));
 }
 
 .sb-utilities__item:focus-visible {
-  outline: 2px solid var(--sb-util-focus, rgba(0, 0, 0, 0.75));
+  outline: 2px solid var(--sb-util-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
 }
 
