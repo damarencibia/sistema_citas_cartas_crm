@@ -174,7 +174,11 @@
               @click="onPickDay(day)"
             >
               <span class="mab__daynum">{{ day.dayNumber }}</span>
-              <span v-if="day.inMonth && day.total > 0" class="mab__daymarks" aria-hidden="true">
+              <span
+                v-if="day.inMonth && (day.total > 0 || day.offers.length > 0)"
+                class="mab__daymarks"
+                aria-hidden="true"
+              >
                 <span class="mab__daycount">{{ day.total }}</span>
                 <v-icon v-if="day.isClosed" size="10" class="mab__mark mab__mark--closed">
                   mdi-check-decagram
@@ -185,6 +189,14 @@
                   class="mab__mark mab__mark--pending"
                 >
                   mdi-alert-circle
+                </v-icon>
+                <v-icon
+                  v-else-if="day.offers.length > 0"
+                  size="12"
+                  class="mab__mark mab__mark--offer"
+                  title="Esperando confirmación de cliente"
+                >
+                  mdi-clock-alert-outline
                 </v-icon>
                 <span v-if="day.pendingApproval > 0" class="mab__mark mab__mark--approval" />
               </span>
@@ -200,7 +212,7 @@
 import { computed, ref } from 'vue';
 import { format as fmt } from 'date-fns';
 import { es } from 'date-fns/locale';
-import type { Booking } from '../types/booking.types';
+import type { Booking, WaitlistOfferIndicator } from '../types/booking.types';
 
 const WEEKDAYS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 const CLOSURE_CUTOFF_HOUR = 19;
@@ -216,6 +228,8 @@ const props = defineProps<{
   bookings: Booking[];
   /** Fechas del mes con cierre vigente */
   closedDates?: string[];
+  /** Ofertas de waitlist activas (en espera de confirmación), agrupadas por fecha del slot ofrecido */
+  offersByDate?: Record<string, WaitlistOfferIndicator[]>;
   selectedDate: string | null;
   loading: boolean;
   /** Sincronización manual en curso (spinner del botón, sin esqueleto). */
@@ -268,6 +282,7 @@ function toIsoDateWithTime(date: string) {
 
 // ─── Datos del día ──────────────────────────────────────────
 const closedSet = computed(() => new Set(props.closedDates ?? []));
+const offersByDate = computed(() => props.offersByDate ?? {});
 
 const bookingsByDate = computed(() => {
   const map: Record<string, Booking[]> = {};
@@ -285,6 +300,7 @@ const days = computed(() =>
     const isClosed = closedSet.value.has(date);
     const isPast = date < todayIso.value;
     const isFuture = date > todayIso.value;
+    const dayOffers = offersByDate.value[date] ?? [];
     let pendingClosure = false;
     if (date === todayIso.value) {
       pendingClosure =
@@ -305,6 +321,7 @@ const days = computed(() =>
       isClosed,
       pendingClosure,
       pendingApproval,
+      offers: dayOffers,
       total: list.length,
       attended: list.filter((b) => b.status === 'completed').length,
     };
@@ -659,6 +676,10 @@ function onPickerPick(value: unknown) {
 
 .mab__mark--pending {
   color: rgb(var(--v-theme-warning));
+}
+
+.mab__mark--offer {
+  color: rgb(var(--v-theme-info));
 }
 
 .mab__mark--approval {

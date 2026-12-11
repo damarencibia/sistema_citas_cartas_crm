@@ -74,6 +74,7 @@
                 :dates="monthDates"
                 :bookings="monthBookings"
                 :closed-dates="monthClosedDates"
+                :offers-by-date="offersByDate"
                 :selected-date="filters.date"
                 :loading="monthLoading"
                 :refreshing="refreshing"
@@ -138,9 +139,13 @@
         :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
         :tenant-name="tenantStore.tenant?.name"
         :tenant-slug="tenantStore.tenant?.slug"
+        :can-offer-waitlist="selectedQueueOptions?.can_offer ?? true"
+        :waitlist-min-lead-minutes="selectedQueueOptions?.min_lead_minutes ?? null"
         show-actions
         @close="closeDetail()"
         @cancel-turn="onCancelTurn"
+        @mark-attended="onDetailMarkAttended"
+        @mark-no-show="onDetailMarkNoShow"
         @waitlist-remove="onWaitlistCancel"
         @waitlist-assign="onWaitlistAssign"
         @offer-slot="onOfferSlot"
@@ -189,9 +194,13 @@
         :waitlist-entries="selectedBooking ? (waitlistBySlot[selectedBooking.id] ?? []) : []"
         :tenant-name="tenantStore.tenant?.name"
         :tenant-slug="tenantStore.tenant?.slug"
+        :can-offer-waitlist="selectedQueueOptions?.can_offer ?? true"
+        :waitlist-min-lead-minutes="selectedQueueOptions?.min_lead_minutes ?? null"
         show-actions
         @close="closeDetail()"
         @cancel-turn="onCancelTurn"
+        @mark-attended="onDetailMarkAttended"
+        @mark-no-show="onDetailMarkNoShow"
         @waitlist-remove="onWaitlistCancel"
         @waitlist-assign="onWaitlistAssign"
         @offer-slot="onOfferSlot"
@@ -231,6 +240,7 @@ import { useAuthStore } from '@/shared/stores/auth.store';
 import { useUiStore } from '@/shared/stores/ui.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useOwnEmployee } from '../composables/useOwnEmployee';
+import { useAgendaRealtime } from '../composables/useAgendaRealtime';
 import type {
   Booking,
   WaitlistEntry,
@@ -239,6 +249,8 @@ import type {
   BlockedSlot,
   QrCloseResult,
   CancelTurnPayload,
+  NoShowOptions,
+  WaitlistSlotEventAction,
 } from '../types/booking.types';
 import TeamScheduleBoard from '../components/TeamScheduleBoard.vue';
 
@@ -276,6 +288,8 @@ watch(showQrScanner, (open) => {
 });
 const allowFutureClose = ref(false);
 const selectedBooking = ref<Booking | null>(null);
+/** Margen/opciones de cola de la cita abierta (se consulta al abrir la ficha). */
+const selectedQueueOptions = ref<NoShowOptions | null>(null);
 const isEmployeeView = computed(() => authStore.userRole === 'employee');
 const { ownEmployeeId: myEmployeeId, resolveOwnEmployeeId } = useOwnEmployee();
 const workspaceStore = useWorkspaceStore();
@@ -470,6 +484,30 @@ const pendingOffersByBooking = computed<Record<string, WaitlistOfferIndicator>>(
         customer_name: earliestEntry.customer_name,
         expires_at: earliestEntry.offer_expires_at,
       };
+    }
+  }
+  return map;
+});
+
+/** Ofertas de waitlist activas (cliente esperando confirmar), agrupadas por fecha del slot ofrecido. */
+const offersByDate = computed<Record<string, WaitlistOfferIndicator[]>>(() => {
+  const map: Record<string, WaitlistOfferIndicator[]> = {};
+  const now = Date.now();
+  for (const [, entries] of Object.entries(waitlistBySlot.value)) {
+    for (const entry of entries) {
+      if (
+        entry.status === 'notified' &&
+        !!entry.offer_token &&
+        !!entry.offer_expires_at &&
+        !!entry.offered_slot_date &&
+        new Date(entry.offer_expires_at).getTime() > now
+      ) {
+        (map[entry.offered_slot_date] ??= []).push({
+          waitlist_id: entry.id,
+          customer_name: entry.customer_name,
+          expires_at: entry.offer_expires_at,
+        });
+      }
     }
   }
   return map;
@@ -686,10 +724,19 @@ async function refreshAgenda() {
       loadDayBlocks(),
       bookingStore.fetchWaitlist(),
     ]);
+    // Mantiene actualizado el margen de la ficha abierta (p. ej. si cruza el corte).
+    await refreshSelectedQueueOptions();
   } finally {
     refreshing.value = false;
   }
 }
+
+/**
+ * Refresco automático: escucha cambios de `bookings`/`walkin_queue` del tenant
+ * por Realtime y refresca la agenda sin pulsar el botón. Incluye polling de
+ * respaldo y refresco al recuperar la pestaña.
+ */
+useAgendaRealtime(() => tenantId.value, refreshAgenda);
 
 /** Sincronización automática del botón de turnos: se dispara solo con cambios pendientes. */
 watch(
@@ -702,14 +749,33 @@ watch(
   { flush: 'post' },
 );
 
-function openDetail(booking: Booking) {
+/**
+ * Recalcula si la cita abierta todavía tiene margen para ofrecerse a la cola.
+ * Si falla, se deja el comportamiento anterior (permitir cola).
+ */
+async function refreshSelectedQueueOptions() {
+  if (!selectedBooking.value) {
+    selectedQueueOptions.value = null;
+    return;
+  }
+  try {
+    selectedQueueOptions.value = await bookingStore.getNoShowOptions(selectedBooking.value.id);
+  } catch {
+    selectedQueueOptions.value = null;
+  }
+}
+
+async function openDetail(booking: Booking) {
   selectedBooking.value = booking;
   showDetail.value = true;
+  selectedQueueOptions.value = null;
+  await refreshSelectedQueueOptions();
 }
 
 /** Cierra el detalle sin tocar el panel de agenda que queda detrás. */
 function closeDetail() {
   showDetail.value = false;
+  selectedQueueOptions.value = null;
 }
 
 /**
@@ -738,10 +804,29 @@ async function refreshBookings() {
   await bookingStore.fetchBookings();
 }
 
+async function recordQueueEvent(
+  bookingId: string,
+  action: WaitlistSlotEventAction,
+  waitlistId?: string | null,
+  reason?: string | null,
+) {
+  try {
+    await bookingStore.recordWaitlistSlotEvent(bookingId, action, waitlistId, reason);
+  } catch {
+    // La estadística no debe bloquear la operación principal.
+  }
+}
+
 async function onCancelTurn(data: CancelTurnPayload) {
   const booking = selectedBooking.value;
   if (!booking) return;
   try {
+    // Sin margen suficiente, nunca se ofrece a la cola: se libera/bloquea.
+    const canOffer = selectedQueueOptions.value?.can_offer ?? true;
+    const queueAction: CancelTurnPayload['queueAction'] = canOffer
+      ? data.queueAction
+      : 'release';
+
     // Si había una oferta pendiente, se cancela para no dejar un hold huérfano.
     const pending = (waitlistBySlot.value[booking.id] ?? []).find(
       (entry) => entry.status === 'notified' && !!entry.offer_token,
@@ -769,6 +854,12 @@ async function onCancelTurn(data: CancelTurnPayload) {
         reason: data.reason || 'Turno cancelado',
         created_by: authStore.user?.id ?? null,
       });
+      await recordQueueEvent(
+        booking.id,
+        'blocked',
+        null,
+        canOffer ? 'Horario bloqueado por el negocio' : 'Sin margen para ofrecer a la cola',
+      );
       notification.success('Turno cancelado y horario bloqueado');
       await refreshAfterSlotChange();
       closeDetail();
@@ -778,23 +869,51 @@ async function onCancelTurn(data: CancelTurnPayload) {
     // El panel de cancelación ya decidió qué hacer con el turno:
     // liberarlo sin oferta, ofrecerlo al primero o a una persona concreta.
     let offered = false;
-    if (data.queueAction === 'release') {
-      notification.success('Turno cancelado; el horario quedó disponible');
+    if (queueAction === 'release') {
+      await recordQueueEvent(
+        booking.id,
+        canOffer ? 'release' : 'not_offerable',
+        null,
+        canOffer ? 'Liberado sin oferta a la cola' : 'Sin margen para ofrecer a la cola',
+      );
+      notification.success(
+        canOffer
+          ? 'Turno cancelado; el horario quedó disponible'
+          : 'Turno cancelado; ya no había margen para ofrecerlo a la cola',
+      );
     } else {
       try {
-        const waitlistId = data.queueAction === 'specific' ? data.waitlistId : null;
+        const waitlistId = queueAction === 'specific' ? data.waitlistId : null;
         const result = await bookingStore.offerWaitlistSlot(booking.id, waitlistId);
         offered = result.action === 'offer';
         if (offered) {
+          await recordQueueEvent(
+            booking.id,
+            'offer',
+            result.waitlist_id,
+            'Oferta enviada desde cancelación',
+          );
           notification.success(
             `Turno cancelado. Link de confirmación generado para ${
               result.customer_name || 'la persona seleccionada'
             }.`,
           );
         } else {
+          await recordQueueEvent(
+            booking.id,
+            'not_offerable',
+            null,
+            result.message || 'Sin margen para ofrecer a la cola',
+          );
           notification.success('Turno cancelado; el horario quedó disponible');
         }
       } catch (offerError) {
+        await recordQueueEvent(
+          booking.id,
+          'not_offerable',
+          null,
+          (offerError as Error).message || 'No se pudo ofrecer a la cola',
+        );
         notification.warning(
           (offerError as Error).message ||
             'Turno cancelado, pero no pudimos ofrecerlo a la lista de espera',
@@ -857,9 +976,7 @@ async function onMarkAttended(booking: Booking) {
     }
     await bookingStore.updateStatus(booking.id, 'completed');
     notification.success(`${booking.customer_name || 'Cliente'} marcado como asistido`);
-    await refreshBookings();
-    await bookingStore.fetchWaitlist();
-    await loadDayBlocks();
+    await refreshAfterSlotChange();
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
   }
@@ -870,6 +987,7 @@ async function onMarkNoShow(booking: Booking) {
     // Cierre diario: el cliente no asistió y el turno se consume.
     // No se ofrece a la cola; la cola se activa solo con cancelaciones.
     await bookingStore.resolveNoShow(booking.id, 'closed');
+    await recordQueueEvent(booking.id, 'no_show_closed', null, 'Cierre por no-show');
     notification.success(
       `${booking.customer_name || 'Cliente'} marcado como no asistido; turno cerrado`,
     );
@@ -877,6 +995,15 @@ async function onMarkNoShow(booking: Booking) {
   } catch (e) {
     notification.error((e as Error).message || 'Error al actualizar estado');
   }
+}
+
+/** Acciones de asistencia desde la ficha de detalle (sin payload). */
+async function onDetailMarkAttended() {
+  if (selectedBooking.value) await onMarkAttended(selectedBooking.value);
+}
+
+async function onDetailMarkNoShow() {
+  if (selectedBooking.value) await onMarkNoShow(selectedBooking.value);
 }
 
 async function onUnmarkBooking(booking: Booking) {
@@ -903,6 +1030,7 @@ async function refreshAfterSlotChange() {
   if (selectedBooking.value) {
     const fresh = bookingStore.bookings.find((b) => b.id === selectedBooking.value?.id);
     if (fresh) selectedBooking.value = fresh;
+    await refreshSelectedQueueOptions();
   }
 }
 
@@ -912,10 +1040,17 @@ async function onOfferSlot() {
   try {
     const result = await bookingStore.offerWaitlistSlot(booking.id);
     if (result.action === 'offer') {
+      await recordQueueEvent(booking.id, 'offer', result.waitlist_id, 'Oferta desde la ficha');
       notification.success(
         `Link generado para ${result.customer_name || 'el primero en la cola'}`,
       );
     } else {
+      await recordQueueEvent(
+        booking.id,
+        'not_offerable',
+        null,
+        result.message || 'Sin margen para ofrecer a la cola',
+      );
       notification.info(result.message || 'El turno quedó disponible');
     }
     await refreshAfterSlotChange();
@@ -929,6 +1064,7 @@ async function onAssignFirst() {
   if (!booking) return;
   try {
     await bookingStore.assignWaitlistToBooking(booking.id);
+    await recordQueueEvent(booking.id, 'assign', null, 'Asignación al primero en la cola');
     notification.success('Turno asignado al primero en la cola');
     closeDetail();
     await refreshAfterSlotChange();
@@ -942,6 +1078,7 @@ async function onWaitlistAssign(entry: WaitlistEntry) {
   if (!booking) return;
   try {
     await bookingStore.assignWaitlistToBooking(booking.id, entry.id);
+    await recordQueueEvent(booking.id, 'assign', entry.id, 'Asignación manual desde la ficha');
     notification.success(`Turno asignado a ${entry.customer_name}`);
     closeDetail();
     await refreshAfterSlotChange();
