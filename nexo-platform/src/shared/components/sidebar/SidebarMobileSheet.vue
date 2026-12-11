@@ -4,15 +4,32 @@
     :model-value="visible"
     class="sb-sheet"
     :scrim="true"
+    :style="{ '--sb-brand': tenantPrimary }"
     @update:model-value="onUpdate"
   >
     <div class="sb-sheet__panel">
       <header class="sb-sheet__head">
         <div class="sb-sheet__brand">
-          <span class="sb-sheet__avatar">{{ tenantInitial }}</span>
+          <span class="sb-sheet__avatar">
+            <img
+              v-if="tenantLogo"
+              :src="tenantLogo"
+              :alt="tenantName"
+              class="sb-sheet__avatar-img"
+            >
+            <span v-else>{{ tenantInitial }}</span>
+            <span
+              v-if="isTenantActive"
+              class="sb-sheet__avatar-dot"
+              aria-hidden="true"
+            />
+          </span>
           <span class="sb-sheet__brand-copy">
-            <span class="sb-sheet__brand-name">{{ tenantStore.tenant?.name || 'Nexo' }}</span>
-            <span class="sb-sheet__brand-kicker">Navegación</span>
+            <span class="sb-sheet__brand-name">{{ tenantName }}</span>
+            <span class="sb-sheet__brand-meta">
+              <span class="sb-sheet__brand-role">{{ roleLabel }}</span>
+              <span v-if="tenantSlug" class="sb-sheet__brand-slug">@{{ tenantSlug }}</span>
+            </span>
           </span>
         </div>
         <button
@@ -52,11 +69,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
+import { useSidebarIdentity } from './useSidebarIdentity';
 import SidebarNavList from './SidebarNavList.vue';
 import SidebarModeSwitch from './SidebarModeSwitch.vue';
 import SidebarUtilities from './SidebarUtilities.vue';
@@ -73,14 +89,10 @@ const emit = defineEmits<{
   'change-mode': [mode: WorkspaceMode];
 }>();
 
-const tenantStore = useTenantStore();
 const workspaceStore = useWorkspaceStore();
 const { modules, activeModuleKey, isActiveOption } = useSidebarNav();
-
-const tenantInitial = computed(() => {
-  const name = tenantStore.tenant?.name?.trim();
-  return name ? name.charAt(0).toUpperCase() : 'N';
-});
+const { tenantName, tenantInitial, tenantLogo, tenantSlug, isTenantActive, roleLabel, tenantPrimary } =
+  useSidebarIdentity();
 
 function onUpdate(value: unknown) {
   if (!value) emit('close');
@@ -93,7 +105,8 @@ function onUpdate(value: unknown) {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: rgb(var(--v-theme-surface));
+  background: #ffffff;
+  --sb-brand: #FC4C13;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -103,8 +116,9 @@ function onUpdate(value: unknown) {
   justify-content: space-between;
   gap: 12px;
   flex-shrink: 0;
-  min-height: 68px;
-  padding: 10px 14px 10px 18px;
+  min-height: 72px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .sb-sheet__brand {
@@ -122,24 +136,49 @@ function onUpdate(value: unknown) {
 }
 
 .sb-sheet__avatar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  border: 1px solid rgb(var(--v-theme-primary), 0.18);
-  border-radius: 12px;
-  background: rgb(var(--v-theme-primary), 0.08);
-  color: rgb(var(--v-theme-primary));
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid color-mix(in srgb, var(--sb-brand) 54%, transparent);
+  border-radius: 13px;
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--sb-brand) 24%, transparent),
+      color-mix(in srgb, var(--sb-brand) 10%, transparent)
+    );
+  box-shadow: inset 0 1px 0 rgb(255, 255, 255, 0.12);
+  color: var(--sb-brand);
   font-size: 18px;
   font-weight: 700;
+}
+
+.sb-sheet__avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.sb-sheet__avatar-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgb(var(--v-theme-surface));
+  border-radius: 50%;
+  background: rgb(var(--v-theme-success));
 }
 
 .sb-sheet__brand-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -153,13 +192,36 @@ function onUpdate(value: unknown) {
   color: rgb(var(--v-theme-on-surface), 0.9);
 }
 
-.sb-sheet__brand-kicker {
+.sb-sheet__brand-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sb-sheet__brand-role {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sb-brand) 14%, transparent);
+  color: var(--sb-brand);
   font-size: 9px;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface), 0.42);
+  white-space: nowrap;
+}
+
+.sb-sheet__brand-slug {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface), 0.48);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sb-sheet__close {
@@ -188,7 +250,7 @@ function onUpdate(value: unknown) {
 .sb-sheet__scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 14px 10px;
+  padding: 8px 12px 10px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;

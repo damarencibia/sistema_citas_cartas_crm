@@ -1,5 +1,5 @@
 <template>
-  <nav class="sb-dock" aria-label="Navegación principal">
+  <nav class="sb-dock" aria-label="Navegación principal" :style="{ '--sb-brand': tenantBrand }">
     <template v-for="(slot, index) in slots" :key="slot.key">
       <button
         type="button"
@@ -49,8 +49,10 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
+import { computed } from 'vue';
 import { CalendarCheck, Clock, Ellipsis, QrCode, Scissors, Store } from 'lucide-vue-next';
 import type { DockSlot } from '@/shared/composables/useSidebarNav';
+import { useTenantStore } from '@/shared/stores/tenant.store';
 
 /**
  * Dock móvil solo-iconos (Lucide): Reservas · Horario · QR/Negocio · Servicios · Más.
@@ -77,6 +79,9 @@ const emit = defineEmits<{
   scanQr: [];
 }>();
 
+const tenantStore = useTenantStore();
+const tenantBrand = computed(() => tenantStore.primaryColor || '#FC4C13');
+
 const SLOT_ICONS: Record<string, Component> = {
   reservas: CalendarCheck,
   'mi-horario': Clock,
@@ -100,18 +105,17 @@ function iconFor(key: string): Component {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  min-height: 64px;
-  padding: 6px;
-  border: 1px solid rgb(var(--v-border), 0.7);
-  border-radius: 22px;
-  background: rgba(var(--v-theme-surface), 0.88);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  gap: 1px;
+  min-height: 60px;
+  padding: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  border-radius: 18px;
+  background: #ffffff;
+  --sb-brand: #FC4C13;
   box-shadow:
-    inset 0 1px 0 rgb(var(--v-theme-on-surface), 0.07),
-    0 12px 32px rgb(0 0 0 / 0.14),
-    0 2px 8px rgb(0 0 0 / 0.08);
+    inset 0 1px 0 rgba(0, 0, 0, 0.06),
+    0 12px 32px rgb(0 0 0 / 0.10),
+    0 2px 8px rgb(0 0 0 / 0.06);
 }
 
 .sb-dock__item {
@@ -121,17 +125,17 @@ function iconFor(key: string): Component {
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: 52px;
-  border-radius: 14px;
-  color: rgb(var(--v-theme-on-surface), 0.55);
+  min-height: 50px;
+  border-radius: 12px;
+  color: rgba(0, 0, 0, 0.6);
   cursor: pointer;
 }
 
 .sb-dock__icon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 36px;
+  width: 44px;
+  height: 32px;
   border-radius: 999px;
   transition:
     background-color 0.18s ease,
@@ -141,12 +145,12 @@ function iconFor(key: string): Component {
 }
 
 .sb-dock__item--active {
-  color: rgb(var(--v-theme-on-surface), 0.95);
+  color: var(--sb-brand);
 }
 
 .sb-dock__item--active .sb-dock__icon {
-  background: rgb(var(--v-theme-primary), 0.12);
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary), 0.2);
+  background: color-mix(in srgb, var(--sb-brand) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--sb-brand);
 }
 
 .sb-dock__item:active .sb-dock__icon {
@@ -154,7 +158,7 @@ function iconFor(key: string): Component {
 }
 
 .sb-dock__item:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-on-surface), 0.7);
+  outline: 2px solid rgba(0, 0, 0, 0.7);
   outline-offset: 2px;
 }
 
@@ -163,12 +167,12 @@ function iconFor(key: string): Component {
   position: relative;
   align-self: center;
   justify-self: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  border: 1.5px solid rgb(var(--v-theme-on-surface), 0.32);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(0, 0, 0, 0.32);
   background: transparent;
-  color: rgb(var(--v-theme-on-surface), 0.85);
+  color: rgba(0, 0, 0, 0.85);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -202,8 +206,8 @@ function iconFor(key: string): Component {
 
 @media (max-width: 360px) {
   .sb-dock__scan {
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
   }
 }
 

@@ -97,11 +97,10 @@ const flatItems = computed<FlatNavItem[]>(() =>
 
 <style scoped>
 .sb-nav {
-  --sb-muted: var(--sb-nav-muted, rgb(var(--v-theme-on-surface), 0.58));
-  --sb-ink: var(--sb-nav-ink, rgb(var(--v-theme-on-surface), 0.9));
+  --sb-muted: var(--sb-nav-muted, rgba(0, 0, 0, 0.6));
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .sb-nav__item {
@@ -110,10 +109,10 @@ const flatItems = computed<FlatNavItem[]>(() =>
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 36px;
+  padding: 0 14px;
   border-radius: 0;
   color: var(--sb-muted);
   cursor: pointer;
@@ -123,8 +122,8 @@ const flatItems = computed<FlatNavItem[]>(() =>
 .sb-nav__item::before {
   content: '';
   position: absolute;
-  inset: 4px 8px;
-  border-radius: 10px;
+  inset: 2px 6px;
+  border-radius: 8px;
   background: transparent;
   box-shadow: inset 0 0 0 1px transparent;
   pointer-events: none;
@@ -134,16 +133,19 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav__item:hover::before {
-  background: var(--sb-nav-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
+  background: var(--sb-nav-hover-bg, rgba(0, 0, 0, 0.04));
 }
 
 .sb-nav__item--active {
-  color: var(--sb-ink);
+  color: var(
+    --sb-nav-active-ink,
+    var(--sb-brand)
+  );
 }
 
 .sb-nav__item--active::before {
-  background: var(--sb-nav-active-bg, rgb(var(--v-theme-primary), 0.1));
-  box-shadow: inset 0 0 0 1px var(--sb-nav-active-ring, rgb(var(--v-theme-primary), 0.14));
+  background: var(--sb-nav-active-bg, color-mix(in srgb, var(--sb-brand) 10%, transparent));
+  box-shadow: inset 0 0 0 1px var(--sb-nav-active-ring, var(--sb-brand));
 }
 
 .sb-nav__item--active .sb-nav__label {
@@ -151,11 +153,11 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav__item:active::before {
-  background: rgb(var(--v-theme-on-surface), 0.09);
+  background: rgba(0, 0, 0, 0.09);
 }
 
 .sb-nav__item:focus-visible {
-  outline: 2px solid var(--sb-nav-focus, rgb(var(--v-theme-on-surface), 0.7));
+  outline: 2px solid var(--sb-nav-focus, rgba(0, 0, 0, 0.75));
   outline-offset: 2px;
 }
 
@@ -165,9 +167,9 @@ const flatItems = computed<FlatNavItem[]>(() =>
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
 }
 
 .sb-nav__label {
@@ -195,6 +197,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
    El icono va centrado en el botón (mismo centro que marca y demás botones). */
 .sb-nav--rail:not(.sb-nav--expanded) .sb-nav__item {
   gap: 0;
+  min-height: 34px;
   padding-inline: 8px;
   justify-content: center;
 }
@@ -211,13 +214,14 @@ const flatItems = computed<FlatNavItem[]>(() =>
 }
 
 .sb-nav--sheet .sb-nav__item {
-  min-height: 52px;
-  padding: 0 4px;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 6px;
   border-radius: 10px;
 }
 
 .sb-nav--sheet .sb-nav__item::before {
-  inset: 4px 0;
+  inset: 3px 0;
 }
 
 .sb-nav--sheet .sb-nav__label {

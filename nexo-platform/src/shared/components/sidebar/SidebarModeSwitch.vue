@@ -22,9 +22,12 @@
           :aria-pressed="isAdmin"
           @click="select(isAdmin ? 'work' : 'admin')"
         >
-          <v-icon size="18" aria-hidden="true">
-            {{ isAdmin ? 'mdi-shield-account-outline' : 'mdi-briefcase-outline' }}
-          </v-icon>
+          <component
+            :is="isAdmin ? ShieldCheck : Briefcase"
+            :size="17"
+            :stroke-width="2"
+            aria-hidden="true"
+          />
         </button>
       </template>
     </v-tooltip>
@@ -48,7 +51,12 @@
         :aria-pressed="!isAdmin"
         @click="select('work')"
       >
-        <v-icon class="sb-mode__icon" aria-hidden="true">mdi-briefcase-outline</v-icon>
+        <Briefcase
+          class="sb-mode__icon"
+          :size="14"
+          :stroke-width="!isAdmin ? 2.2 : 1.8"
+          aria-hidden="true"
+        />
         <span class="sb-mode__text">Trabajo</span>
       </button>
 
@@ -59,7 +67,12 @@
         :aria-pressed="isAdmin"
         @click="select('admin')"
       >
-        <v-icon class="sb-mode__icon" aria-hidden="true">mdi-shield-account-outline</v-icon>
+        <ShieldCheck
+          class="sb-mode__icon"
+          :size="14"
+          :stroke-width="isAdmin ? 2.2 : 1.8"
+          aria-hidden="true"
+        />
         <span class="sb-mode__text">Admin</span>
       </button>
     </div>
@@ -68,6 +81,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Briefcase, ShieldCheck } from 'lucide-vue-next';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 
@@ -103,7 +117,7 @@ function select(mode: WorkspaceMode) {
   align-items: center;
   gap: 7px;
   width: 100%;
-  max-width: 224px;
+  max-width: 200px;
 }
 
 .sb-mode--collapsed {
@@ -114,15 +128,15 @@ function select(mode: WorkspaceMode) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
-  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06));
-  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.95));
+  border-radius: 10px;
+  background: var(--sb-mode-track, rgba(0, 0, 0, 0.05));
+  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgba(0, 0, 0, 0.1));
+  color: var(--sb-mode-text-active, var(--sb-brand));
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -132,16 +146,16 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__mini:hover {
-  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
+  color: var(--sb-mode-text-hover, rgba(0, 0, 0, 0.75));
 }
 
 .sb-mode__mini:focus-visible {
-  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
+  outline: 2px solid var(--sb-mode-focus, rgba(0, 0, 0, 0.75));
   outline-offset: 2px;
 }
 
 .sb-mode__mini--admin {
-  color: rgb(var(--v-theme-primary));
+  color: var(--sb-brand);
 }
 
 .sb-mode__control {
@@ -149,32 +163,23 @@ function select(mode: WorkspaceMode) {
   display: flex;
   box-sizing: border-box;
   width: 100%;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
-  background: var(--sb-mode-track, rgb(var(--v-theme-on-surface), 0.045));
-  box-shadow:
-    inset 0 0 0 1px var(--sb-mode-track-ring, rgb(var(--v-theme-on-surface), 0.06)),
-    inset 0 1px 2px rgb(0, 0, 0, 0.04);
+  background: var(--sb-mode-track, rgba(0, 0, 0, 0.05));
+  box-shadow: inset 0 0 0 1px var(--sb-mode-track-ring, rgba(0, 0, 0, 0.1));
 }
 
 .sb-mode__thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  height: calc(100% - 6px);
+  top: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  height: calc(100% - 4px);
   border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgb(var(--v-theme-primary), 0.16),
-    rgb(var(--v-theme-primary), 0.09)
-  );
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--v-theme-primary), 0.2),
-    0 2px 8px rgb(0, 0, 0, 0.08),
-    0 0 12px rgb(var(--v-theme-primary), 0.1);
+  background: color-mix(in srgb, var(--sb-brand) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--sb-brand);
   transform: translateX(0);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sb-mode__thumb--admin {
@@ -187,20 +192,20 @@ function select(mode: WorkspaceMode) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   flex: 1 1 0;
   min-width: 0;
-  height: 34px;
+  height: 26px;
   margin: 0;
-  padding: 0 6px;
+  padding: 0 5px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--sb-mode-text, rgb(var(--v-theme-on-surface), 0.48));
+  color: var(--sb-mode-text, rgba(0, 0, 0, 0.45));
   font: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
   user-select: none;
@@ -209,20 +214,20 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__btn:hover {
-  color: var(--sb-mode-text-hover, rgb(var(--v-theme-on-surface), 0.7));
+  color: var(--sb-mode-text-hover, rgba(0, 0, 0, 0.75));
 }
 
 .sb-mode__btn:active {
-  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.85));
+  color: var(--sb-mode-text-active, var(--sb-brand));
 }
 
 .sb-mode__btn:focus-visible {
-  outline: 2px solid var(--sb-mode-focus, rgb(var(--v-theme-on-surface), 0.7));
+  outline: 2px solid var(--sb-mode-focus, rgba(0, 0, 0, 0.75));
   outline-offset: 2px;
 }
 
 .sb-mode__btn--active {
-  color: var(--sb-mode-text-active, rgb(var(--v-theme-on-surface), 0.95));
+  color: var(--sb-mode-text-active, var(--sb-brand));
 }
 
 .sb-mode__icon {
@@ -236,9 +241,8 @@ function select(mode: WorkspaceMode) {
 }
 
 .sb-mode__btn--active .sb-mode__icon {
-  color: rgb(var(--v-theme-primary));
+  color: var(--sb-brand);
   opacity: 1;
-  transform: scale(1.05);
 }
 
 .sb-mode__text {

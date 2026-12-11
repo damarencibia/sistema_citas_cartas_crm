@@ -4,12 +4,20 @@
     :style="{ width: sizePx, height: sizePx }"
     :class="{ 'sb-glyph--active': active }"
   >
-    <v-icon :size="size" aria-hidden="true">{{ icon }}</v-icon>
+    <component
+      :is="lucideIcon"
+      v-if="lucideIcon"
+      :size="numericSize"
+      :stroke-width="active ? 2.2 : 1.8"
+      aria-hidden="true"
+    />
+    <v-icon v-else :size="size" aria-hidden="true">{{ icon }}</v-icon>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { resolveSidebarIcon } from './sidebarIconMap';
 
 const props = withDefaults(
   defineProps<{
@@ -22,6 +30,13 @@ const props = withDefaults(
     active: false,
   },
 );
+
+const lucideIcon = computed(() => resolveSidebarIcon(props.icon));
+
+const numericSize = computed(() => {
+  const parsed = typeof props.size === 'number' ? props.size : Number.parseInt(props.size, 10);
+  return Number.isFinite(parsed) ? parsed : 22;
+});
 
 const sizePx = computed(() =>
   typeof props.size === 'number' ? `${props.size}px` : props.size,

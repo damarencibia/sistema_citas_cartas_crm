@@ -4,6 +4,7 @@
     :class="{
       'sb-utilities--expanded': expanded,
       'sb-utilities--sheet': variant === 'sheet',
+      'sb-utilities--rail': variant === 'rail',
     }"
   >
     <div class="sb-utilities__actions">
@@ -25,7 +26,7 @@
             @click="uiStore.notificationsOpen = !uiStore.notificationsOpen"
           >
             <span class="sb-utilities__icon">
-              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-bell-outline</v-icon>
+              <Bell :size="iconSize" :stroke-width="1.8" aria-hidden="true" />
               <span
                 v-if="notificationStore.hasUnread"
                 class="sb-utilities__unread"
@@ -54,9 +55,12 @@
             @click="emit('toggle-theme')"
           >
             <span class="sb-utilities__icon">
-              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">
-                {{ uiStore.theme === 'light' ? 'mdi-weather-night' : 'mdi-weather-sunny' }}
-              </v-icon>
+              <component
+                :is="uiStore.theme === 'light' ? Moon : Sun"
+                :size="iconSize"
+                :stroke-width="1.8"
+                aria-hidden="true"
+              />
             </span>
             <span class="sb-utilities__label" :aria-hidden="!expanded">
               {{ uiStore.theme === 'light' ? 'Tema oscuro' : 'Tema claro' }}
@@ -82,10 +86,7 @@
             @click="emit('navigate', '/settings/account')"
           >
             <span class="sb-utilities__icon">
-              <v-icon
-                :size="variant === 'sheet' ? 20 : 18"
-                aria-hidden="true"
-              >mdi-account-circle-outline</v-icon>
+              <CircleUserRound :size="iconSize" :stroke-width="1.8" aria-hidden="true" />
             </span>
             <span class="sb-utilities__label" :aria-hidden="!expanded">Mi Cuenta</span>
           </button>
@@ -109,7 +110,7 @@
             @click="emit('logout')"
           >
             <span class="sb-utilities__icon">
-              <v-icon :size="variant === 'sheet' ? 20 : 18" aria-hidden="true">mdi-logout</v-icon>
+              <LogOut :size="iconSize" :stroke-width="1.8" aria-hidden="true" />
             </span>
             <span class="sb-utilities__label" :aria-hidden="!expanded">Cerrar sesión</span>
           </button>
@@ -120,16 +121,20 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
+import { Bell, CircleUserRound, LogOut, Moon, Sun } from 'lucide-vue-next';
 import { useUiStore } from '@/shared/stores/ui.store';
 import { useNotificationStore } from '@/modules/notifications/stores/notification.store';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     expanded?: boolean;
     variant?: 'rail' | 'sheet';
   }>(),
   { expanded: false, variant: 'rail' },
 );
+
+const iconSize = computed(() => (props.variant === 'sheet' ? 19 : 17));
 
 const emit = defineEmits<{
   navigate: [to: string];
@@ -145,14 +150,23 @@ const notificationStore = useNotificationStore();
 .sb-utilities {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   width: 100%;
+}
+
+/* Separador sutil entre navegación y utilidades (solo rail). */
+.sb-utilities--rail::before {
+  content: '';
+  height: 1px;
+  flex: 0 0 auto;
+  margin: 3px 12px 5px;
+  background: var(--sb-util-line, rgba(0, 0, 0, 0.1));
 }
 
 .sb-utilities__actions {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .sb-utilities__item {
@@ -160,12 +174,12 @@ const notificationStore = useNotificationStore();
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 36px;
+  padding: 0 14px;
   border-radius: 0;
-  color: var(--sb-util-color, rgb(var(--v-theme-on-surface), 0.56));
+  color: var(--sb-util-color, rgba(0, 0, 0, 0.6));
   cursor: pointer;
   transition:
     background-color 0.14s ease,
@@ -173,15 +187,15 @@ const notificationStore = useNotificationStore();
 }
 
 .sb-utilities__item:hover {
-  background: var(--sb-util-hover-bg, rgb(var(--v-theme-on-surface), 0.05));
+  background: var(--sb-util-hover-bg, rgba(0, 0, 0, 0.04));
 }
 
 .sb-utilities__item:active {
-  background: var(--sb-util-active-bg, rgb(var(--v-theme-on-surface), 0.07));
+  background: var(--sb-util-active-bg, rgba(0, 0, 0, 0.06));
 }
 
 .sb-utilities__item:focus-visible {
-  outline: 2px solid var(--sb-util-focus, rgb(var(--v-theme-on-surface), 0.7));
+  outline: 2px solid var(--sb-util-focus, rgba(0, 0, 0, 0.75));
   outline-offset: 2px;
 }
 
@@ -190,9 +204,9 @@ const notificationStore = useNotificationStore();
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
 }
 
 .sb-utilities__unread {
@@ -201,7 +215,7 @@ const notificationStore = useNotificationStore();
   right: 3px;
   width: 5px;
   height: 5px;
-  border: 1px solid var(--sb-util-badge-ring, rgb(var(--v-theme-surface)));
+  border: 1px solid var(--sb-util-badge-ring, #ffffff);
   background: rgb(var(--v-theme-error));
 }
 
@@ -224,8 +238,13 @@ const notificationStore = useNotificationStore();
 
 .sb-utilities:not(.sb-utilities--expanded) .sb-utilities__item {
   gap: 0;
+  min-height: 34px;
   padding-inline: 8px;
   justify-content: center;
+}
+
+.sb-utilities--rail:not(.sb-utilities--expanded)::before {
+  margin: 3px 8px 5px;
 }
 
 .sb-utilities:not(.sb-utilities--expanded) .sb-utilities__label {
@@ -240,9 +259,10 @@ const notificationStore = useNotificationStore();
 }
 
 .sb-utilities--sheet .sb-utilities__item {
-  min-height: 52px;
-  padding: 0 4px;
-  border-radius: 0;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 6px;
+  border-radius: 10px;
 }
 
 .sb-utilities--sheet .sb-utilities__label {

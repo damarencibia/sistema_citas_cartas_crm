@@ -2,6 +2,7 @@
   <aside
     ref="rootEl"
     class="sb-rail"
+    :style="{ '--sb-brand': tenantPrimary }"
     :class="{
       'sb-rail--expanded': expanded,
       'sb-rail--collapsed': !expanded,
@@ -20,7 +21,7 @@
           :open-delay="120"
           :close-delay="80"
           :disabled="expanded"
-          :text="tenantName"
+          :text="brandTooltip"
         >
           <template #activator="{ props: tooltipProps }">
             <button
@@ -30,10 +31,26 @@
               :aria-label="`${tenantName} — Inicio`"
               @click="emit('navigate', '/')"
             >
-              <span class="sb-rail__brand-avatar">{{ tenantInitial }}</span>
+              <span class="sb-rail__avatar">
+                <img
+                  v-if="tenantLogo"
+                  :src="tenantLogo"
+                  :alt="tenantName"
+                  class="sb-rail__avatar-img"
+                >
+                <span v-else class="sb-rail__avatar-initial">{{ tenantInitial }}</span>
+                <span
+                  v-if="isTenantActive"
+                  class="sb-rail__avatar-dot"
+                  aria-hidden="true"
+                />
+              </span>
               <span class="sb-rail__brand-copy" :aria-hidden="!expanded">
                 <span class="sb-rail__brand-name">{{ tenantName }}</span>
-                <span class="sb-rail__brand-role">{{ authStore.userRole || 'Nexo' }}</span>
+                <span class="sb-rail__brand-meta">
+                  <span class="sb-rail__brand-role">{{ roleLabel }}</span>
+                  <span v-if="tenantSlug" class="sb-rail__brand-slug">@{{ tenantSlug }}</span>
+                </span>
               </span>
             </button>
           </template>
@@ -66,10 +83,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { useAuthStore } from '@/shared/stores/auth.store';
-import { useTenantStore } from '@/shared/stores/tenant.store';
 import { useWorkspaceStore } from '@/shared/stores/workspace.store';
 import { useSidebarNav } from '@/shared/composables/useSidebarNav';
+import { useSidebarIdentity } from './useSidebarIdentity';
 import type { WorkspaceMode } from '@/shared/stores/workspace.store';
 import SidebarNavList from './SidebarNavList.vue';
 import SidebarModeSwitch from './SidebarModeSwitch.vue';
@@ -82,8 +98,6 @@ const emit = defineEmits<{
   'change-mode': [mode: WorkspaceMode];
 }>();
 
-const authStore = useAuthStore();
-const tenantStore = useTenantStore();
 const workspaceStore = useWorkspaceStore();
 const { modules, activeModuleKey, isActiveOption } = useSidebarNav();
 
@@ -101,12 +115,21 @@ let anchorTimer: ReturnType<typeof setTimeout> | null = null;
 
 const expanded = computed(() => hovered.value);
 
-const tenantName = computed(() => tenantStore.tenant?.name?.trim() || 'Nexo');
+const {
+  tenantName,
+  tenantInitial,
+  tenantLogo,
+  tenantSlug,
+  isTenantActive,
+  roleLabel,
+  tenantPrimary,
+} = useSidebarIdentity();
 
-const tenantInitial = computed(() => {
-  const name = tenantStore.tenant?.name?.trim();
-  return name ? name.charAt(0).toUpperCase() : 'N';
-});
+const brandTooltip = computed(() =>
+  tenantSlug.value
+    ? `${tenantName.value} · ${roleLabel.value} · @${tenantSlug.value}`
+    : `${tenantName.value} · ${roleLabel.value}`,
+);
 
 function clearTimers() {
   if (enterTimer) clearTimeout(enterTimer);
@@ -205,33 +228,36 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sb-rail {
-  /* Mismo fondo que la aplicación; textos y bordes derivados de on-background. */
-  --sb-surface: rgb(var(--v-theme-background));
-  --sb-text: rgb(var(--v-theme-on-background), 0.92);
-  --sb-text-dim: rgb(var(--v-theme-on-background), 0.56);
-  --sb-line: rgb(var(--v-theme-on-background), 0.12);
-  --sb-hover: rgb(var(--v-theme-on-background), 0.08);
+  /* Fondo blanco sólido, igual que el calendario y el panel lateral de agenda,
+     en modo claro y oscuro. La marca se inyecta por la variable --sb-brand. */
+  --sb-surface: #ffffff;
+  --sb-brand: #FC4C13;
+  --sb-text: rgba(0, 0, 0, 0.87);
+  --sb-text-dim: rgba(0, 0, 0, 0.54);
+  --sb-line: rgba(0, 0, 0, 0.10);
+  --sb-hover: rgba(0, 0, 0, 0.04);
 
   /* Tokens consumidos por los componentes hijos (con fallback al tema). */
-  --sb-nav-muted: rgb(var(--v-theme-on-background), 0.64);
-  --sb-nav-ink: rgb(var(--v-theme-on-background), 0.96);
-  --sb-nav-focus: rgb(var(--v-theme-on-background), 0.8);
+  --sb-nav-muted: rgba(0, 0, 0, 0.6);
+  --sb-nav-ink: rgba(0, 0, 0, 0.9);
+  --sb-nav-focus: rgba(0, 0, 0, 0.75);
   --sb-nav-hover-bg: var(--sb-hover);
-  --sb-nav-active-bg: rgb(var(--v-theme-primary), 0.18);
-  --sb-nav-active-ring: rgb(var(--v-theme-primary), 0.34);
-  --sb-glyph-color: rgb(var(--v-theme-on-background), 0.62);
-  --sb-glyph-active: rgb(var(--v-theme-primary));
-  --sb-util-color: rgb(var(--v-theme-on-background), 0.6);
+  --sb-nav-active-bg: color-mix(in srgb, var(--sb-brand) 10%, transparent);
+  --sb-nav-active-ring: var(--sb-brand);
+  --sb-nav-active-ink: var(--sb-brand);
+  --sb-glyph-color: rgba(0, 0, 0, 0.6);
+  --sb-glyph-active: var(--sb-brand);
+  --sb-util-color: rgba(0, 0, 0, 0.6);
   --sb-util-hover-bg: var(--sb-hover);
-  --sb-util-active-bg: rgb(var(--v-theme-on-background), 0.12);
-  --sb-util-focus: rgb(var(--v-theme-on-background), 0.8);
-  --sb-util-badge-ring: rgb(var(--v-theme-background));
-  --sb-mode-track: rgb(var(--v-theme-on-background), 0.06);
-  --sb-mode-track-ring: rgb(var(--v-theme-on-background), 0.08);
-  --sb-mode-text: rgb(var(--v-theme-on-background), 0.45);
-  --sb-mode-text-hover: rgb(var(--v-theme-on-background), 0.7);
-  --sb-mode-text-active: rgb(var(--v-theme-on-background), 0.95);
-  --sb-mode-focus: rgb(var(--v-theme-on-background), 0.8);
+  --sb-util-active-bg: rgba(0, 0, 0, 0.06);
+  --sb-util-focus: rgba(0, 0, 0, 0.75);
+  --sb-util-badge-ring: #ffffff;
+  --sb-mode-track: rgba(0, 0, 0, 0.05);
+  --sb-mode-track-ring: rgba(0, 0, 0, 0.08);
+  --sb-mode-text: rgba(0, 0, 0, 0.55);
+  --sb-mode-text-hover: rgba(0, 0, 0, 0.75);
+  --sb-mode-text-active: var(--sb-brand);
+  --sb-mode-focus: rgba(0, 0, 0, 0.75);
 
   position: fixed;
   top: 0;
@@ -243,7 +269,7 @@ onBeforeUnmount(() => {
   /* Única delimitación del perímetro: línea fina (sin lado izquierdo, va al borde). */
   border: 1px solid var(--sb-line);
   border-left: none;
-  border-radius: 0 12px 12px 0;
+  border-radius: 0;
   background: var(--sb-surface);
   transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -261,12 +287,14 @@ onBeforeUnmount(() => {
 }
 
 .sb-rail__header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  min-height: 56px;
-  padding: 0 12px 0 16px;
+  min-height: 58px;
+  padding: 10px;
+  border-bottom: 1px solid var(--sb-line);
 }
 
 .sb-rail__brand {
@@ -282,7 +310,8 @@ onBeforeUnmount(() => {
 
 .sb-rail__brand:focus-visible {
   outline: 2px solid var(--sb-nav-focus);
-  outline-offset: -2px;
+  outline-offset: 2px;
+  border-radius: 12px;
 }
 
 /* Siempre visible: en colapsado muestra el mini icono de modo; al expandir, el pill. */
@@ -290,31 +319,60 @@ onBeforeUnmount(() => {
   display: flex;
   flex-shrink: 0;
   justify-content: center;
-  padding: 8px 12px 14px;
+  padding: 6px 10px 10px;
 }
 
-.sb-rail__brand-avatar {
+.sb-rail__avatar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  border: 1px solid rgb(var(--v-theme-primary), 0.38);
-  border-radius: 10px;
-  background: rgb(var(--v-theme-primary), 0.18);
-  color: rgb(var(--v-theme-primary));
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--sb-brand) 54%, transparent);
+  border-radius: 11px;
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--sb-brand) 24%, transparent),
+      color-mix(in srgb, var(--sb-brand) 10%, transparent)
+    );
+  box-shadow: inset 0 1px 0 rgb(255, 255, 255, 0.12);
+  color: var(--sb-brand);
+}
+
+.sb-rail__avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.sb-rail__avatar-initial {
   font-size: 16px;
   font-weight: 700;
   line-height: 1;
 }
 
+.sb-rail__avatar-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--sb-surface);
+  border-radius: 50%;
+  background: rgb(var(--v-theme-success));
+}
+
 .sb-rail__brand-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
-  max-width: 210px;
+  max-width: 200px;
   overflow: hidden;
   opacity: 1;
   transform: translateX(0);
@@ -325,10 +383,12 @@ onBeforeUnmount(() => {
 }
 
 .sb-rail--collapsed .sb-rail__header {
-  padding-inline: 12px;
+  justify-content: center;
+  padding-inline: 10px;
 }
 
 .sb-rail--collapsed .sb-rail__brand {
+  flex: 0 0 auto;
   gap: 0;
 }
 
@@ -353,13 +413,36 @@ onBeforeUnmount(() => {
   color: var(--sb-text);
 }
 
+.sb-rail__brand-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
 .sb-rail__brand-role {
-  font-size: 9px;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sb-brand) 14%, transparent);
+  color: var(--sb-brand);
+  font-size: 8px;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sb-rail__brand-slug {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
   color: var(--sb-text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sb-rail__body {
@@ -368,7 +451,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   /* Lista única continua: módulos, utilities y switch en el mismo scroll. */
-  padding: 12px 0 0;
+  padding: 8px 0 0;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
