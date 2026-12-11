@@ -153,6 +153,7 @@
         @assign-first="onAssignFirst"
         @cancel-offer="onCancelOffer"
         @rotate-offer="onRotateOffer"
+        @discard-queue="onDiscardQueue"
         @reopen-booking="onReopenSelected"
       />
 
@@ -209,6 +210,7 @@
         @assign-first="onAssignFirst"
         @cancel-offer="onCancelOffer"
         @rotate-offer="onRotateOffer"
+        @discard-queue="onDiscardQueue"
         @reopen-booking="onReopenSelected"
       />
     </template>
@@ -1065,13 +1067,54 @@ async function onUnmarkBooking(booking: Booking) {
 
 async function refreshAfterSlotChange() {
   await refreshBookings();
+  try {
+    await bookingStore.expireWaitlistOffers();
+  } catch {
+    // El cron del servidor sigue corriendo; la expiración local es red de seguridad.
+  }
   await bookingStore.fetchWaitlist();
   await loadMonthData();
   await loadDayBlocks();
+  await loadCancelledBookingsWithOffers();
   if (selectedBooking.value) {
     const fresh = bookingStore.bookings.find((b) => b.id === selectedBooking.value?.id);
     if (fresh) selectedBooking.value = fresh;
     await refreshSelectedQueueOptions();
+  }
+}
+
+async function onDiscardQueue() {
+  const booking = selectedBooking.value;
+  if (!booking) return;
+  try {
+    const time = booking.start_time?.slice(0, 5) ?? '';
+    const matching = bookingStore.waitlist.filter(
+      (e) =>
+        (e.status === 'waiting' || e.status === 'notified') &&
+        (!e.entry_expires_at || new Date(e.entry_expires_at).getTime() > Date.now()) &&
+        e.service_id === booking.service_id &&
+        e.preferred_date === booking.date &&
+        (e.preference === 'flexible' ||
+          e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
+          (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
+        (e.employee_id === null || e.employee_id === booking.employee_id),
+    );
+
+    for (const entry of matching) {
+      if (entry.status === 'notified') {
+        try {
+          await bookingStore.cancelWaitlistOffer(entry.id);
+        } catch {
+          // Si la oferta ya no existe, continuamos con la cancelación de la entrada.
+        }
+      }
+      await bookingStore.cancelWaitlistEntry(entry.id);
+    }
+
+    await refreshAfterSlotChange();
+    notification.success('Cola descartada; el turno quedó disponible');
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos descartar la cola');
   }
 }
 

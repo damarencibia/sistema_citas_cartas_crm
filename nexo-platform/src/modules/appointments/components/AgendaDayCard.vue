@@ -37,7 +37,11 @@
       <v-icon size="18">mdi-check</v-icon>
       <span>Confirmar</span>
     </div>
-    <div class="adc__card" :style="{ transform: `translateX(${offsetX}px)` }">
+    <div
+      class="adc__card"
+      :class="{ 'adc__card--offer-pending': pendingOffer }"
+      :style="{ transform: `translateX(${offsetX}px)` }"
+    >
       <div class="adc__row">
         <span class="adc__time">{{ timeLabel }}</span>
         <span class="adc__main">
@@ -52,6 +56,7 @@
             :title="`Esperando confirmación de ${pendingOffer.customer_name}`"
           >
             <v-icon size="13" aria-hidden="true" color="info">mdi-clock-alert-outline</v-icon>
+            <span class="adc__offer-text">Esperando respuesta</span>
           </span>
           <span v-if="waitlistCount > 0" class="adc__waitlist">
             <v-icon size="13" aria-hidden="true">mdi-account-clock-outline</v-icon>
@@ -581,6 +586,11 @@ function onKeydown(e: KeyboardEvent) {
   font-size: 10px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.adc__card--offer-pending {
+  border-color: rgb(var(--v-theme-info), 0.5);
+  background: rgb(var(--v-theme-info), 0.05);
 }
 
 .adc__offer {

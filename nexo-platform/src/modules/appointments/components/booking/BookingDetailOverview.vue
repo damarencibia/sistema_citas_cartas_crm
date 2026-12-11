@@ -63,6 +63,7 @@
           @assign-first="emit('assignFirst')"
           @cancel-offer="emit('cancelOffer', $event)"
           @rotate-offer="emit('rotateOffer', $event)"
+          @discard-queue="emit('discardQueue')"
           @reopen="emit('reopenBooking')"
         />
 
@@ -268,6 +269,7 @@ const emit = defineEmits<{
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopenBooking: [];
+  discardQueue: [];
 }>();
 
 const authStore = useAuthStore();

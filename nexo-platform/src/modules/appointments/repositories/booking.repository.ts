@@ -886,6 +886,12 @@ export const bookingRepository = {
     return (data as string | null) ?? null;
   },
 
+  /** Caduca ofertas vencidas y rota/libera slots (no-op si el cron del servidor ya lo hizo). */
+  async expireWaitlistOffers(): Promise<void> {
+    const { error } = await (supabase as any).rpc('expire_waitlist_offers');
+    if (error) throw error;
+  },
+
   /** Ofrece el turno de una cita cancelada a la cola (primero o persona concreta). */
   async offerWaitlistSlot(
     bookingId: string,

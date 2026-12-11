@@ -59,6 +59,7 @@
             @assign-first="emit('assignFirst')"
             @cancel-offer="emit('cancelOffer', $event)"
             @rotate-offer="emit('rotateOffer', $event)"
+            @discard-queue="emit('discardQueue')"
             @reopen-booking="emit('reopenBooking')"
           />
 
@@ -125,6 +126,7 @@ const emit = defineEmits<{
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopenBooking: [];
+  discardQueue: [];
 }>();
 
 const activeTab = ref<'detail' | 'queue'>('detail');

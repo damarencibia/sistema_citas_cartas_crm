@@ -167,6 +167,17 @@
       </template>
 
       <v-btn
+        v-if="queueTotal > 0"
+        size="small"
+        variant="text"
+        color="error"
+        prepend-icon="mdi-close-circle-outline"
+        @click="emit('discardQueue')"
+      >
+        Descartar cola
+      </v-btn>
+
+      <v-btn
         v-if="isCancelled"
         size="small"
         variant="text"
@@ -214,6 +225,7 @@ const emit = defineEmits<{
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopen: [];
+  discardQueue: [];
 }>();
 
 const router = useRouter();

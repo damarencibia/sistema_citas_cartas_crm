@@ -381,6 +381,11 @@ export const useBookingStore = defineStore('appointments/bookings', {
       return bookingRepository.recordWaitlistSlotEvent(bookingId, action, waitlistId, reason);
     },
 
+    /** Caduca ofertas vencidas; libera/rota slots como haría el cron del servidor. */
+    async expireWaitlistOffers(): Promise<void> {
+      await bookingRepository.expireWaitlistOffers();
+    },
+
     /** Ofrece a la cola el turno liberado por una cancelación. */
     async offerWaitlistSlot(
       bookingId: string,
