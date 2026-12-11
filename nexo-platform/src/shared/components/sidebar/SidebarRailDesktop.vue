@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
   height: 36px;
   flex: 0 0 36px;
   overflow: visible;
-  border: 1px solid color-mix(in srgb, var(--sb-brand) 54%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sb-brand) 40%, transparent);
   border-radius: 11px;
   background:
     linear-gradient(

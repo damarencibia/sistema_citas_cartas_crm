@@ -177,7 +177,7 @@ function select(mode: WorkspaceMode) {
   height: calc(100% - 4px);
   border-radius: 999px;
   background: color-mix(in srgb, var(--sb-brand) 14%, transparent);
-  box-shadow: inset 0 0 0 1px var(--sb-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sb-brand) 45%, transparent);
   transform: translateX(0);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }

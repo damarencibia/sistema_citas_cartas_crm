@@ -145,7 +145,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
 
 .sb-nav__item--active::before {
   background: var(--sb-nav-active-bg, color-mix(in srgb, var(--sb-brand) 10%, transparent));
-  box-shadow: inset 0 0 0 1px var(--sb-nav-active-ring, var(--sb-brand));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sb-brand) 45%, transparent);
 }
 
 .sb-nav__item--active .sb-nav__label {

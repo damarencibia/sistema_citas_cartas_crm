@@ -143,7 +143,7 @@ function onUpdate(value: unknown) {
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-  border: 1px solid color-mix(in srgb, var(--sb-brand) 54%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sb-brand) 40%, transparent);
   border-radius: 13px;
   background:
     linear-gradient(

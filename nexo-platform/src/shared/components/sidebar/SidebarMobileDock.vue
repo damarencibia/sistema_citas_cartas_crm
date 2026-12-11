@@ -108,7 +108,7 @@ function iconFor(key: string): Component {
   gap: 1px;
   min-height: 60px;
   padding: 5px;
-  border: 1px solid rgba(0, 0, 0, 0.10);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 18px;
   background: #ffffff;
   --sb-brand: #FC4C13;
@@ -150,7 +150,7 @@ function iconFor(key: string): Component {
 
 .sb-dock__item--active .sb-dock__icon {
   background: color-mix(in srgb, var(--sb-brand) 10%, transparent);
-  box-shadow: inset 0 0 0 1px var(--sb-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sb-brand) 45%, transparent);
 }
 
 .sb-dock__item:active .sb-dock__icon {
