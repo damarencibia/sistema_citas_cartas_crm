@@ -125,7 +125,7 @@
           variant="tonal"
           color="info"
           :disabled="offerBlocked"
-          @click="emit('rotateOffer', offer)"
+          @click="onRotateOffer"
         >
           <template #prepend><SkipForward :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Pasar al siguiente
@@ -134,7 +134,7 @@
           size="small"
           variant="text"
           color="warning"
-          @click="emit('cancelOffer', offer)"
+          @click="onCancelOffer"
         >
           <template #prepend><XCircle :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Cancelar oferta
@@ -179,7 +179,7 @@
         v-if="isCancelled"
         size="small"
         variant="text"
-        @click="emit('reopen')"
+        @click="onReopen"
       >
         <template #prepend><Undo :size="14" :stroke-width="2" aria-hidden="true" /></template>
         Reabrir cita
@@ -202,6 +202,7 @@ function formatTimeRemaining(expiresAt: string | Date): string {
 
 import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useConfirm } from '@/shared/composables/useConfirm';
 import {
   CircleX,
   Clock,
@@ -244,6 +245,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const notification = useNotification();
+const { confirm } = useConfirm();
 
 const isCancelled = computed(() => props.booking.status === 'cancelled');
 
@@ -316,6 +318,37 @@ const formatDate = (dateStr: string): string => {
   });
 };
 
+const customerName = computed(() => props.offer?.customer_name?.trim() || 'la persona en la cola');
+
+async function onRotateOffer() {
+  if (!props.offer) return;
+  const ok = await confirm(
+    `Se cancela la oferta actual a ${customerName.value}. Si hay otra persona en la cola, el turno pasará a la siguiente; si no, el horario quedará disponible.`,
+    'Pasar al siguiente',
+    { confirmText: 'Pasar al siguiente', cancelText: 'Cancelar' },
+  );
+  if (ok) emit('rotateOffer', props.offer);
+}
+
+async function onCancelOffer() {
+  if (!props.offer) return;
+  const ok = await confirm(
+    `Se anula la oferta enviada a ${customerName.value}. El horario quedará disponible y su solicitud vuelve a la cola; no se le confirmará este turno.`,
+    'Cancelar oferta',
+    { confirmText: 'Cancelar oferta', cancelText: 'Cancelar' },
+  );
+  if (ok) emit('cancelOffer', props.offer);
+}
+
+async function onReopen() {
+  const ok = await confirm(
+    'La cita cancelada vuelve a estado confirmado para su horario original. Cualquier oferta pendiente vuelve a la cola y los bloqueos automáticos se retiran. Si otra cita ya ocupó el horario, no se podrá reabrir.',
+    'Reabrir cita',
+    { confirmText: 'Reabrir cita', cancelText: 'Cancelar' },
+  );
+  if (ok) emit('reopen');
+}
+
 // Copy link to clipboard
 async function copyLink() {
   if (!formatLink.value) return;
@@ -352,18 +385,13 @@ watch(timeRemainingMinutes, () => {
   background: rgb(var(--v-theme-on-surface), 0.03);
   transition:
     background 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.2s ease;
 }
 
 .woc--pending {
   border-color: var(--woc-accent-border);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--woc-accent) 7%, transparent), transparent 46%),
-    rgb(var(--v-theme-surface));
-  box-shadow:
-    inset 0 1px 0 rgb(255, 255, 255, 0.06),
-    0 1px 2px rgb(0, 0, 0, 0.04);
+  background: rgb(var(--v-theme-surface));
+  box-shadow: none;
 }
 
 .woc--cancelled {
