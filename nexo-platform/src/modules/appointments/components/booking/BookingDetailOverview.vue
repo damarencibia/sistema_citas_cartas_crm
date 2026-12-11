@@ -1,5 +1,5 @@
 <template>
-  <section class="bdo">
+  <section class="bdo" :class="{ 'bdo--canceling': cancelOpen }">
     <header class="bdo__hero">
       <div class="bdo__hero-top">
         <div class="bdo__service">
@@ -51,7 +51,7 @@
     <div class="bdo__layout">
       <div class="bdo__main">
         <WaitlistOfferCard
-          v-if="showActions"
+          v-if="showActions && !cancelOpen"
           :booking="booking"
           :offer="pendingOffer"
           :tenant-slug="tenantSlug"
@@ -67,7 +67,7 @@
           @reopen="emit('reopenBooking')"
         />
 
-        <section class="bdo__section" aria-labelledby="booking-detail-appointment">
+        <section v-if="!cancelOpen" class="bdo__section" aria-labelledby="booking-detail-appointment">
           <span id="booking-detail-appointment" class="bdo__kicker">Cita</span>
           <div class="bdo__rows">
             <div class="bdo__row">
@@ -89,18 +89,18 @@
           </div>
         </section>
 
-        <div v-if="booking.notes" class="bdo__note">
+        <div v-if="!cancelOpen && booking.notes" class="bdo__note">
           <span class="bdo__kicker">Notas</span>
           <p>{{ booking.notes }}</p>
         </div>
 
-        <div v-if="booking.cancellation_reason" class="bdo__note bdo__note--cancelled">
+        <div v-if="!cancelOpen && booking.cancellation_reason" class="bdo__note bdo__note--cancelled">
           <span class="bdo__kicker">Motivo de cancelación</span>
           <p>{{ booking.cancellation_reason }}</p>
         </div>
       </div>
       <aside class="bdo__aside">
-        <section class="bdo__section" aria-labelledby="booking-detail-client">
+        <section v-if="!cancelOpen" class="bdo__section" aria-labelledby="booking-detail-client">
           <span id="booking-detail-client" class="bdo__kicker">Cliente</span>
           <div class="bdo__rows">
             <div class="bdo__row">
@@ -129,7 +129,7 @@
         </section>
 
         <div
-          v-if="hasWhatsapp || hasPhone || booking.customer_email || canShowQr"
+          v-if="!cancelOpen && (hasWhatsapp || hasPhone || booking.customer_email || canShowQr)"
           class="bdo__contacts"
         >
           <a
@@ -166,7 +166,7 @@
         </div>
 
         <div v-if="canCancel" class="bdo__danger">
-          <div class="bdo__danger-copy">
+          <div v-if="!cancelOpen" class="bdo__danger-copy">
             <span class="bdo__kicker">Cancelación</span>
             <p>Anula la cita y define qué pasa con el horario.</p>
           </div>
@@ -181,7 +181,7 @@
           </button>
         </div>
 
-        <div v-if="showAttendanceActions" class="bdo__danger bdo__danger--close">
+        <div v-if="showAttendanceActions && !cancelOpen" class="bdo__danger bdo__danger--close">
           <div class="bdo__danger-copy">
             <span class="bdo__kicker">Cierre de cita</span>
             <p>
@@ -640,6 +640,20 @@ function onCancelConfirm(data: CancelTurnPayload) {
 
 .bdo__meta-sep {
   color: rgb(var(--v-theme-on-surface), 0.3);
+}
+
+.bdo--canceling .bdo__layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bdo--canceling .bdo__main {
+  display: none;
+}
+
+.bdo--canceling .bdo__aside {
+  border-left: 0;
+  border-top: 0;
+  padding-left: 0;
 }
 
 .bdo__layout {

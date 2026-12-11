@@ -1,14 +1,14 @@
 <template>
   <section class="bcp" aria-labelledby="booking-cancel-title">
     <header class="bcp__head">
-      <span id="booking-cancel-title" class="bcp__kicker">Cancelar turno</span>
+      <span id="booking-cancel-title" class="bcp__kicker">Cancelar cita</span>
       <p class="bcp__summary">{{ bookingSummary }}</p>
     </header>
 
     <div class="bcp__body">
       <div class="bcp__field">
-        <span class="bcp__label">¿Qué hacer con el horario?</span>
-        <div role="radiogroup" aria-label="¿Qué hacer con el horario?">
+        <span class="bcp__label">Horario</span>
+        <div role="radiogroup" aria-label="Qué hacer con el horario">
           <button
             type="button"
             role="radio"
@@ -21,9 +21,9 @@
               {{ !keepBlocked ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}
             </v-icon>
             <span class="bcp__option-copy">
-              <span class="bcp__option-title">Marcar disponible</span>
+              <span class="bcp__option-title">Liberar horario</span>
               <span class="bcp__option-sub">
-                El horario queda libre. Podés ofrecerlo a la cola o dejarlo disponible.
+                Queda libre. Podés ofrecerlo a la cola o no.
               </span>
             </span>
           </button>
@@ -40,9 +40,9 @@
               {{ keepBlocked ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}
             </v-icon>
             <span class="bcp__option-copy">
-              <span class="bcp__option-title">Mantener ocupado</span>
+              <span class="bcp__option-title">Bloquear horario</span>
               <span class="bcp__option-sub">
-                El horario queda bloqueado y no se ofrece a la cola.
+                Queda ocupado. No se ofrece a la cola.
               </span>
             </span>
           </button>
@@ -51,7 +51,7 @@
 
       <div v-if="!keepBlocked" class="bcp__field bcp__queue">
         <div class="bcp__queue-head">
-          <span class="bcp__label">Cola de espera</span>
+          <span class="bcp__label">Cola</span>
           <span v-if="waitingCandidates.length" class="bcp__queue-count">
             {{ waitingCandidates.length }}
           </span>
@@ -198,20 +198,20 @@ const queueOptions = computed(() => {
   return [
     {
       value: 'first' as const,
-      title: 'Enviar link al primero',
+      title: 'Ofrecer al primero',
       sub: first
-        ? `${first.customer_name} recibirá el link de confirmación.`
+        ? `${first.customer_name} recibirá el link.`
         : 'Se enviará al primero de la cola.',
     },
     {
       value: 'specific' as const,
-      title: 'Elegir a quién ofrecer',
-      sub: 'Seleccioná una persona de la lista para enviarle el link.',
+      title: 'Elegir a quién',
+      sub: 'Seleccioná una persona de la lista.',
     },
     {
       value: 'release' as const,
-      title: 'Solo liberar el turno',
-      sub: 'El horario queda libre, sin enviar oferta a la cola.',
+      title: 'Nadie',
+      sub: 'El horario queda libre, sin oferta.',
     },
   ];
 });

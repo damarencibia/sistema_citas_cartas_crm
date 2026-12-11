@@ -43,7 +43,7 @@
             </div>
             <div class="woc__offer-time">
               <span v-if="offer.offered_slot_date && offer.offered_slot_time">
-                {{ formatDate(offer.offered_slot_date)}} {{ offer.offered_slot_time.slice(0, 5) }}
+                {{ formatDate(offer.offered_slot_date) }} {{ offer.offered_slot_time.slice(0, 5) }}
               </span>
               <span v-else>—</span>
             </div>
@@ -52,8 +52,7 @@
 
         <p class="woc__copy">
           Se envió una oferta a <strong>{{ offer.customer_name }}</strong> para el turno de
-          <strong>{{ offerTime }}</strong>. Si rechaza o el link vence, se ofrecerá al siguiente en
-          la cola.
+          <strong>{{ offerTime }}</strong>. Si rechaza o vence, pasa al siguiente en la cola.
         </p>
 
         <div v-if="formatLink" class="woc__link">
@@ -92,25 +91,19 @@
             </v-btn>
           </div>
         </div>
-
-        <p class="woc__expiry">
-          <span v-if="timeRemainingMinutes > 0">Vence en {{ timeRemainingMinutes }} min</span>
-          <span v-else-if="isCancelled">El horario quedó libre.</span>
-          <span v-else>Vencida</span>
-        </p>
       </template>
 
       <template v-else>
         <p class="woc__copy">
-          La cita fue cancelada y el horario está libre.
+          La cita se canceló; el horario está libre.
           <template v-if="queueTotal > 0">
-            Hay {{ queueTotal }} {{ queueTotal === 1 ? 'persona' : 'personas' }} en la cola para este turno.
+            Hay {{ queueTotal }} {{ queueTotal === 1 ? 'persona' : 'personas' }} en la cola.
           </template>
-          <template v-else>No hay nadie en la cola para este turno.</template>
+          <template v-else>No hay nadie en la cola.</template>
         </p>
         <p v-if="offerBlocked" class="woc__copy woc__copy--blocked">
-          Ya no hay margen para ofrecer este turno a la cola
-          <template v-if="marginLabel"> (mínimo {{ marginLabel }} antes del inicio)</template>.
+          Ya no hay margen para ofrecer a la cola
+          <template v-if="marginLabel"> (mín. {{ marginLabel }} antes del inicio)</template>.
         </p>
       </template>
     </div>
@@ -152,7 +145,7 @@
           :prepend-icon=" 'mdi-link-variant' "
           @click="emit('offerSlot')"
         >
-          Enviar link al primero
+          Ofrecer al primero
         </v-btn>
         <v-btn
           v-if="queueTotal > 0 && !offerBlocked"
