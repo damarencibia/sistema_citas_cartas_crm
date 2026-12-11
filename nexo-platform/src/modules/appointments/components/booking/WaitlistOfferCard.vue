@@ -6,9 +6,12 @@
   >
     <div class="woc__head">
       <span class="woc__status">
-        <v-icon :size="15" aria-hidden="true">
-          {{ offer ? 'mdi-clock-alert-outline' : 'mdi-lock-open-variant-outline' }}
-        </v-icon>
+        <component
+          :is="offer ? ClockAlert : Unlock"
+          :size="14"
+          :stroke-width="2"
+          aria-hidden="true"
+        />
         {{ offer ? 'Esperando confirmación' : 'Turno cancelado' }}
       </span>
 
@@ -18,7 +21,7 @@
           class="woc__timer-chip"
           :aria-label="`Oferta vence ${formatTimeRemaining(offer.offer_expires_at)}`"
         >
-          <v-icon size="12" aria-hidden="true">mdi-clock-outline</v-icon>
+          <Clock :size="12" :stroke-width="2" aria-hidden="true" />
           <span v-if="timeRemainingMinutes > 0">{{ timeRemainingMinutes }} min</span>
           <span v-else>
             <span v-if="isCancelled">El horario quedó libre.</span>
@@ -31,19 +34,21 @@
     <div class="woc__body">
       <template v-if="offer">
         <div class="woc__identity">
-          <div class="woc__avatar">
-            <v-icon size="20" aria-hidden="true">
-              {{ offer.customer_name ? 'mdi-account' : 'mdi-account-remove' }}
-            </v-icon>
+          <div class="woc__avatar" aria-hidden="true">
+            <UserCheck v-if="offer.customer_name" :size="20" :stroke-width="1.8" />
+            <UserX v-else :size="20" :stroke-width="1.8" />
           </div>
           <div class="woc__details">
             <div class="woc__customer-name">
-              {{ offer.customer_name || 'Sin nombre' }}
-              <span v-if="offer.customer_phone" class="woc__phone-tag">📞 {{ offer.customer_phone }}</span>
+              <span class="woc__customer-name-text">{{ offer.customer_name || 'Sin nombre' }}</span>
+              <span v-if="offer.customer_phone" class="woc__phone-tag">
+                <Phone :size="11" :stroke-width="2" aria-hidden="true" />
+                {{ offer.customer_phone }}
+              </span>
             </div>
             <div class="woc__offer-time">
               <span v-if="offer.offered_slot_date && offer.offered_slot_time">
-                {{ formatDate(offer.offered_slot_date) }} {{ offer.offered_slot_time.slice(0, 5) }}
+                {{ formatDate(offer.offered_slot_date) }} · {{ offer.offered_slot_time.slice(0, 5) }}
               </span>
               <span v-else>—</span>
             </div>
@@ -62,9 +67,9 @@
               size="small"
               variant="flat"
               color="primary"
-              :prepend-icon=" 'mdi-content-copy' "
               @click="copyLink"
             >
+              <template #prepend><Copy :size="14" :stroke-width="2" aria-hidden="true" /></template>
               Copiar
             </v-btn>
             <v-btn
@@ -72,21 +77,21 @@
               size="small"
               variant="tonal"
               color="success"
-              :prepend-icon=" 'mdi-whatsapp' "
               :href="whatsappHref"
               target="_blank"
               rel="noopener"
             >
+              <template #prepend><MessageCircle :size="14" :stroke-width="2" aria-hidden="true" /></template>
               WhatsApp
             </v-btn>
             <v-btn
               size="small"
               variant="text"
-              :prepend-icon=" 'mdi-open-in-new' "
               :href="formatLink"
               target="_blank"
               rel="noopener"
             >
+              <template #prepend><ExternalLink :size="14" :stroke-width="2" aria-hidden="true" /></template>
               Abrir
             </v-btn>
           </div>
@@ -119,19 +124,19 @@
           size="small"
           variant="tonal"
           color="info"
-          :prepend-icon=" 'mdi-skip-next-outline' "
           :disabled="offerBlocked"
           @click="emit('rotateOffer', offer)"
         >
+          <template #prepend><SkipForward :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Pasar al siguiente
         </v-btn>
         <v-btn
           size="small"
           variant="text"
           color="warning"
-          :prepend-icon=" 'mdi-link-off' "
           @click="emit('cancelOffer', offer)"
         >
+          <template #prepend><XCircle :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Cancelar oferta
         </v-btn>
       </template>
@@ -142,9 +147,9 @@
           size="small"
           variant="flat"
           color="primary"
-          :prepend-icon=" 'mdi-link-variant' "
           @click="emit('offerSlot')"
         >
+          <template #prepend><Send :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Ofrecer al primero
         </v-btn>
         <v-btn
@@ -152,9 +157,9 @@
           size="small"
           variant="tonal"
           color="info"
-          :prepend-icon=" 'mdi-account-check-outline' "
           @click="emit('assignFirst')"
         >
+          <template #prepend><UserCheck :size="14" :stroke-width="2" aria-hidden="true" /></template>
           Asignar al primero
         </v-btn>
       </template>
@@ -164,9 +169,9 @@
         size="small"
         variant="text"
         color="error"
-        prepend-icon="mdi-close-circle-outline"
         @click="emit('discardQueue')"
       >
+        <template #prepend><CircleX :size="14" :stroke-width="2" aria-hidden="true" /></template>
         Descartar cola
       </v-btn>
 
@@ -174,9 +179,9 @@
         v-if="isCancelled"
         size="small"
         variant="text"
-        :prepend-icon=" 'mdi-undo-variant' "
         @click="emit('reopen')"
       >
+        <template #prepend><Undo :size="14" :stroke-width="2" aria-hidden="true" /></template>
         Reabrir cita
       </v-btn>
     </div>
@@ -197,6 +202,22 @@ function formatTimeRemaining(expiresAt: string | Date): string {
 
 import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  CircleX,
+  Clock,
+  ClockAlert,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Phone,
+  Send,
+  SkipForward,
+  Undo,
+  Unlock,
+  UserCheck,
+  UserX,
+  XCircle,
+} from 'lucide-vue-next';
 import { useNotification } from '@/shared/composables/useNotification';
 import type { Booking, WaitlistEntry } from '../../types/booking.types';
 
@@ -315,25 +336,38 @@ watch(timeRemainingMinutes, () => {
 
 <style scoped>
 .woc {
-  --woc-line: rgb(var(--v-theme-on-surface), 0.14);
+  --woc-line: rgb(var(--v-theme-on-surface), 0.12);
+  --woc-accent: rgb(var(--v-theme-info));
+  --woc-accent-soft: color-mix(in srgb, rgb(var(--v-theme-info)) 12%, transparent);
+  --woc-accent-ring: color-mix(in srgb, rgb(var(--v-theme-info)) 30%, transparent);
+  --woc-accent-border: color-mix(in srgb, rgb(var(--v-theme-info)) 28%, var(--woc-line));
+  --woc-muted: rgb(var(--v-theme-on-surface), 0.58);
   --woc-info: rgb(var(--v-theme-info));
   --woc-warning: rgb(var(--v-theme-warning));
   --woc-error: rgb(var(--v-theme-error));
 
-  padding: 16px 18px;
+  padding: 16px 18px 14px;
   border: 1px solid var(--woc-line);
-  border-radius: 16px;
+  border-radius: 18px;
   background: rgb(var(--v-theme-on-surface), 0.03);
-  transition: background 0.2s, border-color 0.2s;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .woc--pending {
-  border-color: var(--woc-info);
-  background: rgb(var(--v-theme-on-surface), 0.07);
+  border-color: var(--woc-accent-border);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--woc-accent) 7%, transparent), transparent 46%),
+    rgb(var(--v-theme-surface));
+  box-shadow:
+    inset 0 1px 0 rgb(255, 255, 255, 0.06),
+    0 1px 2px rgb(0, 0, 0, 0.04);
 }
 
 .woc--cancelled {
-  border-color: var(--v-theme-on-surface, var(--v-theme-error));
+  border-color: rgb(var(--v-theme-on-surface), 0.16);
   background: rgb(var(--v-theme-on-surface), 0.025);
 }
 
@@ -342,30 +376,46 @@ watch(timeRemainingMinutes, () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .woc__status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  padding: 5px 10px 5px 8px;
+  border: 1px solid var(--woc-accent-ring);
+  border-radius: 999px;
+  background: var(--woc-accent-soft);
+  color: var(--woc-accent);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--woc-info);
 }
 
-.woc__status .mdi {
-  font-size: 13px;
+.woc__status svg {
+  flex: 0 0 auto;
 }
 
 .woc__timer-chip {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--woc-line);
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface));
+  color: var(--woc-accent);
   font-size: 10px;
-  color: var(--woc-info);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.woc__timer-chip svg {
+  flex: 0 0 auto;
 }
 
 /* Body */
@@ -385,18 +435,15 @@ watch(timeRemainingMinutes, () => {
 
 .woc__avatar {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
-  flex-shrink: 0;
-}
-
-.woc__avatar v-icon {
-  color: var(--v-theme-on-surface, var(--v-theme-primary));
-  font-size: 20px;
+  border: 1px solid var(--woc-accent-ring);
+  border-radius: 14px;
+  background: var(--woc-accent-soft);
+  color: var(--woc-accent);
 }
 
 .woc__details {
@@ -405,34 +452,70 @@ watch(timeRemainingMinutes, () => {
 }
 
 .woc__customer-name {
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.3;
-  color: var(--v-theme-on-surface, var(--v-theme-primary));
-  margin-bottom: 2px;
+  color: rgb(var(--v-theme-on-surface), 0.94);
+  margin-bottom: 4px;
+}
+
+.woc__customer-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.woc__customer-name span {
+.woc__phone-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--woc-line);
+  border-radius: 999px;
+  background: rgb(var(--v-theme-on-surface), 0.04);
+  color: var(--woc-muted);
   font-size: 10px;
-  font-weight: 400;
-  color: var(--v-theme-on-surface, 0.5);
-  margin-left: 4px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.woc__phone-tag svg {
+  flex: 0 0 auto;
 }
 
 .woc__offer-time {
   font-size: 11px;
-  color: var(--v-theme-on-surface, 0.45);
+  color: var(--woc-muted);
   line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.woc__copy {
+  margin: 0;
+  color: rgb(var(--v-theme-on-surface), 0.72);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.woc__copy strong {
+  color: rgb(var(--v-theme-on-surface), 0.9);
+  font-weight: 700;
+}
+
+.woc__copy--blocked {
+  color: var(--woc-muted);
 }
 
 /* Copy link */
 .woc__link {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
   background: rgb(var(--v-theme-surface));
   border: 1px solid var(--woc-line);
   font-size: 10px;
@@ -445,18 +528,18 @@ watch(timeRemainingMinutes, () => {
   font-size: 10px;
   line-height: 1.45;
   word-break: break-all;
-  color: var(--v-theme-on-surface, 0.55);
+  color: var(--woc-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
+  max-width: 100%;
 }
 
 .woc__link-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 /* Expiry */
@@ -472,8 +555,8 @@ watch(timeRemainingMinutes, () => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--woc-line);
 }
 
