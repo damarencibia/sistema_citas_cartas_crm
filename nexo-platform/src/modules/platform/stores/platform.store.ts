@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { platformRepository } from '../repositories/platform.repository';
 import type {
+  DeleteTenantResult,
   PlatformAuditLog,
   PlatformOverview,
   PlatformPlan,
@@ -151,6 +152,23 @@ export const usePlatformStore = defineStore('platform', {
       try {
         await platformRepository.updateTenant(payload);
         await this.refreshAfterMutation(payload.tenantId);
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async deleteTenant(
+      tenantId: string,
+      confirmText: string,
+    ): Promise<DeleteTenantResult> {
+      this.saving = true;
+      try {
+        const result = await platformRepository.deleteTenant(tenantId, confirmText);
+        // No se limpia `detail` aquí: el diálogo de borrado vive bajo
+        // v-if="tenant" y desmontarlo antes del emit perdería la navegación.
+        // El detalle stale se descarta al cargar otro tenant.
+        await this.fetchOverview().catch(() => undefined);
+        return result;
       } finally {
         this.saving = false;
       }

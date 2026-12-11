@@ -23,9 +23,15 @@
     </v-alert>
 
     <template v-else>
-      <v-card class="pa-4 mb-4">
+      <v-card class="platform-card pa-5 mb-5">
         <div class="d-flex align-center ga-4 flex-wrap">
-          <v-avatar size="56" color="primary" variant="tonal">
+          <v-avatar
+            size="64"
+            color="primary"
+            variant="tonal"
+            rounded="xl"
+            class="tenant-hero-avatar"
+          >
             <v-img v-if="tenant.logo_url" :src="tenant.logo_url" alt="" />
             <span v-else class="text-h6 font-weight-bold">{{ initials(tenant.name) }}</span>
           </v-avatar>
@@ -42,7 +48,7 @@
                 :href="`/${tenant.slug}`"
                 target="_blank"
                 rel="noopener"
-                class="text-primary text-decoration-none"
+                class="text-primary text-decoration-none tenant-slug-link"
               >/{{ tenant.slug }}</a>
               · {{ tenant.email }}
             </div>
@@ -81,7 +87,7 @@
         </div>
       </v-card>
 
-      <v-tabs v-model="tab" class="mb-4">
+      <v-tabs v-model="tab" class="platform-tabs mb-5">
         <v-tab value="resumen">Resumen</v-tab>
         <v-tab value="negocio">Negocio</v-tab>
         <v-tab value="suscripcion">Suscripción</v-tab>
@@ -155,10 +161,34 @@
             icon="mdi-calendar-star-outline"
           />
         </v-col>
+        <v-col cols="12">
+          <v-card class="platform-card danger-zone pa-5">
+            <div class="d-flex align-center ga-4 flex-wrap">
+              <span class="danger-zone__icon">
+                <v-icon size="24" color="error">mdi-alert-octagon-outline</v-icon>
+              </span>
+              <div class="danger-zone__text">
+                <div class="text-subtitle-1 font-weight-bold">Zona de peligro</div>
+                <div class="text-body-2 text-medium-emphasis">
+                  Elimina definitivamente esta cuenta: usuarios, imágenes almacenadas, citas,
+                  clientes, pagos y todo el historial del negocio. No se puede deshacer.
+                </div>
+              </div>
+              <v-btn
+                color="error"
+                variant="flat"
+                prepend-icon="mdi-delete-outline"
+                @click="deleteOpen = true"
+              >
+                Eliminar tenant
+              </v-btn>
+            </div>
+          </v-card>
+        </v-col>
       </v-row>
 
       <!-- NEGOCIO -->
-      <v-card v-else-if="tab === 'negocio'" class="pa-4">
+      <v-card v-else-if="tab === 'negocio'" class="platform-card pa-5">
         <div class="text-subtitle-1 font-weight-bold mb-3">Datos del negocio</div>
         <v-row dense>
           <v-col cols="12" md="6">
@@ -204,20 +234,31 @@
       <div v-else-if="tab === 'suscripcion'">
         <v-row>
           <v-col cols="12" md="4">
-            <v-card class="pa-4 h-100">
+            <v-card class="platform-card pa-5 h-100">
               <div class="text-subtitle-2 text-medium-emphasis">Plan actual</div>
               <div class="text-h6 font-weight-bold mt-1">{{ tenant.plan_name ?? 'Sin plan pago' }}</div>
               <v-divider class="my-3" />
-              <div class="text-body-2">MRR: <strong>{{ formatUsd(Number(tenant.mrr)) }}</strong></div>
-              <div class="text-body-2">Prueba hasta: {{ formatDateOrDash(tenant.trial_ends_at) }}</div>
-              <div class="text-body-2">Pagado hasta: {{ formatDateOrDash(tenant.subscription_ends_at) }}</div>
-              <div class="text-body-2 mt-1" :class="daysClass(tenant.days_left)">
+              <div class="sub-rows">
+                <div class="sub-row">
+                  <span>MRR estimado</span>
+                  <strong>{{ formatUsd(Number(tenant.mrr)) }}</strong>
+                </div>
+                <div class="sub-row">
+                  <span>Prueba hasta</span>
+                  <span class="sub-row__value">{{ formatDateOrDash(tenant.trial_ends_at) }}</span>
+                </div>
+                <div class="sub-row">
+                  <span>Pagado hasta</span>
+                  <span class="sub-row__value">{{ formatDateOrDash(tenant.subscription_ends_at) }}</span>
+                </div>
+              </div>
+              <div class="text-body-2 font-weight-bold mt-3" :class="daysClass(tenant.days_left)">
                 {{ daysLabel(tenant.days_left) }}
               </div>
             </v-card>
           </v-col>
           <v-col cols="12" md="8">
-            <v-card class="pa-4 h-100 d-flex flex-column">
+            <v-card class="platform-card pa-5 h-100 d-flex flex-column">
               <div class="d-flex align-center justify-space-between mb-2">
                 <div class="text-subtitle-1 font-weight-bold">Historial de pagos</div>
                 <v-btn
@@ -260,7 +301,7 @@
       </div>
 
       <!-- USUARIOS -->
-      <v-card v-else-if="tab === 'usuarios'" class="pa-4">
+      <v-card v-else-if="tab === 'usuarios'" class="platform-card pa-5">
         <div class="text-subtitle-1 font-weight-bold mb-3">Usuarios del negocio</div>
         <v-table density="compact">
           <thead>
@@ -287,31 +328,48 @@
       </v-card>
 
       <!-- MÓDULOS -->
-      <v-card v-else-if="tab === 'modulos'" class="pa-4">
+      <v-card v-else-if="tab === 'modulos'" class="platform-card pa-5">
         <div class="text-subtitle-1 font-weight-bold">Módulos activos</div>
         <div class="text-caption text-medium-emphasis mb-4">
           El plan define el tiempo, no los módulos. Estos toggles controlan qué ve el negocio.
         </div>
-        <v-switch
-          v-model="modules.appointments"
-          label="Citas"
-          color="primary"
-          hide-details
-        />
-        <v-switch
-          v-model="modules.crm"
-          label="CRM"
-          color="primary"
-          hide-details
-        />
-        <v-switch
-          v-model="modules.events"
-          label="Eventos"
-          color="primary"
-          hide-details
-        />
-        <div class="d-flex justify-end mt-4">
-          <v-btn color="primary" :loading="store.saving" @click="saveModules">
+        <div class="module-row">
+          <span class="module-row__icon">
+            <v-icon size="20">mdi-calendar-clock-outline</v-icon>
+          </span>
+          <div class="module-row__text">
+            <div class="text-body-1 font-weight-bold">Citas</div>
+            <div class="text-body-2 text-medium-emphasis">Agenda, reservas y portal público</div>
+          </div>
+          <v-switch v-model="modules.appointments" color="primary" hide-details />
+        </div>
+        <div class="module-row">
+          <span class="module-row__icon">
+            <v-icon size="20">mdi-account-multiple-outline</v-icon>
+          </span>
+          <div class="module-row__text">
+            <div class="text-body-1 font-weight-bold">CRM</div>
+            <div class="text-body-2 text-medium-emphasis">Clientes, notas y fidelización</div>
+          </div>
+          <v-switch v-model="modules.crm" color="primary" hide-details />
+        </div>
+        <div class="module-row">
+          <span class="module-row__icon">
+            <v-icon size="20">mdi-calendar-star-outline</v-icon>
+          </span>
+          <div class="module-row__text">
+            <div class="text-body-1 font-weight-bold">Eventos</div>
+            <div class="text-body-2 text-medium-emphasis">Eventos y registro de asistentes</div>
+          </div>
+          <v-switch v-model="modules.events" color="primary" hide-details />
+        </div>
+        <div class="d-flex justify-end mt-5">
+          <v-btn
+            color="primary"
+            variant="flat"
+            :loading="store.saving"
+            @click="saveModules"
+          >
             Guardar módulos
           </v-btn>
         </div>
@@ -345,7 +403,7 @@
       </v-row>
 
       <!-- ACTIVIDAD -->
-      <v-card v-else-if="tab === 'actividad'" class="pa-4">
+      <v-card v-else-if="tab === 'actividad'" class="platform-card pa-5">
         <div class="text-subtitle-1 font-weight-bold mb-3">Actividad reciente</div>
         <v-table v-if="logs.length" density="compact">
           <thead>
@@ -384,16 +442,29 @@
       :tenant-id="tenant.id"
       :tenant-name="tenant.name"
     />
+
+    <DeleteTenantDialog
+      v-if="tenant"
+      v-model="deleteOpen"
+      :tenant-id="tenant.id"
+      :tenant-name="tenant.name"
+      :slug="tenant.slug"
+      :users-count="metrics?.users_count"
+      :bookings-count="metrics?.bookings_total"
+      :customers-count="metrics?.customers_count"
+      @deleted="router.push('/platform/tenants')"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import StatusBadge from '@/shared/components/StatusBadge.vue';
 import PlatformKpiCard from '../components/PlatformKpiCard.vue';
 import RegisterPaymentDialog from '../components/RegisterPaymentDialog.vue';
 import ExtendTrialDialog from '../components/ExtendTrialDialog.vue';
+import DeleteTenantDialog from '../components/DeleteTenantDialog.vue';
 import { usePlatformStore } from '../stores/platform.store';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useConfirm } from '@/shared/composables/useConfirm';
@@ -401,6 +472,7 @@ import { formatDate, formatRelative, formatUsd } from '@/shared/utils/format';
 import type { TenantStatus } from '../types/platform.types';
 
 const route = useRoute();
+const router = useRouter();
 const store = usePlatformStore();
 const notify = useNotification();
 const { confirm } = useConfirm();
@@ -415,6 +487,7 @@ const logs = computed(() => store.logs);
 const tab = ref('resumen');
 const paymentOpen = ref(false);
 const trialOpen = ref(false);
+const deleteOpen = ref(false);
 
 const business = reactive({
   name: '',
@@ -571,3 +644,102 @@ onMounted(async () => {
   }
 });
 </script>
+
+<style scoped>
+.tenant-hero-avatar {
+  flex: none;
+  border: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
+  box-shadow: 0 8px 20px -10px rgb(var(--v-theme-primary) / 0.5);
+}
+
+.tenant-slug-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.tenant-slug-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sub-rows {
+  display: grid;
+}
+
+.sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px dashed rgb(var(--v-theme-on-surface) / 0.09);
+  font-size: 14px;
+}
+
+.sub-row > span:first-child {
+  color: rgb(var(--v-theme-on-surface) / 0.6);
+}
+
+.sub-row__value {
+  font-weight: 600;
+  text-align: right;
+}
+
+.module-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgb(var(--v-theme-on-surface) / 0.09);
+  border-radius: 16px;
+  background: rgb(var(--v-theme-on-surface) / 0.025);
+}
+
+.module-row + .module-row {
+  margin-top: 10px;
+}
+
+.module-row__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: rgb(var(--v-theme-primary) / 0.12);
+  color: rgb(var(--v-theme-primary));
+}
+
+.module-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.module-row .v-switch {
+  flex: none;
+  margin: 0;
+}
+
+.danger-zone {
+  border: 1px solid rgb(var(--v-theme-error) / 0.35);
+  background:
+    linear-gradient(0deg, rgb(var(--v-theme-error) / 0.05), rgb(var(--v-theme-error) / 0.05)),
+    rgb(var(--v-theme-surface));
+}
+
+.danger-zone__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: rgb(var(--v-theme-error) / 0.12);
+}
+
+.danger-zone__text {
+  flex: 1 1 260px;
+}
+</style>

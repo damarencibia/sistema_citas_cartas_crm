@@ -16,7 +16,7 @@
       </template>
     </PageHeader>
 
-    <v-card class="pa-4 mb-4">
+    <v-card class="platform-card pa-5 mb-4">
       <v-row dense>
         <v-col cols="12" md="5">
           <v-text-field
@@ -50,7 +50,7 @@
       </v-row>
     </v-card>
 
-    <v-card>
+    <v-card class="platform-card overflow-hidden">
       <DataTable
         v-model:page="page"
         :items="store.tenants"
@@ -61,18 +61,24 @@
       >
         <template #item.name="{ item }">
           <div class="d-flex align-center ga-3 py-1">
-            <v-avatar size="34" color="primary" variant="tonal">
+            <v-avatar
+              size="38"
+              color="primary"
+              variant="tonal"
+              rounded="lg"
+              class="tenant-avatar"
+            >
               <v-img v-if="item.logo_url" :src="item.logo_url" alt="" />
               <span v-else class="text-caption font-weight-bold">{{ initials(item.name) }}</span>
             </v-avatar>
             <div class="min-width-0">
               <RouterLink
                 :to="`/platform/tenants/${item.id}`"
-                class="font-weight-medium text-primary text-decoration-none"
+                class="tenant-name-link"
               >
                 {{ item.name }}
               </RouterLink>
-              <div class="text-caption text-medium-emphasis">/{{ item.slug }}</div>
+              <div class="tenant-slug">/{{ item.slug }}</div>
             </div>
           </div>
         </template>
@@ -146,13 +152,21 @@
                 title="Suspender"
                 @click="suspend(item)"
               />
+              <v-divider />
+              <v-list-item
+                prepend-icon="mdi-delete-outline"
+                title="Eliminar tenant"
+                color="error"
+                @click="openDelete(item)"
+              />
             </v-list>
           </v-menu>
         </template>
 
         <template #no-data>
-          <div class="pa-8 text-center text-medium-emphasis">
-            No hay tenants que coincidan con los filtros.
+          <div class="pa-10 text-center text-medium-emphasis">
+            <v-icon size="36" class="mb-2">mdi-store-search-outline</v-icon>
+            <div class="text-body-2">No hay tenants que coincidan con los filtros.</div>
           </div>
         </template>
       </DataTable>
@@ -175,6 +189,16 @@
       :tenant-name="selectedTenant.name"
       @saved="fetchTenants"
     />
+
+    <DeleteTenantDialog
+      v-if="selectedTenant"
+      v-model="deleteOpen"
+      :tenant-id="selectedTenant.id"
+      :tenant-name="selectedTenant.name"
+      :slug="selectedTenant.slug"
+      :users-count="selectedTenant.users_count"
+      @deleted="onTenantDeleted"
+    />
   </div>
 </template>
 
@@ -185,6 +209,7 @@ import DataTable from '@/shared/components/DataTable.vue';
 import StatusBadge from '@/shared/components/StatusBadge.vue';
 import RegisterPaymentDialog from '../components/RegisterPaymentDialog.vue';
 import ExtendTrialDialog from '../components/ExtendTrialDialog.vue';
+import DeleteTenantDialog from '../components/DeleteTenantDialog.vue';
 import { usePlatformStore } from '../stores/platform.store';
 import { useNotification } from '@/shared/composables/useNotification';
 import { useConfirm } from '@/shared/composables/useConfirm';
@@ -232,6 +257,7 @@ const planOptions = computed(() => [
 const selectedTenant = ref<PlatformTenantRow | null>(null);
 const paymentOpen = ref(false);
 const trialOpen = ref(false);
+const deleteOpen = ref(false);
 
 function initials(name: string): string {
   return name
@@ -285,6 +311,20 @@ function openPayment(tenant: PlatformTenantRow) {
 function openTrial(tenant: PlatformTenantRow) {
   selectedTenant.value = tenant;
   trialOpen.value = true;
+}
+
+function openDelete(tenant: PlatformTenantRow) {
+  selectedTenant.value = tenant;
+  deleteOpen.value = true;
+}
+
+function onTenantDeleted() {
+  // Si era el último de la página, vuelve a la primera para no quedar en vacío.
+  if (page.value !== 1) {
+    page.value = 1;
+  } else {
+    void fetchTenants();
+  }
 }
 
 async function suspend(tenant: PlatformTenantRow) {
@@ -355,3 +395,28 @@ onMounted(async () => {
   await fetchTenants();
 });
 </script>
+
+<style scoped>
+.tenant-avatar {
+  flex: none;
+  border: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
+}
+
+.tenant-name-link {
+  color: rgb(var(--v-theme-on-surface));
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tenant-name-link:hover {
+  color: rgb(var(--v-theme-primary));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tenant-slug {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface) / 0.52);
+}
+</style>

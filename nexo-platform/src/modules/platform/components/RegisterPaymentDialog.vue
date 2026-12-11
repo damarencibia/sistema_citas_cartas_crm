@@ -1,12 +1,19 @@
 <template>
   <v-dialog v-model="open" max-width="520">
-    <v-card>
-      <v-card-title class="text-subtitle-1 font-weight-bold">
-        Registrar pago
-      </v-card-title>
-      <v-card-subtitle v-if="tenantName">{{ tenantName }}</v-card-subtitle>
+    <v-card class="platform-dialog">
+      <div class="platform-dialog__head">
+        <span class="platform-dialog__icon">
+          <v-icon size="22">mdi-cash-plus</v-icon>
+        </span>
+        <div class="min-width-0">
+          <div class="text-h6 font-weight-bold platform-dialog__title">Registrar pago</div>
+          <div v-if="tenantName" class="text-body-2 text-medium-emphasis text-truncate">
+            {{ tenantName }}
+          </div>
+        </div>
+      </div>
 
-      <v-card-text>
+      <v-card-text class="platform-dialog__body">
         <v-alert
           v-if="!plans.length"
           type="warning"
@@ -76,11 +83,13 @@
         </v-alert>
       </v-card-text>
 
-      <v-card-actions>
+      <v-card-actions class="platform-dialog__actions">
         <v-spacer />
         <v-btn variant="text" :disabled="saving" @click="open = false">Cancelar</v-btn>
         <v-btn
           color="primary"
+          variant="flat"
+          prepend-icon="mdi-check"
           :loading="saving"
           :disabled="!form.planCode || saving"
           @click="submit"

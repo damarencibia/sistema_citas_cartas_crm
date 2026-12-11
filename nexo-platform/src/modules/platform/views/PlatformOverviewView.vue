@@ -98,14 +98,14 @@
 
       <v-row class="mt-2">
         <v-col cols="12" lg="7">
-          <v-card class="pa-4 h-100">
+          <v-card class="platform-card pa-5 h-100">
             <div class="text-subtitle-1 font-weight-bold mb-1">Crecimiento de tenants</div>
             <div class="text-caption text-medium-emphasis mb-4">Últimos 12 meses</div>
             <MiniBarChart :data="growthData" :height="180" />
           </v-card>
         </v-col>
         <v-col cols="12" lg="5">
-          <v-card class="pa-4 h-100">
+          <v-card class="platform-card pa-5 h-100">
             <div class="text-subtitle-1 font-weight-bold mb-1">Ingresos por mes</div>
             <div class="text-caption text-medium-emphasis mb-4">Pagos manuales registrados</div>
             <MiniBarChart
@@ -120,8 +120,8 @@
 
       <v-row class="mt-2">
         <v-col cols="12" lg="6">
-          <v-card class="h-100">
-            <div class="pa-4">
+          <v-card class="platform-card h-100 overflow-hidden">
+            <div class="pa-5">
               <div class="text-subtitle-1 font-weight-bold">Pruebas por vencer</div>
               <div class="text-caption text-medium-emphasis">
                 Próximos 7 días
@@ -148,8 +148,8 @@
         </v-col>
 
         <v-col cols="12" lg="6">
-          <v-card class="h-100">
-            <div class="pa-4">
+          <v-card class="platform-card h-100 overflow-hidden">
+            <div class="pa-5">
               <div class="text-subtitle-1 font-weight-bold">Cuentas vencidas</div>
               <div class="text-caption text-medium-emphasis">
                 Requieren registrar pago o reactivar

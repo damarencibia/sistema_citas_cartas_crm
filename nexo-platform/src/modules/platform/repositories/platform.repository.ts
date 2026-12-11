@@ -1,5 +1,6 @@
 import { supabase } from '@/shared/api/supabase.client';
 import type {
+  DeleteTenantResult,
   PlatformAuditLog,
   PlatformOverview,
   PlatformPayment,
@@ -137,5 +138,27 @@ export const platformRepository = {
     });
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Borrado total vía edge function delete-tenant: elimina los archivos
+   * de storage del tenant y luego invoca el RPC transaccional que borra
+   * cuentas Auth, filas públicas y el tenant (con confirmación escrita).
+   */
+  async deleteTenant(tenantId: string, confirmText: string): Promise<DeleteTenantResult> {
+    const { data, error } = await db.functions.invoke('delete-tenant', {
+      body: { tenant_id: tenantId, confirm_text: confirmText },
+    });
+    if (error) {
+      let message = 'No se pudo eliminar el tenant';
+      try {
+        const body = await (error as { context?: Response }).context?.clone().json();
+        if (body?.error) message = body.error as string;
+      } catch {
+        message = error.message || message;
+      }
+      throw new Error(message);
+    }
+    return data as DeleteTenantResult;
   },
 };

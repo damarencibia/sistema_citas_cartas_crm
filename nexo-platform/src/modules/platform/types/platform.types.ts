@@ -179,3 +179,13 @@ export interface UpdateTenantPayload {
   address?: string | null;
   description?: string | null;
 }
+
+export interface DeleteTenantResult {
+  success: boolean;
+  tenant_id: string;
+  slug: string;
+  name: string;
+  auth_users_deleted: number;
+  users_deleted: number;
+  storage_objects_deleted: number;
+}
