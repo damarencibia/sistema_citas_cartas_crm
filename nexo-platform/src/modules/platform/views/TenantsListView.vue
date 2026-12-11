@@ -399,7 +399,7 @@ onMounted(async () => {
 <style scoped>
 .tenant-avatar {
   flex: none;
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .tenant-name-link {
@@ -417,6 +417,6 @@ onMounted(async () => {
 .tenant-slug {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: rgb(var(--v-theme-on-surface) / 0.52);
+  color: rgba(var(--v-theme-on-surface), 0.52);
 }
 </style>

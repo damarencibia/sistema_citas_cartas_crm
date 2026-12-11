@@ -648,8 +648,8 @@ onMounted(async () => {
 <style scoped>
 .tenant-hero-avatar {
   flex: none;
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.08);
-  box-shadow: 0 8px 20px -10px rgb(var(--v-theme-primary) / 0.5);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: 0 8px 20px -10px rgba(var(--v-theme-primary), 0.5);
 }
 
 .tenant-slug-link {
@@ -672,12 +672,12 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 16px;
   padding: 9px 0;
-  border-bottom: 1px dashed rgb(var(--v-theme-on-surface) / 0.09);
+  border-bottom: 1px dashed rgba(var(--v-theme-on-surface), 0.09);
   font-size: 14px;
 }
 
 .sub-row > span:first-child {
-  color: rgb(var(--v-theme-on-surface) / 0.6);
+  color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
 .sub-row__value {
@@ -690,9 +690,9 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.09);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 16px;
-  background: rgb(var(--v-theme-on-surface) / 0.025);
+  background: rgba(var(--v-theme-on-surface), 0.025);
 }
 
 .module-row + .module-row {
@@ -707,7 +707,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   flex: none;
-  background: rgb(var(--v-theme-primary) / 0.12);
+  background: rgba(var(--v-theme-primary), 0.12);
   color: rgb(var(--v-theme-primary));
 }
 
@@ -722,9 +722,9 @@ onMounted(async () => {
 }
 
 .danger-zone {
-  border: 1px solid rgb(var(--v-theme-error) / 0.35);
+  border: 1px solid rgba(var(--v-theme-error), 0.35);
   background:
-    linear-gradient(0deg, rgb(var(--v-theme-error) / 0.05), rgb(var(--v-theme-error) / 0.05)),
+    linear-gradient(0deg, rgba(var(--v-theme-error), 0.05), rgba(var(--v-theme-error), 0.05)),
     rgb(var(--v-theme-surface));
 }
 
@@ -736,7 +736,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   flex: none;
-  background: rgb(var(--v-theme-error) / 0.12);
+  background: rgba(var(--v-theme-error), 0.12);
 }
 
 .danger-zone__text {

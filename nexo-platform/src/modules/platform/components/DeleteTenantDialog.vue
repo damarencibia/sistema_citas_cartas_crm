@@ -154,10 +154,10 @@ async function submit() {
 
 <style scoped>
 .delete-summary {
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.09);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 14px;
   padding: 6px 14px;
-  background: rgb(var(--v-theme-on-surface) / 0.025);
+  background: rgba(var(--v-theme-on-surface), 0.025);
 }
 
 .delete-summary__row {
@@ -168,7 +168,7 @@ async function submit() {
 }
 
 .delete-summary__row + .delete-summary__row {
-  border-top: 1px dashed rgb(var(--v-theme-on-surface) / 0.08);
+  border-top: 1px dashed rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .delete-summary__value {
@@ -198,7 +198,7 @@ async function submit() {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 8px;
-  background: rgb(var(--v-theme-error) / 0.1);
+  background: rgba(var(--v-theme-error), 0.1);
   color: rgb(var(--v-theme-error));
   white-space: nowrap;
 }

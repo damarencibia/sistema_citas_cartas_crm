@@ -49,12 +49,12 @@ async function logout() {
   justify-content: center;
   padding: 24px;
   background:
-    radial-gradient(720px 420px at 50% -10%, rgb(var(--v-theme-error) / 0.1), transparent 60%),
+    radial-gradient(720px 420px at 50% -10%, rgba(var(--v-theme-error), 0.1), transparent 60%),
     rgb(var(--v-theme-background));
 }
 
 .blocked-card {
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.09);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.09);
   border-radius: 26px;
   background: rgb(var(--v-theme-surface));
   box-shadow:
@@ -70,7 +70,7 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(var(--v-theme-error) / 0.12);
+  background: rgba(var(--v-theme-error), 0.12);
 }
 
 .blocked-card__title {

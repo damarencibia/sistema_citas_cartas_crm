@@ -39,7 +39,7 @@ const iconColor = computed(() =>
 
 const iconStyle = computed(() =>
   isThemeColor.value
-    ? { backgroundColor: `rgb(var(--v-theme-${props.color}) / 0.12)` }
+    ? { backgroundColor: `rgba(var(--v-theme-${props.color}), 0.12)` }
     : { backgroundColor: `color-mix(in srgb, ${props.color} 14%, transparent)` },
 );
 </script>
@@ -70,7 +70,7 @@ const iconStyle = computed(() =>
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface) / 0.55);
+  color: rgba(var(--v-theme-on-surface), 0.55);
   padding-top: 6px;
 }
 
@@ -96,6 +96,6 @@ const iconStyle = computed(() =>
 .platform-kpi__hint {
   margin-top: 4px;
   font-size: 12.5px;
-  color: rgb(var(--v-theme-on-surface) / 0.58);
+  color: rgba(var(--v-theme-on-surface), 0.58);
 }
 </style>
