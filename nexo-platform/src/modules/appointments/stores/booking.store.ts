@@ -23,6 +23,7 @@ import type {
   NoShowResolution,
   WaitlistOfferContact,
   WaitlistSlotOfferResult,
+  WaitlistSlotEventAction,
 } from '../types/booking.types';
 
 interface BookingStoreState {
@@ -310,7 +311,13 @@ export const useBookingStore = defineStore('appointments/bookings', {
 
     async cancelWaitlistEntry(id: string): Promise<void> {
       await bookingRepository.cancelWaitlistEntry(id);
-      this.waitlist = this.waitlist.filter((w) => w.id !== id);
+      const entry = this.waitlist.find((w) => w.id === id);
+      if (entry) {
+        entry.status = 'cancelled';
+        entry.notified_at = null;
+        entry.offer_token = null;
+        entry.offer_expires_at = null;
+      }
     },
 
     async markWaitlistConverted(id: string): Promise<void> {
@@ -321,7 +328,13 @@ export const useBookingStore = defineStore('appointments/bookings', {
 
     async removeWaitlistEntry(id: string): Promise<void> {
       await bookingRepository.removeWaitlistEntry(id);
-      this.waitlist = this.waitlist.filter((w) => w.id !== id);
+      const entry = this.waitlist.find((w) => w.id === id);
+      if (entry) {
+        entry.status = 'cancelled';
+        entry.notified_at = null;
+        entry.offer_token = null;
+        entry.offer_expires_at = null;
+      }
     },
 
     async getWaitlistOfferByToken(token: string) {
@@ -356,6 +369,16 @@ export const useBookingStore = defineStore('appointments/bookings', {
         this.currentBooking.no_show_at = new Date().toISOString();
       }
       return result;
+    },
+
+    /** Registra la demanda del turno para estadísticas. */
+    async recordWaitlistSlotEvent(
+      bookingId: string,
+      action: WaitlistSlotEventAction,
+      waitlistId?: string | null,
+      reason?: string | null,
+    ): Promise<string | null> {
+      return bookingRepository.recordWaitlistSlotEvent(bookingId, action, waitlistId, reason);
     },
 
     /** Ofrece a la cola el turno liberado por una cancelación. */

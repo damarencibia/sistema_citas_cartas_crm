@@ -123,6 +123,7 @@ export const routes: RouteRecordRaw[] = [
       {
         path: '/settings',
         meta: { title: 'Configuración', icon: 'mdi-cog' },
+        redirect: '/settings/business',
         children: [
           {
             path: 'business',
@@ -157,6 +158,61 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
     ],
+  },
+  {
+    path: '/platform',
+    component: () => import('@/app/layouts/platform.vue'),
+    meta: { requiresAuth: true, role: 'super_admin' },
+    children: [
+      {
+        path: '',
+        redirect: '/platform/overview',
+      },
+      {
+        path: 'overview',
+        name: 'platform-overview',
+        component: () => import('@/modules/platform/views/PlatformOverviewView.vue'),
+        meta: { title: 'Resumen de plataforma' },
+      },
+      {
+        path: 'tenants',
+        name: 'platform-tenants',
+        component: () => import('@/modules/platform/views/TenantsListView.vue'),
+        meta: { title: 'Tenants' },
+      },
+      {
+        path: 'tenants/:id',
+        name: 'platform-tenant-detail',
+        component: () => import('@/modules/platform/views/TenantDetailView.vue'),
+        meta: { title: 'Detalle de tenant' },
+      },
+    ],
+  },
+  {
+    path: '/blocked',
+    name: 'account-blocked',
+    component: () => import('@/modules/platform/views/BlockedView.vue'),
+    meta: { title: 'Cuenta vencida', requiresAuth: true, standalone: true },
+  },
+  {
+    path: '/admin/tenants',
+    redirect: '/platform/tenants',
+  },
+  {
+    path: '/admin/tenants/:id',
+    redirect: (to) => `/platform/tenants/${to.params.id}`,
+  },
+  {
+    path: '/admin/stats',
+    redirect: '/platform/overview',
+  },
+  {
+    path: '/admin/audit',
+    redirect: '/platform/overview',
+  },
+  {
+    path: '/admin/:pathMatch(.*)*',
+    redirect: '/platform/overview',
   },
   {
     path: '/auth',
@@ -245,37 +301,6 @@ export const routes: RouteRecordRaw[] = [
         name: 'my-bookings',
         component: () => import('@/modules/appointments/views/MyBookingsView.vue'),
         meta: { title: 'Mis Reservas' },
-      },
-    ],
-  },
-  {
-    path: '/admin',
-    component: () => import('@/app/layouts/admin.vue'),
-    meta: { requiresAuth: true, role: 'super_admin' },
-    children: [
-      {
-        path: 'tenants',
-        name: 'admin-tenants',
-        component: () => import('@/modules/super-admin/views/TenantsListView.vue'),
-        meta: { title: 'Tenants' },
-      },
-      {
-        path: 'tenants/:id',
-        name: 'admin-tenant-detail',
-        component: () => import('@/modules/super-admin/views/TenantDetailView.vue'),
-        meta: { title: 'Detalle Tenant' },
-      },
-      {
-        path: 'stats',
-        name: 'admin-stats',
-        component: () => import('@/modules/super-admin/views/PlatformStatsView.vue'),
-        meta: { title: 'Estadísticas' },
-      },
-      {
-        path: 'audit',
-        name: 'admin-audit',
-        component: () => import('@/modules/super-admin/views/AuditLogsView.vue'),
-        meta: { title: 'Auditoría' },
       },
     ],
   },

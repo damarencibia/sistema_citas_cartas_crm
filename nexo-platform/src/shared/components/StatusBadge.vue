@@ -30,6 +30,7 @@ const statusMap: Record<string, { label: string; color: string; icon: string }> 
   ready: { label: 'Listo', color: 'success', icon: 'mdi-check' },
   delivered: { label: 'Entregado', color: 'success', icon: 'mdi-check-all' },
   trial: { label: 'Prueba', color: 'info', icon: 'mdi-star-outline' },
+  expired: { label: 'Vencido', color: 'error', icon: 'mdi-alert-circle-outline' },
   suspended: { label: 'Suspendido', color: 'error', icon: 'mdi-block-helper' },
   // Estados de eventos y aprobaciones de reservas (antes caían en snake_case crudo)
   waitlisted: { label: 'En Espera', color: 'warning', icon: 'mdi-clock-alert' },

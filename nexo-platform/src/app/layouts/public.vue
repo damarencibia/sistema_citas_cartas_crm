@@ -1,7 +1,7 @@
 <template>
   <v-layout :class="`portal-font-${portalConfig.fontPair}`">
     <v-app-bar
-      v-if="tenantStore.tenant && !isPortalHome"
+      v-if="tenantStore.tenant && !isPortalHome && !isBlocked"
       color="transparent"
       elevation="0"
       density="comfortable"
@@ -66,7 +66,16 @@
     </v-app-bar>
 
     <v-main>
-      <router-view />
+      <div v-if="isBlocked" class="public-blocked">
+        <v-card max-width="520" class="pa-8 text-center">
+          <v-icon size="48" color="error">mdi-lock-alert</v-icon>
+          <h1 class="text-h6 font-weight-bold mt-3">Este negocio no está disponible</h1>
+          <p class="text-body-2 text-medium-emphasis mt-2">
+            La cuenta venció o está suspendida. Contactá directamente al negocio.
+          </p>
+        </v-card>
+      </div>
+      <router-view v-else />
     </v-main>
   </v-layout>
 </template>
@@ -82,6 +91,12 @@ const tenantStore = useTenantStore();
 
 /** Para ocultar la navbar global solo en la portada del negocio. */
 const isPortalHome = computed(() => route.name === 'public-business-profile');
+
+const BLOCKED_STATUSES = ['expired', 'suspended', 'cancelled'];
+/** Un tenant vencido/suspendido no muestra su portal público. */
+const isBlocked = computed(() =>
+  BLOCKED_STATUSES.includes(String(tenantStore.tenant?.status ?? '')),
+);
 
 const landingAnchors = [
   { id: 'inicio', label: 'Inicio' },
@@ -233,5 +248,13 @@ onBeforeUnmount(() => {
   .public-nav__cta-arrow {
     transition: none;
   }
+}
+
+.public-blocked {
+  min-height: 70dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
 }
 </style>

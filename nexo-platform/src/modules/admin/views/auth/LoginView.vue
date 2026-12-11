@@ -33,7 +33,7 @@ async function handleLogin(payload: { email: string; password: string }) {
     // 2) Destino por rol: super_admin al panel de plataforma,
     //    el resto al dashboard (la vista por defecto es la agenda).
     if (authStore.user?.role === 'super_admin') {
-      router.push('/admin/tenants');
+      router.push('/platform/tenants');
     } else {
       router.push('/appointments/agenda');
     }

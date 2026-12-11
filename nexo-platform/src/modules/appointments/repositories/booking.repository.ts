@@ -17,8 +17,6 @@ import type {
   AvailableSlot,
   ClientBlockCheck,
   StatusChangedBy,
-  BookingWindow,
-  CreateBookingWindowDTO,
   WaitlistEntry,
   CreateWaitlistDTO,
   RecurringPattern,
@@ -34,6 +32,7 @@ import type {
   WaitlistOfferContact,
   WaitlistOfferSummary,
   WaitlistSlotOfferResult,
+  WaitlistSlotEventAction,
 } from '../types/booking.types';
 
 const TABLE = 'bookings' as const;
@@ -697,44 +696,6 @@ export const bookingRepository = {
     return data as Booking;
   },
 
-  // --- Booking Windows ---
-
-  async getBookingWindows(tenantId: string): Promise<BookingWindow[]> {
-    const { data, error } = await supabase
-      .from('booking_windows')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .order('start_date');
-    if (error) throw error;
-    return (data ?? []) as BookingWindow[];
-  },
-
-  async createBookingWindow(tenantId: string, dto: CreateBookingWindowDTO): Promise<BookingWindow> {
-    const { data, error } = await supabase
-      .from('booking_windows')
-      .insert({
-        tenant_id: tenantId,
-        employee_id: dto.employee_id ?? null,
-        service_id: dto.service_id ?? null,
-        start_date: dto.start_date,
-        end_date: dto.end_date,
-        start_time: dto.start_time,
-        end_time: dto.end_time,
-        slot_mode: dto.slot_mode ?? 'fixed',
-        slot_interval_minutes: dto.slot_interval_minutes ?? 30,
-        is_active: true,
-      })
-      .select()
-      .single();
-    if (error) throw error;
-    return data as BookingWindow;
-  },
-
-  async deleteBookingWindow(id: string): Promise<void> {
-    const { error } = await supabase.from('booking_windows').delete().eq('id', id);
-    if (error) throw error;
-  },
-
   async hardDelete(id: string): Promise<void> {
     const { error } = await (supabase as any).from('bookings').delete().eq('id', id);
     if (error) throw error;
@@ -790,12 +751,18 @@ export const bookingRepository = {
   },
 
   async cancelWaitlistEntry(id: string): Promise<void> {
-    const { error } = await (supabase as any).from('waitlist').delete().eq('id', id);
+    // Se conserva la solicitud (soft-cancel) para estadísticas.
+    const { error } = await (supabase as any).rpc('cancel_waitlist_entry', {
+      p_waitlist_id: id,
+    });
     if (error) throw error;
   },
 
   async removeWaitlistEntry(id: string): Promise<void> {
-    const { error } = await (supabase as any).from('waitlist').delete().eq('id', id);
+    // Misma operación: la solicitud queda en historial como cancelada.
+    const { error } = await (supabase as any).rpc('cancel_waitlist_entry', {
+      p_waitlist_id: id,
+    });
     if (error) throw error;
   },
 
@@ -894,6 +861,26 @@ export const bookingRepository = {
     if (error) throw new Error(error.message || 'No pudimos actualizar el turno.');
     const row = Array.isArray(data) ? data[0] : data;
     return row as NoShowResolution;
+  },
+
+  /**
+   * Registra la demanda del turno para estadísticas (aunque no se haya
+   * podido ofrecer a la cola). La RPC calcula cuántas personas esperaban.
+   */
+  async recordWaitlistSlotEvent(
+    bookingId: string,
+    action: WaitlistSlotEventAction,
+    waitlistId?: string | null,
+    reason?: string | null,
+  ): Promise<string | null> {
+    const { data, error } = await (supabase as any).rpc('record_waitlist_slot_event', {
+      p_booking_id: bookingId,
+      p_action: action,
+      p_waitlist_id: waitlistId ?? null,
+      p_reason: reason ?? null,
+    });
+    if (error) throw new Error(error.message || 'No pudimos registrar el evento de cola.');
+    return (data as string | null) ?? null;
   },
 
   /** Ofrece el turno de una cita cancelada a la cola (primero o persona concreta). */

@@ -7,7 +7,7 @@
     <v-tooltip
       v-for="item in flatItems"
       :key="item.key"
-      location="right"
+      :location="item.group ? 'right' : 'right'"
       :offset="12"
       :open-delay="120"
       :close-delay="80"
@@ -15,7 +15,35 @@
       :text="item.title"
     >
       <template #activator="{ props: tooltipProps }">
+        <!-- Grupo expandible (p. ej. Configuración) -->
         <button
+          v-if="item.group"
+          v-bind="tooltipProps"
+          type="button"
+          class="sb-nav__item sb-nav__group"
+          :class="{ 'sb-nav__item--active': item.active, 'sb-nav__group--open': isGroupOpen(item.key) }"
+          :aria-label="item.title"
+          :aria-expanded="isGroupOpen(item.key)"
+          @click="toggleGroup(item.key)"
+        >
+          <span class="sb-nav__glyph">
+            <SidebarGlyph
+              :icon="item.icon"
+              :size="variant === 'sheet' ? 20 : 18"
+              :active="item.active"
+            />
+          </span>
+          <span class="sb-nav__label">{{ item.title }}</span>
+          <span class="sb-nav__group-arrow">
+            <v-icon size="14" color="text-faint">
+              {{ isGroupOpen(item.key) ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
+            </v-icon>
+          </span>
+        </button>
+
+        <!-- Ítem suelto (sin submódulos) -->
+        <button
+          v-else
           v-bind="tooltipProps"
           type="button"
           class="sb-nav__item"
@@ -31,15 +59,43 @@
               :active="item.active"
             />
           </span>
-          <span class="sb-nav__label" :aria-hidden="!expanded">{{ item.title }}</span>
+          <span class="sb-nav__label">{{ item.title }}</span>
         </button>
+
+        <!-- Submódulos del grupo abierto -->
+        <transition name="sb-nav-sub">
+          <div
+            v-if="item.group && isGroupOpen(item.key)"
+            class="sb-nav__sub"
+          >
+            <button
+              v-for="sub in item.subs"
+              :key="sub.to"
+              type="button"
+              class="sb-nav__item sb-nav__sub__item"
+              :class="{ 'sb-nav__item--active': isSubActive(sub) }"
+              :aria-label="sub.title"
+              :aria-current="isSubActive(sub) ? 'page' : undefined"
+              @click="emit('navigate', sub.to)"
+            >
+              <span class="sb-nav__glyph sb-nav__sub__glyph">
+                <SidebarGlyph
+                  :icon="sub.icon"
+                  :size="variant === 'sheet' ? 18 : 16"
+                  :active="isSubActive(sub)"
+                />
+              </span>
+              <span class="sb-nav__label sb-nav__sub__label">{{ sub.title }}</span>
+            </button>
+          </div>
+        </transition>
       </template>
     </v-tooltip>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import SidebarGlyph from './SidebarGlyph.vue';
 import type { SidebarModule, SidebarOption } from '@/shared/composables/useSidebarModules';
 
@@ -49,6 +105,9 @@ interface FlatNavItem {
   icon: string;
   to: string;
   active: boolean;
+  /** Cuando tiene subs, es un grupo (p. ej. Configuración). */
+  group?: boolean;
+  subs?: SidebarOption[];
 }
 
 const props = withDefaults(
@@ -66,31 +125,51 @@ const emit = defineEmits<{
   navigate: [to: string];
 }>();
 
+/** Claves de grupos abiertos (acordeón). */
+const openGroups = ref<Set<string>>(new Set());
+
+function isGroupOpen(key: string): boolean {
+  return openGroups.value.has(key);
+}
+
+function toggleGroup(key: string) {
+  if (openGroups.value.has(key)) {
+    openGroups.value.delete(key);
+  } else {
+    openGroups.value.add(key);
+  }
+}
+
+function isSubActive(sub: SidebarOption): boolean {
+  return props.isActiveOption(sub);
+}
+
 /**
- * Lista única: los módulos con subopciones se aplanan al mismo nivel que el resto,
- * conservando el orden lógico definido en `useSidebarModules`.
+ * Plana los módulos. Los módulos con opciones se convierten en un grupo
+ * expandible cuya clave es la clave del módulo; sus submódulos se muestran
+ * solo cuando el grupo está abierto.
  */
 const flatItems = computed<FlatNavItem[]>(() =>
-  props.modules.flatMap((module) => {
+  props.modules.map((module) => {
     if (!module.options.length) {
-      return [
-        {
-          key: module.key,
-          title: module.title,
-          icon: module.icon,
-          to: module.to,
-          active: module.key === props.activeModuleKey,
-        },
-      ];
+      return {
+        key: module.key,
+        title: module.title,
+        icon: module.icon,
+        to: module.to,
+        active: module.key === props.activeModuleKey,
+      };
     }
 
-    return module.options.map((option) => ({
-      key: `${module.key}:${option.title}`,
-      title: option.title,
-      icon: option.icon,
-      to: option.to,
-      active: props.isActiveOption(option),
-    }));
+    return {
+      key: module.key,
+      title: module.title,
+      icon: module.icon,
+      to: module.to,
+      active: module.options.some((o) => props.isActiveOption(o)),
+      group: true,
+      subs: module.options,
+    };
   }),
 );
 </script>
@@ -159,6 +238,7 @@ const flatItems = computed<FlatNavItem[]>(() =>
 .sb-nav__item:focus-visible {
   outline: 2px solid var(--sb-nav-focus, rgb(var(--v-theme-on-surface), 0.7));
   outline-offset: 2px;
+  border-radius: 8px;
 }
 
 .sb-nav__glyph {
@@ -193,8 +273,58 @@ const flatItems = computed<FlatNavItem[]>(() =>
     transform 0.12s ease 60ms;
 }
 
-/* Rail cerrado: el contenido sigue montado, pero se retrae sin soltar los iconos.
-   El icono va centrado en el botón (mismo centro que marca y demás botones). */
+/* Grupo: padre con flecha */
+.sb-nav__group {
+  gap: 9px;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+}
+
+.sb-nav__group-arrow {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.sb-nav__group--open .sb-nav__group-arrow {
+  transform: rotate(90deg);
+}
+
+/* Submódulos: indentados bajo el grupo */
+.sb-nav__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 8px;
+  border-left: 2px solid transparent;
+}
+
+.sb-nav__sub__item {
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 34px 14px;
+  font-weight: 600;
+  font-size: 11.5px;
+  opacity: 0.95;
+}
+
+.sb-nav__sub__glyph {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  font-size: 16px;
+}
+
+.sb-nav__sub__label {
+  max-width: 190px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Rail cerrado: se centra el icono, se oculta texto. */
 .sb-nav--rail:not(.sb-nav--expanded) .sb-nav__item {
   gap: 0;
   min-height: 34px;
@@ -211,6 +341,11 @@ const flatItems = computed<FlatNavItem[]>(() =>
     max-width 0.14s ease,
     opacity 0.08s ease,
     transform 0.08s ease;
+}
+
+/* En rail cerrado, los submódulos se ocultan (no tiene sentido mostrar lista). */
+.sb-nav--rail:not(.sb-nav--expanded) .sb-nav__sub {
+  display: none;
 }
 
 .sb-nav--sheet .sb-nav__item {
@@ -232,8 +367,19 @@ const flatItems = computed<FlatNavItem[]>(() =>
 @media (prefers-reduced-motion: reduce) {
   .sb-nav__item,
   .sb-nav__item::before,
-  .sb-nav__label {
+  .sb-nav__label,
+  .sb-nav__group-arrow {
     transition: none;
   }
+}
+
+.sb-nav-sub-enter-from,
+.sb-nav-sub-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.sb-nav-sub-enter-active,
+.sb-nav-sub-leave-active {
+  transition: all 0.2s ease;
 }
 </style>

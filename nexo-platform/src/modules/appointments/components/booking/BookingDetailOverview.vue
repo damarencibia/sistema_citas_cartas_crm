@@ -57,6 +57,8 @@
           :tenant-slug="tenantSlug"
           :queue-count="queueCount"
           :can-manage="canUpdate"
+          :can-offer-waitlist="canOfferWaitlist"
+          :min-lead-minutes="waitlistMinLeadMinutes"
           @offer-slot="emit('offerSlot')"
           @assign-first="emit('assignFirst')"
           @cancel-offer="emit('cancelOffer', $event)"
@@ -178,7 +180,36 @@
           </button>
         </div>
 
-        <div v-if="cancelOpen" ref="cancelPanelEl">
+        <div v-if="showAttendanceActions" class="bdo__danger bdo__danger--close">
+          <div class="bdo__danger-copy">
+            <span class="bdo__kicker">Cierre de cita</span>
+            <p>
+              Ya no hay margen para ofrecer este turno a la cola
+              <template v-if="marginLabel"> (mínimo {{ marginLabel }} antes del inicio)</template>.
+              Registra si el cliente asistió o no.
+            </p>
+          </div>
+          <div class="bdo__attendance-actions">
+            <button
+              type="button"
+              class="bdo__danger-btn bdo__danger-btn--success"
+              @click="emit('markAttended')"
+            >
+              <v-icon size="16" aria-hidden="true">mdi-account-check-outline</v-icon>
+              Asistió
+            </button>
+            <button
+              type="button"
+              class="bdo__danger-btn bdo__danger-btn--ghost"
+              @click="emit('markNoShow')"
+            >
+              <v-icon size="16" aria-hidden="true">mdi-account-cancel-outline</v-icon>
+              No asistió
+            </button>
+          </div>
+        </div>
+
+        <div v-if="cancelOpen && canCancel" ref="cancelPanelEl">
           <BookingCancelPanel
             :booking="booking"
             :waitlist-entries="waitlistEntries"
@@ -222,10 +253,16 @@ const props = defineProps<{
   tenantSlug?: string;
   queueCount?: number;
   waitlistEntries?: WaitlistEntry[];
+  /** El margen configurado permite ofrecer este turno a la cola. */
+  canOfferWaitlist?: boolean;
+  /** Margen mínimo configurado (minutos), para el texto explicativo. */
+  waitlistMinLeadMinutes?: number | null;
 }>();
 
 const emit = defineEmits<{
   cancelTurn: [data: CancelTurnPayload];
+  markAttended: [];
+  markNoShow: [];
   offerSlot: [];
   assignFirst: [];
   cancelOffer: [entry: WaitlistEntry];
@@ -258,8 +295,34 @@ const canCancel = computed(
   () =>
     !!props.showActions &&
     canUpdate.value &&
+    props.canOfferWaitlist !== false &&
     ['confirmed', 'in_progress', 'completed'].includes(props.booking.status),
 );
+
+/**
+ * Cuando ya no hay margen para activar la cola, la ficha solo permite
+ * registrar asistencia / no asistencia.
+ */
+const showAttendanceActions = computed(
+  () =>
+    !!props.showActions &&
+    canUpdate.value &&
+    props.canOfferWaitlist === false &&
+    ['confirmed', 'in_progress'].includes(props.booking.status),
+);
+
+const marginLabel = computed(() => {
+  const total = Math.max(0, Math.round(Number(props.waitlistMinLeadMinutes) || 0));
+  if (total <= 0) return '';
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const minutes = total % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} ${days === 1 ? 'día' : 'días'}`);
+  if (hours) parts.push(`${hours} h`);
+  if (minutes) parts.push(`${minutes} min`);
+  return parts.join(' ');
+});
 
 const dateLine = computed(() => {
   if (!props.booking.date) return '';
@@ -589,6 +652,7 @@ function onCancelConfirm(data: CancelTurnPayload) {
   flex-direction: column;
   gap: 26px;
   min-width: 0;
+  padding-right: 32px;
 }
 
 .bdo__aside {
@@ -785,9 +849,50 @@ button.bdo__contact {
   outline-offset: 2px;
 }
 
+.bdo__danger--close {
+  border-top-color: var(--bdo-line);
+}
+
+.bdo__attendance-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bdo__danger-btn--ghost {
+  border-color: rgb(var(--v-theme-on-surface), 0.2);
+  color: rgb(var(--v-theme-on-surface), 0.75);
+}
+
+.bdo__danger-btn--success {
+  border-color: rgb(var(--v-theme-success), 0.3);
+  color: rgb(var(--v-theme-success));
+}
+
+.bdo__danger-btn--success:active {
+  background: rgb(var(--v-theme-success), 0.08);
+}
+
+.bdo__danger-btn--success:focus-visible {
+  outline-color: rgb(var(--v-theme-success), 0.7);
+}
+
+.bdo__danger-btn--ghost:active {
+  background: rgb(var(--v-theme-on-surface), 0.06);
+}
+
+.bdo__danger-btn--ghost:focus-visible {
+  outline-color: rgb(var(--v-theme-on-surface), 0.7);
+}
+
 @media (max-width: 1024px) {
   .bdo__layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bdo__main {
+    padding-right: 0;
   }
 
   .bdo__aside {
@@ -824,6 +929,16 @@ button.bdo__contact {
   }
 }
 
+
+@media (max-width: 620px) {
+  .bdo__attendance-actions {
+    flex-direction: row;
+  }
+
+  .bdo__attendance-actions .bdo__danger-btn {
+    flex: 1 1 0;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .bdo__contact {

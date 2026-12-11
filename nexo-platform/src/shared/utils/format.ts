@@ -34,6 +34,15 @@ export function formatCurrencyTotals(totals: Partial<Record<string, number>>): s
   return entries.map(([currency, cents]) => formatCurrency(cents ?? 0, currency)).join(' · ');
 }
 
+/** Monto ya expresado en unidades (no centavos), p. ej. planes en USD. */
+export function formatUsd(amount: number | string): string {
+  const value = typeof amount === 'string' ? Number(amount) : amount;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 export function formatPhone(phone: string): string {
   const cleaned = phone.replace(/\D/g, '');
   if (cleaned.length === 10) {

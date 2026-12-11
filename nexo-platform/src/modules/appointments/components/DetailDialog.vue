@@ -13,9 +13,10 @@
         'detail-dialog__shell--stretch': stretch,
         'detail-dialog__shell--inline': inline,
       }"
+      :style="shellHeightStyle"
     >
       <!-- Header editorial: micro-título + meta -->
-      <header class="detail-dialog__head">
+      <header v-if="!hideHeader" class="detail-dialog__head">
         <div class="detail-dialog__headings">
           <h2 class="detail-dialog__title">{{ title }}</h2>
           <p v-if="meta" class="detail-dialog__meta">{{ meta }}</p>
@@ -49,11 +50,19 @@ import { VDialog } from 'vuetify/components';
 
 const props = defineProps<{
   visible: boolean;
-  title: string;
+  title?: string;
   meta?: string;
   /** Estado cerrado: la fila se baña en success semitransparente (eco de la columna sellada) */
   sealed?: boolean;
   width?: number | string;
+  /**
+   * Altura fija del shell (solo en escritorio, no en fullscreen). Permite que la
+   * cadena `height: 100%` del slot resuelva y mantiene el scroll interno.
+   * El `max-height` del CSS sigue recortándola en viewports bajos.
+   */
+  height?: number | string;
+  /** Oculta el header editorial (título + meta). El cierre queda a cargo del contenido. */
+  hideHeader?: boolean;
   /**
    * Fuerza pantalla completa también en escritorio. En móvil el shell ya es fullscreen
    * por defecto; este flag se reserva para flujos que necesitan todo el viewport.
@@ -79,6 +88,12 @@ const emit = defineEmits<{
 
 const { smAndDown } = useDisplay();
 const fullscreen = computed(() => props.forceFullscreen || smAndDown.value);
+
+/** Altura fija solo fuera de fullscreen; en móvil/fullscreen manda el CSS. */
+const shellHeightStyle = computed(() => {
+  if (fullscreen.value || props.inline || !props.height) return undefined;
+  return { height: typeof props.height === 'number' ? `${props.height}px` : props.height };
+});
 
 const dialogProps = computed(() => ({
   modelValue: props.visible,

@@ -56,7 +56,7 @@
           la cola.
         </p>
 
-        <div v-if="link" class="woc__link">
+        <div v-if="formatLink" class="woc__link">
           <span class="woc__link-url">{{ formatLink }}</span>
           <div class="woc__link-actions">
             <v-btn
@@ -84,7 +84,7 @@
               size="small"
               variant="text"
               :prepend-icon=" 'mdi-open-in-new' "
-              :href="link"
+              :href="formatLink"
               target="_blank"
               rel="noopener"
             >
@@ -108,6 +108,10 @@
           </template>
           <template v-else>No hay nadie en la cola para este turno.</template>
         </p>
+        <p v-if="offerBlocked" class="woc__copy woc__copy--blocked">
+          Ya no hay margen para ofrecer este turno a la cola
+          <template v-if="marginLabel"> (mínimo {{ marginLabel }} antes del inicio)</template>.
+        </p>
       </template>
     </div>
 
@@ -123,6 +127,7 @@
           variant="tonal"
           color="info"
           :prepend-icon=" 'mdi-skip-next-outline' "
+          :disabled="offerBlocked"
           @click="emit('rotateOffer', offer)"
         >
           Pasar al siguiente
@@ -140,7 +145,7 @@
 
       <template v-else>
         <v-btn
-          v-if="queueTotal > 0"
+          v-if="queueTotal > 0 && !offerBlocked"
           size="small"
           variant="flat"
           color="primary"
@@ -150,7 +155,7 @@
           Enviar link al primero
         </v-btn>
         <v-btn
-          v-if="queueTotal > 0"
+          v-if="queueTotal > 0 && !offerBlocked"
           size="small"
           variant="tonal"
           color="info"
@@ -197,6 +202,10 @@ const props = defineProps<{
   tenantSlug?: string;
   queueCount?: number;
   canManage?: boolean;
+  /** El margen configurado permite ofrecer este turno a la cola. */
+  canOfferWaitlist?: boolean;
+  /** Margen mínimo configurado (minutos), para el texto explicativo. */
+  minLeadMinutes?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -212,6 +221,23 @@ const notification = useNotification();
 
 const isCancelled = computed(() => props.booking.status === 'cancelled');
 
+const queueTotal = computed(() => props.queueCount ?? 0);
+
+const offerBlocked = computed(() => props.canOfferWaitlist === false);
+
+const marginLabel = computed(() => {
+  const total = Math.max(0, Math.round(Number(props.minLeadMinutes) || 0));
+  if (total <= 0) return '';
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const minutes = total % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} ${days === 1 ? 'día' : 'días'}`);
+  if (hours) parts.push(`${hours} h`);
+  if (minutes) parts.push(`${minutes} min`);
+  return parts.join(' ');
+});
+
 // --- Time remaining (30-min window from offer creation) ---
 const offerCreatedAt = computed(() => {
   if (!props.offer?.offer_expires_at) return null;
@@ -221,7 +247,7 @@ const offerCreatedAt = computed(() => {
 });
 
 const timeRemainingMinutes = computed(() => {
-  if (!offerCreatedAt.value) return null;
+  if (!offerCreatedAt.value) return 0;
   const now = new Date();
   const diff = offerCreatedAt.value.getTime() - now.getTime();
   const minutes = Math.max(0, Math.round(diff / 60000));
@@ -276,7 +302,7 @@ async function copyLink() {
 }
 
 // Watch timer tick
-watch(timeRemainingMinutes, (newVal) => {
+watch(timeRemainingMinutes, () => {
   // Could trigger a notification at certain thresholds if needed
   // For now, just updates the UI reactively
 });

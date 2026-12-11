@@ -1,449 +1,306 @@
 <template>
-  <div>
-    <PageHeader title="Configuración de Citas" subtitle="Políticas de reservas, auto-inicio y clientes bloqueados">
+  <div class="appointments-settings">
+    <PageHeader title="Cola de espera" subtitle="Tiempo mínimo de antelación para ofrecer un turno liberado">
       <template #actions>
-        <v-btn color="primary" :loading="saving" @click="save">
+        <v-btn
+          color="primary"
+          :loading="saving"
+          :disabled="!hasChanges"
+          @click="save"
+        >
           <v-icon start>mdi-content-save</v-icon>
           Guardar Cambios
         </v-btn>
       </template>
     </PageHeader>
 
-    <v-row>
-      <v-col cols="12" md="6">
-        <v-card class="pa-6">
-          <FormSection title="Inicio Automático">
-            <v-switch
-              v-model="form.auto_start"
-              label="Activar inicio automático de citas"
-              hint="Las citas confirmadas pasarán a 'en curso' automáticamente al iniciar la hora"
-              persistent-hint
-              color="primary"
-            />
-            <v-alert
-              v-if="form.auto_start"
-              type="info"
-              variant="tonal"
-              class="mt-4"
-              density="compact"
-            >
-              Un job periódico revisará las citas confirmadas y las cambiará a "en curso" cuando
-              llegue la hora (con tolerancia configurable).
-            </v-alert>
-          </FormSection>
-        </v-card>
-      </v-col>
-
-      <v-col cols="12" md="6">
-        <v-card class="pa-6">
-          <FormSection title="Política de No-Show">
-            <v-text-field
-              v-model.number="form.no_show_policy.grace_period_minutes"
-              label="Tolerancia (minutos)"
-              type="number"
-              min="0"
-              max="120"
-              hint="Minutos después del inicio en que se marca como no-show"
-              persistent-hint
-            />
-            <v-text-field
-              v-model.number="form.no_show_policy.max_no_shows"
-              label="Máximo no-shows para bloquear"
-              type="number"
-              min="1"
-              max="20"
-              hint="Número de no-shows antes de bloquear al cliente"
-              persistent-hint
-              class="mt-4"
-            />
-            <v-text-field
-              v-model.number="form.no_show_policy.block_duration_days"
-              label="Duración del bloqueo (días)"
-              type="number"
-              min="1"
-              max="365"
-              hint="Días que el cliente queda bloqueado tras exceder el límite"
-              persistent-hint
-              class="mt-4"
-            />
-          </FormSection>
-        </v-card>
-      </v-col>
-    </v-row>
-
-    <v-card class="pa-6 mt-4">
-      <FormSection title="Política de Cancelación">
-        <v-row>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="form.cancellation_policy_hours"
-              label="Horas mínimas de anticipación"
-              type="number"
-              min="0"
-              max="168"
-              hint="Horas antes de la cita para poder cancelar sin penalización"
-              persistent-hint
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-switch
-              v-model="form.require_reason_cancel"
-              label="Requerir motivo al cancelar"
-              color="primary"
-              hide-details
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-switch
-              v-model="form.allow_reschedule"
-              label="Permitir reprogramar"
-              color="primary"
-              hide-details
-            />
-          </v-col>
-        </v-row>
-      </FormSection>
-    </v-card>
-
-    <!-- Booking Windows Section -->
-    <v-card class="pa-6 mt-4">
-      <div class="d-flex align-center ga-3 mb-4">
-        <v-icon color="primary" size="small">mdi-calendar-range</v-icon>
+    <v-card class="pa-6 mt-4 rounded-lg">
+      <div class="d-flex align-center justify-space-between mb-5">
         <div>
-          <div class="text-subtitle-1 font-weight-medium">Ventanas de Disponibilidad</div>
+          <div class="text-subtitle-1 font-weight-medium">Margen mínimo de antelación</div>
           <div class="text-caption text-medium-emphasis">
-            Configura disponibilidad por rango de fechas específico. Prioridad sobre horarios recurrentes.
+            Tiempo mínimo antes del inicio de la cita para poder ofrecer el turno liberado a la
+            cola de espera. Si se cancela con menos margen, solo se podrá registrar asistencia /
+            no asistencia.
           </div>
         </div>
-        <v-spacer />
-        <v-btn
-          color="primary"
+        <v-chip
+          :color="currentTotalMinutes >= 60 ? 'success' : 'warning'"
           variant="tonal"
           size="small"
-          prepend-icon="mdi-plus"
-          @click="openCreateWindow"
         >
-          Agregar ventana
-        </v-btn>
-      </div>
-
-      <v-alert
-        v-if="bookingWindows.length === 0"
-        type="info"
-        variant="tonal"
-        density="compact"
-      >
-        No hay ventanas de disponibilidad configuradas. Los empleados usan sus horarios recurrentes por defecto.
-      </v-alert>
-
-      <div v-else>
-        <v-chip
-          v-for="bw in bookingWindows"
-          :key="bw.id"
-          class="ma-1"
-          :color="bw.is_active ? 'primary' : 'grey'"
-          variant="tonal"
-          closable
-          @click:close="deleteWindow(bw)"
-        >
-          <v-icon start size="small">mdi-calendar-range</v-icon>
-          {{ bw.start_date }} → {{ bw.end_date }}, {{ bw.start_time?.slice(0, 5) }}-{{ bw.end_time?.slice(0, 5) }}
-          <span class="text-caption ml-1">({{ bw.slot_mode === 'fixed' ? `fixed ${bw.slot_interval_minutes}m` : 'flex' }})</span>
+          <v-icon start size="16" color="white">
+            {{ currentTotalMinutes >= 60 ? 'mdi-check-circle' : 'mdi-clock-alert-outline' }}
+          </v-icon>
+          {{ currentLabel }} antes del inicio
         </v-chip>
       </div>
-    </v-card>
 
-    <BookingWindowsDialog
-      :visible="showWindowDialog"
-      :window="editingWindow"
-      @close="closeWindowDialog"
-      @save="onWindowSave"
-    />
-
-
-    <!-- Resources Section -->
-    <v-card class="pa-6 mt-4">
-      <div class="d-flex align-center ga-3 mb-4">
-        <v-icon color="primary" size="small">mdi-office-building</v-icon>
-        <div>
-          <div class="text-subtitle-1 font-weight-medium">Recursos</div>
-          <div class="text-caption text-medium-emphasis">
-            Habitaciones, equipos y vehículos disponibles para las reservas.
+      <!-- Inputs días / horas / minutos -->
+      <v-row dense align="center">
+        <v-col cols="12" sm="4" class="mb-4">
+          <v-text-field
+            v-model.number="waitlistLead.days"
+            label="Días"
+            type="number"
+            min="0"
+            max="30"
+            hide-details
+            prefix="Días"
+          />
+        </v-col>
+        <v-col cols="12" sm="4" class="mb-4">
+          <v-text-field
+            v-model.number="waitlistLead.hours"
+            label="Horas"
+            type="number"
+            min="0"
+            max="23"
+            hide-details
+            prefix="Horas"
+          />
+        </v-col>
+        <v-col cols="12" sm="4" class="mb-4">
+          <v-text-field
+            v-model.number="waitlistLead.minutes"
+            label="Minutos"
+            type="number"
+            min="0"
+            max="59"
+            hide-details
+            prefix="Minutos"
+          />
+        </v-col>
+        <v-col cols="12" sm="4" class="mb-4 d-flex flex-column justify-end">
+          <div class="text-body-2 font-weight-semibold">
+            Total: {{ currentLabel }}
           </div>
-        </div>
-        <v-spacer />
-        <v-btn
-          color="primary"
-          variant="tonal"
+          <div class="text-caption text-medium-emphasis">
+            Mínimo permitido: 15 minutos
+          </div>
+        </v-col>
+      </v-row>
+
+      <!-- Presets -->
+      <div class="mb-5">
+        <span class="text-caption text-medium-emphasis mr-3">Márgenes rápidos</span>
+        <v-chip
+          v-for="preset in waitlistPresets"
+          :key="preset.minutes"
           size="small"
-          prepend-icon="mdi-plus"
-          @click="openResourceForm()"
+          variant="tonal"
+          :color="currentTotalMinutes === preset.minutes ? 'primary' : undefined"
+          :disabled="currentTotalMinutes === preset.minutes"
+          @click="applyWaitlistPreset(preset.minutes)"
         >
-          Agregar recurso
-        </v-btn>
+          {{ preset.label }}
+        </v-chip>
       </div>
 
+      <!-- Validación -->
       <v-alert
-        v-if="resources.length === 0"
-        type="info"
+        v-if="validationError"
+        type="error"
         variant="tonal"
         density="compact"
+        class="mb-4"
       >
-        No hay recursos configurados. Los recursos se asignan a servicios para controlar disponibilidad.
+        {{ validationError }}
       </v-alert>
 
-      <v-list v-else density="compact" lines="two">
-        <v-list-item
-          v-for="resource in resources"
-          :key="resource.id"
-          :title="resource.name"
-          :subtitle="`${resource.type} — Cap: ${resource.capacity}`"
-        >
-          <template #append>
-            <v-btn
-              icon="mdi-pencil"
-              size="x-small"
-              variant="text"
-              @click="openResourceForm(resource)"
-            />
-            <v-btn
-              icon="mdi-delete"
-              size="x-small"
-              variant="text"
-              color="error"
-              @click="deleteResource(resource)"
-            />
-          </template>
-        </v-list-item>
-      </v-list>
-    </v-card>
+      <v-alert
+        v-else-if="currentTotalMinutes < 30"
+        type="warning"
+        variant="tonal"
+        density="compact"
+        class="mb-4"
+      >
+        Con menos de 30 minutos, el cliente podría no tener tiempo suficiente para confirmar el
+        link de la cola.
+      </v-alert>
 
-    <v-dialog v-model="showResourceDialog" max-width="400" persistent>
-      <v-card>
-        <v-card-title class="text-h6">{{ editingResource ? 'Editar' : 'Nuevo' }} Recurso</v-card-title>
-        <v-card-text>
-          <v-text-field
-            v-model="resourceForm.name"
-            label="Nombre *"
-            :rules="[v => !!v || 'Requerido']"
-            class="mb-2"
-          />
-          <v-select
-            v-model="resourceForm.type"
-            :items="resourceTypes"
-            label="Tipo *"
-            class="mb-2"
-          />
-          <v-text-field
-            v-model.number="resourceForm.capacity"
-            label="Capacidad"
-            type="number"
-            min="1"
-            class="mb-2"
-          />
-          <v-textarea v-model="resourceForm.description" label="Descripción" rows="2" />
-        </v-card-text>
-        <v-card-actions class="pa-4 pt-0">
-          <v-spacer />
-          <v-btn variant="text" @click="showResourceDialog = false">Cancelar</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="savingResource"
-            @click="saveResource"
-          >
-            Guardar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <!-- Vista previa / ejemplo -->
+      <div class="settings-home__preview">
+        <div class="d-flex align-center justify-space-between mb-2">
+          <div class="text-caption text-medium-emphasis">Ejemplo de aplicación</div>
+          <span class="text-body-1 font-weight-semibold">Cita a las 13:00</span>
+        </div>
+        <div class="timeline">
+          <div class="timeline__item">
+            <span class="timeline__label">12:00 o antes</span>
+            <span class="timeline__status text-success font-weight-semibold">✓ Se ofrece a la cola</span>
+          </div>
+          <div class="timeline__item">
+            <span class="timeline__label">12:01 a 12:59</span>
+            <span class="timeline__status text-warning font-weight-semibold">⚠ Se bloquea la oferta</span>
+          </div>
+          <div class="timeline__item">
+            <span class="timeline__label">13:00 en adelante</span>
+            <span class="timeline__status text-secondary font-weight-semibold">Solo asistencia / no asistencia</span>
+          </div>
+        </div>
+      </div>
+    </v-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useTenantStore } from '@/shared/stores/tenant.store';
-import { bookingRepository } from '@/modules/appointments/repositories/booking.repository';
-import { useResourceStore } from '@/modules/appointments/stores/resource.store';
 import { useAuthStore } from '@/shared/stores/auth.store';
-import PageHeader from '@/shared/components/PageHeader.vue';
-import FormSection from '@/shared/components/FormSection.vue';
-import BookingWindowsDialog from '@/modules/appointments/components/BookingWindowsDialog.vue';
 import { useNotification } from '@/shared/composables/useNotification';
-import type { BookingWindow } from '@/modules/appointments/types/booking.types';
-import type { Resource } from '@/modules/appointments/types/resource.types';
+import PageHeader from '@/shared/components/PageHeader.vue';
 
 const tenantStore = useTenantStore();
 const authStore = useAuthStore();
-const resourceStore = useResourceStore();
 const notification = useNotification();
+
 const saving = ref(false);
 
-const form = reactive({
-  auto_start: false,
-  no_show_policy: {
-    grace_period_minutes: 15,
-    max_no_shows: 2,
-    block_duration_days: 30,
-  },
-  cancellation_policy_hours: 24,
-  require_reason_cancel: false,
-  allow_reschedule: true,
-});
+const DEFAULT_WAITLIST_LEAD = 60;
+const MIN_WAITLIST_LEAD = 15;
 
-// --- Booking Windows ---
-const bookingWindows = ref<BookingWindow[]>([]);
-const showWindowDialog = ref(false);
-const editingWindow = ref<BookingWindow | null>(null);
+const waitlistLead = reactive({ days: 0, hours: 1, minutes: 0 });
 
-async function loadBookingWindows() {
-  const tenantId = authStore.user?.tenant_id;
-  if (!tenantId) return;
-  bookingWindows.value = await bookingRepository.getBookingWindows(tenantId);
-}
-
-function openCreateWindow() {
-  editingWindow.value = null;
-  showWindowDialog.value = true;
-}
-
-function closeWindowDialog() {
-  showWindowDialog.value = false;
-  editingWindow.value = null;
-}
-
-async function onWindowSave(data: any) {
-  const tenantId = authStore.user?.tenant_id;
-  if (!tenantId) return;
-  try {
-    if (data.id) {
-      await bookingRepository.deleteBookingWindow(data.id);
-    }
-    await bookingRepository.createBookingWindow(tenantId, data);
-    await loadBookingWindows();
-    showWindowDialog.value = false;
-    notification.success('Ventana guardada correctamente');
-  } catch {
-    notification.error('Error al guardar la ventana');
-  }
-}
-
-async function deleteWindow(bw: BookingWindow) {
-  try {
-    await bookingRepository.deleteBookingWindow(bw.id);
-    await loadBookingWindows();
-    notification.success('Ventana eliminada');
-  } catch {
-    notification.error('Error al eliminar la ventana');
-  }
-}
-
-// --- Resources ---
-const resources = ref<Resource[]>([]);
-const showResourceDialog = ref(false);
-const editingResource = ref<Resource | null>(null);
-const savingResource = ref(false);
-const resourceTypes = [
-  { value: 'room', text: 'Habitación/Sala' },
-  { value: 'equipment', text: 'Equipo' },
-  { value: 'vehicle', text: 'Vehículo' },
-  { value: 'other', text: 'Otro' },
+const waitlistPresets = [
+  { label: '30 min', minutes: 30 },
+  { label: '1 h', minutes: 60 },
+  { label: '2 h', minutes: 120 },
+  { label: '6 h', minutes: 360 },
+  { label: '1 día', minutes: 1440 },
+  { label: '2 días', minutes: 2880 },
 ];
-const resourceForm = reactive({
-  name: '',
-  type: 'room' as Resource['type'],
-  capacity: 1,
-  description: '',
+
+const currentTotalMinutes = computed(() => {
+  const days = Number(waitlistLead.days) || 0;
+  const hours = Number(waitlistLead.hours) || 0;
+  const minutes = Number(waitlistLead.minutes) || 0;
+  return days * 1440 + hours * 60 + minutes;
 });
 
-async function loadResources() {
-  await resourceStore.fetchResources();
-  resources.value = resourceStore.resources;
-}
+const currentLabel = computed(() => {
+  const total = currentTotalMinutes.value;
+  if (total <= 0) return 'sin margen';
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const mins = total % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} ${days === 1 ? 'día' : 'días'}`);
+  if (hours) parts.push(`${hours} h`);
+  if (mins) parts.push(`${mins} min`);
+  return parts.join(' ');
+});
 
-function openResourceForm(resource?: Resource) {
-  editingResource.value = resource ?? null;
-  if (resource) {
-    resourceForm.name = resource.name;
-    resourceForm.type = resource.type;
-    resourceForm.capacity = resource.capacity;
-    resourceForm.description = resource.description ?? '';
-  } else {
-    resourceForm.name = '';
-    resourceForm.type = 'room';
-    resourceForm.capacity = 1;
-    resourceForm.description = '';
+const validationError = computed(() => {
+  const total = currentTotalMinutes.value;
+  if (total > 0 && total < MIN_WAITLIST_LEAD) {
+    return `El margen mínimo es ${MIN_WAITLIST_LEAD} minutos.`;
   }
-  showResourceDialog.value = true;
+  return '';
+});
+
+function setWaitlistLead(totalMinutes: number) {
+  const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  waitlistLead.days = Math.floor(safe / 1440);
+  waitlistLead.hours = Math.floor((safe % 1440) / 60);
+  waitlistLead.minutes = safe % 60;
 }
 
-async function saveResource() {
-  if (!resourceForm.name) return;
-  savingResource.value = true;
-  try {
-    if (editingResource.value) {
-      await resourceStore.updateResource(editingResource.value.id, { ...resourceForm });
-    } else {
-      await resourceStore.createResource({ ...resourceForm, is_active: true });
-    }
-    await loadResources();
-    showResourceDialog.value = false;
-    notification.success(editingResource.value ? 'Recurso actualizado' : 'Recurso creado');
-  } catch {
-    notification.error('Error al guardar recurso');
-  } finally {
-    savingResource.value = false;
-  }
+function applyWaitlistPreset(totalMinutes: number) {
+  setWaitlistLead(totalMinutes);
 }
 
-async function deleteResource(resource: Resource) {
-  try {
-    await resourceStore.removeResource(resource.id);
-    await loadResources();
-    notification.success('Recurso eliminado');
-  } catch {
-    notification.error('Error al eliminar recurso');
-  }
-}
-
-// --- Lifecycle ---
-onMounted(async () => {
+const hasChanges = computed(() => {
   const config = (tenantStore.tenant as any)?.config?.appointments;
-  if (config) {
-    form.auto_start = config.auto_start ?? false;
-    if (config.no_show_policy) {
-      form.no_show_policy.grace_period_minutes = config.no_show_policy.grace_period_minutes ?? 15;
-      form.no_show_policy.max_no_shows = config.no_show_policy.max_no_shows ?? 2;
-      form.no_show_policy.block_duration_days = config.no_show_policy.block_duration_days ?? 30;
-    }
-    form.cancellation_policy_hours = config.cancellation_policy_hours ?? 24;
-    form.require_reason_cancel = config.require_reason_cancel ?? false;
-    form.allow_reschedule = config.allow_reschedule ?? true;
-  }
-  await loadBookingWindows();
-  await loadResources();
+  const lead = config?.waitlist_policy?.min_lead_minutes;
+  const current = typeof lead === 'number' ? lead : DEFAULT_WAITLIST_LEAD;
+  return currentTotalMinutes.value !== current;
 });
+
+function load() {
+  const config = (tenantStore.tenant as any)?.config?.appointments;
+  const lead = config?.waitlist_policy?.min_lead_minutes;
+  setWaitlistLead(typeof lead === 'number' ? lead : DEFAULT_WAITLIST_LEAD);
+}
 
 async function save() {
+  if (validationError.value) return;
+  const tenantId = authStore.user?.tenant_id;
+  if (!tenantId) return;
+
   saving.value = true;
   try {
+    const currentConfig = (tenantStore.tenant as any)?.config ?? {};
+    const appointments = { ...currentConfig.appointments };
     await tenantStore.updateTenant({
       config: {
-        ...((tenantStore.tenant as any)?.config ?? {}),
+        ...currentConfig,
         appointments: {
-          auto_start: form.auto_start,
-          no_show_policy: { ...form.no_show_policy },
-          cancellation_policy_hours: form.cancellation_policy_hours,
-          require_reason_cancel: form.require_reason_cancel,
-          allow_reschedule: form.allow_reschedule,
+          ...appointments,
+          waitlist_policy: {
+            ...appointments.waitlist_policy,
+            min_lead_minutes: currentTotalMinutes.value,
+          },
         },
       },
     } as any);
-    notification.success('Configuración guardada correctamente');
+    notification.success('Cola de espera guardada correctamente');
   } catch {
-    notification.error('Error al guardar la configuración');
+    notification.error('Error al guardar la configuración de la cola de espera');
   } finally {
     saving.value = false;
   }
 }
+
+watch(currentTotalMinutes, () => {
+  // Forzar mínimo visual si el usuario escribe un valor inválido.
+  if (currentTotalMinutes.value > 0 && currentTotalMinutes.value < MIN_WAITLIST_LEAD) {
+    setWaitlistLead(MIN_WAITLIST_LEAD);
+  }
+});
+
+// Carga inicial.
+load();
 </script>
+
+<style scoped lang="scss">
+.appointments-settings {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+}
+
+.settings-home__preview {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sb-brand) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sb-brand) 20%, transparent);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid rgb(var(--v-border));
+  font-size: 13px;
+}
+
+.timeline__label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timeline__status {
+  font-size: 12px;
+}
+</style>

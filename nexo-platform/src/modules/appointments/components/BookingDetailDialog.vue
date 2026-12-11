@@ -2,33 +2,43 @@
   <DetailDialog
     :visible="visible"
     :inline="inline"
-    title="Detalle de la cita"
-    :meta="detailMeta"
-    force-fullscreen
+    hide-header
+    :width="960"
+    :height="720"
     @close="emit('close')"
   >
     <div class="bdd">
-      <nav class="bdd__steps" aria-label="Secciones del detalle">
-        <button
-          type="button"
-          class="bdd__step"
-          :class="{ 'bdd__step--active': activeTab === 'detail' }"
-          :aria-current="activeTab === 'detail' ? 'page' : undefined"
-          @click="activeTab = 'detail'"
-        >
-          Detalle
-        </button>
-        <button
-          type="button"
-          class="bdd__step"
-          :class="{ 'bdd__step--active': activeTab === 'queue' }"
-          :aria-current="activeTab === 'queue' ? 'page' : undefined"
-          @click="activeTab = 'queue'"
-        >
-          Cola de espera
-          <span v-if="queueCount > 0" class="bdd__step-count">{{ queueCount }}</span>
-        </button>
-      </nav>
+      <div class="bdd__topbar">
+        <nav class="bdd__steps" aria-label="Secciones del detalle">
+          <button
+            type="button"
+            class="bdd__step"
+            :class="{ 'bdd__step--active': activeTab === 'detail' }"
+            :aria-current="activeTab === 'detail' ? 'page' : undefined"
+            @click="activeTab = 'detail'"
+          >
+            Detalle
+          </button>
+          <button
+            type="button"
+            class="bdd__step"
+            :class="{ 'bdd__step--active': activeTab === 'queue' }"
+            :aria-current="activeTab === 'queue' ? 'page' : undefined"
+            @click="activeTab = 'queue'"
+          >
+            Cola de espera
+            <span v-if="queueCount > 0" class="bdd__step-count">{{ queueCount }}</span>
+          </button>
+        </nav>
+        <v-btn
+          class="bdd__close"
+          icon="mdi-close"
+          size="small"
+          variant="text"
+          aria-label="Cerrar"
+          @click="emit('close')"
+        />
+      </div>
 
       <div v-if="booking" :key="activeTab" class="bdd__scroll">
         <div class="bdd__panel" :class="{ 'bdd__panel--queue': activeTab === 'queue' }">
@@ -40,7 +50,11 @@
             :tenant-slug="tenantSlug"
             :queue-count="waitingCount"
             :waitlist-entries="waitlistEntries"
+            :can-offer-waitlist="canOfferWaitlist"
+            :waitlist-min-lead-minutes="waitlistMinLeadMinutes"
             @cancel-turn="onCancelTurn"
+            @mark-attended="emit('markAttended')"
+            @mark-no-show="emit('markNoShow')"
             @offer-slot="emit('offerSlot')"
             @assign-first="emit('assignFirst')"
             @cancel-offer="emit('cancelOffer', $event)"
@@ -54,6 +68,8 @@
             :waitlist-entries="waitlistEntries"
             :tenant-name="tenantName"
             :allow-assign="booking.status === 'cancelled'"
+            :can-offer-waitlist="canOfferWaitlist"
+            :min-lead-minutes="waitlistMinLeadMinutes"
             @waitlist-remove="onWaitlistRemove"
             @waitlist-assign="emit('waitlistAssign', $event)"
             @offer-slot="emit('offerSlot')"
@@ -76,7 +92,6 @@ import { computed, ref, watch } from 'vue';
 import DetailDialog from './DetailDialog.vue';
 import BookingDetailOverview from './booking/BookingDetailOverview.vue';
 import BookingQueuePanel from './booking/BookingQueuePanel.vue';
-import { formatDate } from '@/shared/utils/format';
 import type {
   Booking,
   CancelTurnPayload,
@@ -90,6 +105,10 @@ const props = defineProps<{
   waitlistEntries?: WaitlistEntry[];
   tenantName?: string;
   tenantSlug?: string;
+  /** El margen configurado permite ofrecer este turno a la cola. */
+  canOfferWaitlist?: boolean;
+  /** Margen mínimo configurado (minutos), para el texto explicativo. */
+  waitlistMinLeadMinutes?: number | null;
   /** Renderiza el detalle dentro de un diálogo padre en lugar de abrir overlay propio. */
   inline?: boolean;
 }>();
@@ -97,6 +116,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   cancelTurn: [data: CancelTurnPayload];
+  markAttended: [];
+  markNoShow: [];
   waitlistRemove: [entry: WaitlistEntry];
   waitlistAssign: [entry: WaitlistEntry];
   offerSlot: [];
@@ -122,14 +143,6 @@ const pendingOffer = computed(
         new Date(entry.offer_expires_at).getTime() > Date.now(),
     ) ?? null,
 );
-
-const detailMeta = computed(() => {
-  if (!props.booking) return '';
-  const time = props.booking.start_time?.slice(0, 5) ?? '';
-  return [props.booking.date ? formatDate(props.booking.date) : '', time]
-    .filter(Boolean)
-    .join(' · ');
-});
 
 function onCancelTurn(data: CancelTurnPayload) {
   emit('cancelTurn', data);
@@ -164,19 +177,37 @@ watch(
   overflow: hidden;
 }
 
+.bdd__topbar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--bdd-line);
+}
+
 .bdd__steps {
   display: flex;
   align-items: stretch;
   gap: 24px;
-  flex-shrink: 0;
-  padding: 0 28px;
-  border-bottom: 1px solid var(--bdd-line);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0 0 28px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .bdd__steps::-webkit-scrollbar {
   display: none;
+}
+
+.bdd__close {
+  flex-shrink: 0;
+  align-self: center;
+  margin-right: 10px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .bdd__step {
@@ -186,7 +217,6 @@ watch(
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: rgb(var(--v-theme-on-surface), 0.5);
   font-size: 10px;

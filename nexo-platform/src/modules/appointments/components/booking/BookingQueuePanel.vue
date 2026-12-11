@@ -37,13 +37,24 @@
     </div>
 
     <div v-if="hasWaitlist" class="bqp__intro">
+      <v-alert
+        v-if="offerBlocked"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-3"
+      >
+        Ya no hay margen para ofrecer este turno a la cola
+        <template v-if="marginLabel"> (mínimo {{ marginLabel }} antes del inicio)</template>.
+        Solo puedes registrar asistencia / no asistencia.
+      </v-alert>
       <p class="bqp__hint">
         {{ queueCount === 1 ? 'Solicita' : 'Solicitan' }} este horario.
         {{ queueCount === 1 ? 'Puedes contactarlo' : 'Puedes contactarlos' }} desde cada fila.
       </p>
       <div class="bqp__intro-actions">
         <v-btn
-          v-if="allowAssign && firstWaiting && !hasPendingOffer"
+          v-if="allowAssign && firstWaiting && !hasPendingOffer && !offerBlocked"
           size="small"
           variant="tonal"
           color="success"
@@ -54,7 +65,7 @@
           Asignar al primero
         </v-btn>
         <v-btn
-          v-if="allowAssign && firstWaiting && !hasPendingOffer"
+          v-if="allowAssign && firstWaiting && !hasPendingOffer && !offerBlocked"
           size="small"
           variant="flat"
           color="primary"
@@ -71,7 +82,7 @@
       :entries="waitlistEntries ?? []"
       :slot-label="slotLabel"
       :tenant-name="tenantName"
-      :show-assign="allowAssign && !hasPendingOffer"
+      :show-assign="allowAssign && !hasPendingOffer && !offerBlocked"
       hide-header
       @remove="emit('waitlistRemove', $event)"
       @assign="assign"
@@ -101,6 +112,10 @@ const props = defineProps<{
   tenantName?: string;
   /** La cita fue cancelada: se puede asignar u ofrecer el turno desde la cola. */
   allowAssign?: boolean;
+  /** El margen configurado permite ofrecer este turno a la cola. */
+  canOfferWaitlist?: boolean;
+  /** Margen mínimo configurado (minutos), para el texto explicativo. */
+  minLeadMinutes?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -110,6 +125,21 @@ const emit = defineEmits<{
 }>();
 
 const assigning = ref(false);
+
+const offerBlocked = computed(() => props.canOfferWaitlist === false);
+
+const marginLabel = computed(() => {
+  const total = Math.max(0, Math.round(Number(props.minLeadMinutes) || 0));
+  if (total <= 0) return '';
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const minutes = total % 60;
+  const parts: string[] = [];
+  if (days) parts.push(`${days} ${days === 1 ? 'día' : 'días'}`);
+  if (hours) parts.push(`${hours} h`);
+  if (minutes) parts.push(`${minutes} min`);
+  return parts.join(' ');
+});
 
 const queueCount = computed(() => props.waitlistEntries?.length ?? 0);
 const hasWaitlist = computed(() => queueCount.value > 0);

@@ -42,7 +42,7 @@ const AGENDA_ADMIN_OPTIONS: SidebarOption[] = [
     to: '/appointments/agenda?tab=espera',
     tab: 'espera',
   },
-  { title: 'Horarios', icon: 'mdi-clock-outline', to: '/appointments/schedules' },
+  { title: 'Historial', icon: 'mdi-history', to: '/appointments/history' },
 ];
 
 const CRM_OPTIONS: SidebarOption[] = [
@@ -51,14 +51,16 @@ const CRM_OPTIONS: SidebarOption[] = [
   { title: 'Fidelización', icon: 'mdi-star-outline', to: '/crm/loyalty' },
 ];
 
+/**
+ * Configuración: entrada padre que se expande en el sidebar para mostrar sus
+ * submódulos (Negocio, Página pública, Módulos, Citas). Las opciones
+ * operativas (Catálogo, Empleados, Historial) viven fuera de este grupo.
+ */
 const CONFIG_OPTIONS: SidebarOption[] = [
   { title: 'Negocio', icon: 'mdi-store-outline', to: '/settings/business' },
   { title: 'Página pública', icon: 'mdi-web', to: '/settings/portal' },
   { title: 'Módulos', icon: 'mdi-puzzle-outline', to: '/settings/modules' },
   { title: 'Citas', icon: 'mdi-calendar-cursor', to: '/settings/appointments-config' },
-  { title: 'Catálogo', icon: 'mdi-book-open-outline', to: '/appointments/catalog' },
-  { title: 'Empleados', icon: 'mdi-account-group-outline', to: '/appointments/employees' },
-  { title: 'Historial', icon: 'mdi-history', to: '/appointments/history' },
 ];
 
 export function useSidebarModules() {
@@ -181,16 +183,20 @@ export function useSidebarModules() {
   function routeToModuleKey(route: RouteLocationNormalizedLoaded): string {
     const { path } = route;
     if (path === '/') return 'dashboard';
-    if (path.startsWith('/appointments/agenda') || path === '/appointments/schedules') {
+    if (path === '/settings' || path.startsWith('/settings/')) return 'config';
+    if (path.startsWith('/appointments/agenda')) {
       if (!workspaceStore.isWorkMode) return 'agenda';
-      if (path === '/appointments/schedules') return 'mi-horario';
       return (route.query.tab as string | undefined) === 'espera' ? 'espera' : 'reservas';
     }
+    if (path === '/appointments/schedules') {
+      return workspaceStore.isWorkMode ? 'mi-horario' : 'config';
+    }
+    if (path === '/appointments/history') return 'agenda';
     if (path === '/appointments/my-services') return 'my-services';
     if (path === '/appointments/my-stats') return 'my-stats';
     if (path.startsWith('/events')) return 'events';
     if (path.startsWith('/crm/')) return 'crm';
-    if (path.startsWith('/settings/') || path.startsWith('/appointments/')) return 'config';
+    if (path.startsWith('/appointments/')) return 'config';
     if (path.startsWith('/admin/')) return 'super-admin';
     return 'dashboard';
   }
@@ -217,7 +223,21 @@ export function useSidebarModules() {
     }
     const mod = modules.value.find((m) => m.key === moduleKey);
     if (!mod) return [];
+
     const crumbs: BreadcrumbItem[] = [{ title: mod.title, to: mod.to, isCurrent: false }];
+
+    // Configuración: el módulo padre apunta a /settings (redirect a Negocio).
+    // Los hijos de /settings/* usan su propia subopción como miga activa.
+    if (moduleKey === 'config' && route.path.startsWith('/settings/')) {
+      const activeOpt = mod.options.find((opt) => isOptionActive(route, opt));
+      if (activeOpt) {
+        crumbs.push({ title: activeOpt.title, to: activeOpt.to, isCurrent: true });
+      } else {
+        crumbs[0].isCurrent = true;
+      }
+      return crumbs;
+    }
+
     const activeOpt = mod.options.find((opt) => isOptionActive(route, opt));
     if (activeOpt) {
       crumbs.push({ title: activeOpt.title, to: activeOpt.to, isCurrent: true });

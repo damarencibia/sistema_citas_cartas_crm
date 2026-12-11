@@ -24,7 +24,7 @@ export interface Tenant {
   primary_color: string;
   secondary_color: string;
   plan_id: string;
-  status: 'trial' | 'active' | 'suspended' | 'cancelled';
+  status: 'trial' | 'active' | 'expired' | 'suspended' | 'cancelled';
   modules: {
     appointments: boolean;
     crm: boolean;

@@ -100,3 +100,61 @@ export async function workspaceGuard(to: RouteLocationNormalized) {
     return { path: '/appointments/agenda', query: { tab: 'reservas' } };
   }
 }
+
+const PLATFORM_PREFIX = '/platform';
+const TENANT_APP_PREFIXES = ['/dashboard', '/appointments', '/events', '/crm', '/settings'];
+
+/**
+ * "Modo Dios": el super_admin vive en /platform y nunca en la app de tenant.
+ * Y un usuario de tenant no puede entrar a /platform.
+ */
+export async function platformGuard(to: RouteLocationNormalized) {
+  const { useAuthStore } = await import('@/shared/stores/auth.store');
+  const authStore = useAuthStore();
+  if (!authStore.isAuthenticated) return;
+
+  const role = authStore.user?.role;
+  const isPlatformRoute =
+    to.path === PLATFORM_PREFIX || to.path.startsWith(`${PLATFORM_PREFIX}/`);
+
+  if (isPlatformRoute) {
+    if (role && role !== 'super_admin') {
+      return { name: 'agenda' };
+    }
+    return;
+  }
+
+  if (
+    role === 'super_admin' &&
+    TENANT_APP_PREFIXES.some(
+      (prefix) => to.path === prefix || to.path.startsWith(`${prefix}/`),
+    )
+  ) {
+    return { name: 'platform-overview' };
+  }
+}
+
+/**
+ * Bloqueo total de tenants vencidos/suspendidos/cancelados.
+ * El super_admin y la pantalla de bloqueo quedan exentos.
+ */
+export async function tenantAccessGuard(to: RouteLocationNormalized) {
+  if (!to.meta.requiresAuth) return;
+  if (to.name === 'account-blocked') return;
+
+  const isPlatformRoute =
+    to.path === PLATFORM_PREFIX || to.path.startsWith(`${PLATFORM_PREFIX}/`);
+  if (isPlatformRoute) return;
+
+  const { useAuthStore } = await import('@/shared/stores/auth.store');
+  const authStore = useAuthStore();
+  if (!authStore.isAuthenticated) return;
+  if (authStore.user?.role === 'super_admin') return;
+
+  const { useTenantStore } = await import('@/shared/stores/tenant.store');
+  const tenantStore = useTenantStore();
+  const status = tenantStore.tenant?.status;
+  if (status && ['expired', 'suspended', 'cancelled'].includes(status)) {
+    return { name: 'account-blocked' };
+  }
+}

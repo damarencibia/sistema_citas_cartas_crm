@@ -153,32 +153,6 @@ export interface AvailableSlot {
   waitlist_count?: number;
 }
 
-export interface BookingWindow {
-  id: string;
-  tenant_id: string;
-  employee_id: string | null;
-  service_id: string | null;
-  start_date: string;
-  end_date: string;
-  start_time: string;
-  end_time: string;
-  slot_mode: 'fixed' | 'flexible';
-  slot_interval_minutes: number;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface CreateBookingWindowDTO {
-  employee_id?: string;
-  service_id?: string;
-  start_date: string;
-  end_date: string;
-  start_time: string;
-  end_time: string;
-  slot_mode?: 'fixed' | 'flexible';
-  slot_interval_minutes?: number;
-}
-
 export interface BookingStatusLog {
   id: string;
   booking_id: string;
@@ -272,12 +246,27 @@ export interface NoShowOptions {
   can_offer: boolean;
   can_keep_available: boolean;
   candidates_count: number;
+  has_candidates: boolean;
   first_waitlist_id: string | null;
   first_customer_name: string | null;
   first_customer_phone: string | null;
   offer_start: string | null;
   offer_end: string | null;
+  /** Margen mínimo configurado por el negocio, en minutos. */
+  min_lead_minutes: number;
+  /** Momento a partir del cual ya no se puede ofrecer el turno a la cola. */
+  cutoff_at: string | null;
+  /** `ok` | `too_late` | `past` */
+  reason: 'ok' | 'too_late' | 'past' | null;
 }
+
+export type WaitlistSlotEventAction =
+  | 'offer'
+  | 'assign'
+  | 'release'
+  | 'blocked'
+  | 'not_offerable'
+  | 'no_show_closed';
 
 export type NoShowAction = 'offer' | 'assign' | 'available' | 'closed';
 

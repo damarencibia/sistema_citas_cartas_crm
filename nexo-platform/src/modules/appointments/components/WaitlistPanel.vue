@@ -101,25 +101,27 @@ interface FilterOption {
 }
 
 const statusFilter = ref<FilterValue>('all');
+const activeStatuses = new Set<WaitlistEntry['status']>(['waiting', 'notified']);
 
 const filterOptions = computed<FilterOption[]>(() => {
   const count = (status: FilterValue) =>
     status === 'all'
-      ? props.entries.length
+      ? props.entries.filter((entry) => activeStatuses.has(entry.status)).length
       : props.entries.filter((entry) => entry.status === status).length;
 
   return [
-    { value: 'all', label: 'Todas', count: count('all') },
+    { value: 'all', label: 'Activas', count: count('all') },
     { value: 'waiting', label: 'Esperando', count: count('waiting') },
     { value: 'notified', label: 'Notificados', count: count('notified') },
     { value: 'converted', label: 'Convertidos', count: count('converted') },
     { value: 'expired', label: 'Expirados', count: count('expired') },
+    { value: 'cancelled', label: 'Cancelados', count: count('cancelled') },
   ];
 });
 
 const filteredEntries = computed(() =>
   statusFilter.value === 'all'
-    ? props.entries
+    ? props.entries.filter((entry) => activeStatuses.has(entry.status))
     : props.entries.filter((entry) => entry.status === statusFilter.value),
 );
 
