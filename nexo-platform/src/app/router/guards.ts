@@ -107,18 +107,36 @@ const TENANT_APP_PREFIXES = ['/dashboard', '/appointments', '/events', '/crm', '
 /**
  * "Modo Dios": el super_admin vive en /platform y nunca en la app de tenant.
  * Y un usuario de tenant no puede entrar a /platform.
+ *
+ * Si el perfil aún no cargó (red lenta), se espera a fetchProfile antes de
+ * decidir: montar un layout protegido sin rol produce el flash del layout
+ * de tenant (o de la consola vacía) detrás de la navegación.
  */
-export async function platformGuard(to: RouteLocationNormalized) {
+export async function platformGuard(to: RouteLocationNormalized, from: RouteLocationNormalized) {
   const { useAuthStore } = await import('@/shared/stores/auth.store');
   const authStore = useAuthStore();
   if (!authStore.isAuthenticated) return;
 
-  const role = authStore.user?.role;
+  let role = authStore.user?.role;
+  if (!role) {
+    const userId = authStore.session?.user?.id;
+    if (userId) {
+      await authStore.fetchProfile(userId);
+      role = authStore.user?.role;
+    }
+  }
+
   const isPlatformRoute =
     to.path === PLATFORM_PREFIX || to.path.startsWith(`${PLATFORM_PREFIX}/`);
+  const isProtectedRoute = isPlatformRoute || Boolean(to.meta.requiresAuth);
 
   if (isPlatformRoute) {
-    if (role && role !== 'super_admin') {
+    if (!role) {
+      // Sin rol confirmado no se monta la consola a ciegas.
+      if (from?.name) return false;
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
+    if (role !== 'super_admin') {
       return { name: 'agenda' };
     }
     return;
@@ -131,6 +149,12 @@ export async function platformGuard(to: RouteLocationNormalized) {
     )
   ) {
     return { name: 'platform-overview' };
+  }
+
+  // Ruta protegida sin rol conocido: cancelar en vez de montar el layout
+  // de tenant a ciegas (evita el flash negro/naranja tras un redirect).
+  if (!role && isProtectedRoute) {
+    return false;
   }
 }
 
