@@ -61,6 +61,7 @@
           :min-lead-minutes="waitlistMinLeadMinutes"
           @offer-slot="emit('offerSlot')"
           @assign-first="emit('assignFirst')"
+          @approve-offer="emit('approveOffer', $event)"
           @cancel-offer="emit('cancelOffer', $event)"
           @rotate-offer="emit('rotateOffer', $event)"
           @discard-queue="emit('discardQueue')"
@@ -266,6 +267,7 @@ const emit = defineEmits<{
   markNoShow: [];
   offerSlot: [];
   assignFirst: [];
+  approveOffer: [entry: WaitlistEntry];
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopenBooking: [];

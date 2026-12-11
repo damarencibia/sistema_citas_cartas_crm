@@ -56,7 +56,7 @@
         </div>
 
         <p class="woc__copy">
-          Se envió una oferta a <strong>{{ offer.customer_name }}</strong> para el turno de
+          Envía una oferta a <strong>{{ offer.customer_name }}</strong> para el turno de
           <strong>{{ offerTime }}</strong>. Si rechaza o vence, pasa al siguiente en la cola.
         </p>
 
@@ -120,6 +120,16 @@
       aria-label="Acciones de oferta"
     >
       <template v-if="offer">
+        <v-btn
+          size="small"
+          variant="flat"
+          color="success"
+          :disabled="!offer.offer_token"
+          @click="onApproveOffer"
+        >
+          <template #prepend><CheckCircle :size="14" :stroke-width="2" aria-hidden="true" /></template>
+          Aprobar cita
+        </v-btn>
         <v-btn
           size="small"
           variant="tonal"
@@ -204,6 +214,7 @@ import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useConfirm } from '@/shared/composables/useConfirm';
 import {
+  CheckCircle,
   CircleX,
   Clock,
   ClockAlert,
@@ -237,6 +248,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   offerSlot: [];
   assignFirst: [];
+  approveOffer: [entry: WaitlistEntry];
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopen: [];
@@ -319,6 +331,16 @@ const formatDate = (dateStr: string): string => {
 };
 
 const customerName = computed(() => props.offer?.customer_name?.trim() || 'la persona en la cola');
+
+async function onApproveOffer() {
+  if (!props.offer) return;
+  const ok = await confirm(
+    `Se confirmará la cita de ${customerName.value}. El empleado aprueba que el cliente asistirá; se cerrará la oferta y el horario quedará reservado.`,
+    'Aprobar cita',
+    { confirmText: 'Aprobar cita', cancelText: 'Cancelar' },
+  );
+  if (ok) emit('approveOffer', props.offer);
+}
 
 async function onRotateOffer() {
   if (!props.offer) return;

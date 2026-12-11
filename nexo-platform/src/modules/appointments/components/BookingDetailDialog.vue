@@ -57,6 +57,7 @@
             @mark-no-show="emit('markNoShow')"
             @offer-slot="emit('offerSlot')"
             @assign-first="emit('assignFirst')"
+            @approve-offer="emit('approveOffer', $event)"
             @cancel-offer="emit('cancelOffer', $event)"
             @rotate-offer="emit('rotateOffer', $event)"
             @discard-queue="emit('discardQueue')"
@@ -123,6 +124,7 @@ const emit = defineEmits<{
   waitlistAssign: [entry: WaitlistEntry];
   offerSlot: [];
   assignFirst: [];
+  approveOffer: [entry: WaitlistEntry];
   cancelOffer: [entry: WaitlistEntry];
   rotateOffer: [entry: WaitlistEntry];
   reopenBooking: [];

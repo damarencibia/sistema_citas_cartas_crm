@@ -151,6 +151,7 @@
         @waitlist-assign="onWaitlistAssign"
         @offer-slot="onOfferSlot"
         @assign-first="onAssignFirst"
+        @approve-offer="onApproveOffer"
         @cancel-offer="onCancelOffer"
         @rotate-offer="onRotateOffer"
         @discard-queue="onDiscardQueue"
@@ -208,6 +209,7 @@
         @waitlist-assign="onWaitlistAssign"
         @offer-slot="onOfferSlot"
         @assign-first="onAssignFirst"
+        @approve-offer="onApproveOffer"
         @cancel-offer="onCancelOffer"
         @rotate-offer="onRotateOffer"
         @discard-queue="onDiscardQueue"
@@ -236,6 +238,7 @@ import AgendaWorkspacePanel from '../components/AgendaWorkspacePanel.vue';
 import { dailyExtrasRepository } from '../repositories/daily-extras.repository';
 import { dailyClosureRepository } from '../repositories/daily-closure.repository';
 import { computeClosureTotals } from '../utils/closureTotals';
+import { waitlistMatchesBookingSlotAndOrigin } from '../utils/waitlistSlotMatching';
 import { bookingRepository } from '../repositories/booking.repository';
 import { isOffline, pendingOpsCount } from '@/shared/offline/sync';
 import { blockedSlotsRepository } from '../repositories/blocked-slots.repository';
@@ -412,21 +415,32 @@ const waitlistBookings = computed<Booking[]>(() => {
   return [...byId.values()];
 });
 
+/** Oferta `notified` → reserva cancelada de origen (`blocked_slots.booking_id`). */
+const offerSourceBookingByWaitlist = computed(() => {
+  const byWaitlist = new Map<string, string>();
+  for (const block of dayBlocks.value) {
+    if (block.source !== 'waitlist_offer') continue;
+    if (block.waitlist_id && block.booking_id) {
+      byWaitlist.set(block.waitlist_id, block.booking_id);
+    }
+  }
+  return byWaitlist;
+});
+
 const waitlistBySlot = computed<Record<string, WaitlistEntry[]>>(() => {
   const map: Record<string, WaitlistEntry[]> = {};
+  const now = new Date();
   for (const b of waitlistBookings.value) {
     if (!b.date || !b.start_time) continue;
-    const time = b.start_time.slice(0, 5);
     const matches = bookingStore.waitlist.filter(
       (e) =>
         (e.status === 'waiting' || e.status === 'notified') &&
-        (!e.entry_expires_at || new Date(e.entry_expires_at) > new Date()) &&
-        e.service_id === b.service_id &&
-        e.preferred_date === b.date &&
-        (e.preference === 'flexible' ||
-          e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
-          (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
-        (e.employee_id === null || e.employee_id === b.employee_id),
+        (!e.entry_expires_at || new Date(e.entry_expires_at) > now) &&
+        waitlistMatchesBookingSlotAndOrigin(
+          e,
+          b,
+          e.status === 'notified' ? offerSourceBookingByWaitlist.value.get(e.id) : undefined,
+        ),
     );
     if (matches.length) map[b.id] = matches;
   }
@@ -586,19 +600,17 @@ async function loadCancelledBookingsWithOffers() {
     const now = Date.now();
     cancelledBookingsWithOffers.value = cancelled.filter((b) => {
       if (b.status !== 'cancelled') return false;
-      const time = b.start_time?.slice(0, 5) ?? '';
       return bookingStore.waitlist.some(
         (e) =>
           e.status === 'notified' &&
           !!e.offer_token &&
           !!e.offer_expires_at &&
           new Date(e.offer_expires_at).getTime() > now &&
-          e.preferred_date === b.date &&
-          e.service_id === b.service_id &&
-          (e.preference === 'flexible' ||
-            e.preferred_times?.some((t) => t.slice(0, 5) === time) ||
-            (!!e.preferred_time_start && e.preferred_time_start.slice(0, 5) === time)) &&
-          (e.employee_id === null || e.employee_id === b.employee_id),
+          waitlistMatchesBookingSlotAndOrigin(
+            e,
+            b,
+            offerSourceBookingByWaitlist.value.get(e.id),
+          ),
       );
     });
   } catch {
@@ -1168,6 +1180,28 @@ async function onWaitlistAssign(entry: WaitlistEntry) {
     await refreshAfterSlotChange();
   } catch (e) {
     notification.error((e as Error).message || 'No pudimos asignar el turno');
+  }
+}
+
+async function onApproveOffer(entry: WaitlistEntry) {
+  if (!entry.offer_token) return;
+  try {
+    const result = await bookingStore.acceptWaitlistOffer(entry.offer_token);
+    if (result.error) throw new Error(result.error);
+
+    const originalBookingId =
+      Object.entries(waitlistBySlot.value).find(([, entries]) =>
+        entries?.some((e) => e.id === entry.id),
+      )?.[0] ?? null;
+    if (originalBookingId) {
+      await recordQueueEvent(originalBookingId, 'assign', entry.id, 'Aprobación del empleado');
+    }
+
+    notification.success(`Turno confirmado para ${entry.customer_name || 'el cliente'}`);
+    closeDetail();
+    await refreshAfterSlotChange();
+  } catch (e) {
+    notification.error((e as Error).message || 'No pudimos aprobar la cita');
   }
 }
 
