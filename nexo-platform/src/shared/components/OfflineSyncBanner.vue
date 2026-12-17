@@ -3,7 +3,7 @@
     <div v-if="visible" class="offline-sync" :class="`offline-sync--${state}`">
       <section
         class="offline-sync__card"
-        :role="state === 'offline' ? 'alert' : 'status'"
+        :role="state === 'offline' || state === 'expired' ? 'alert' : 'status'"
         aria-live="polite"
         aria-atomic="true"
       >
@@ -40,12 +40,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { CloudUpload, RefreshCw, WifiOff } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { CheckCircle2, CloudUpload, RefreshCw, TimerOff, WifiOff } from 'lucide-vue-next';
 import { useAuthStore } from '@/shared/stores/auth.store';
-import { flushOutbox, isOffline, isSyncing, pendingOpsCount } from '@/shared/offline/sync';
+import {
+  OFFLINE_SYNCED_EVENT,
+  flushOutbox,
+  flushProgress,
+  isOffline,
+  isSyncing,
+  parkedOpsCount,
+  pendingOpsCount,
+} from '@/shared/offline/sync';
+import {
+  evaluateOfflineStatus,
+  loadOfflineSnapshot,
+  type OfflineSessionSnapshot,
+} from '@/shared/offline/offline-session';
+import { formatRemainingMs } from '@/shared/offline/config';
 
 const authStore = useAuthStore();
+
+type BannerState = 'offline' | 'syncing' | 'pending' | 'expired' | 'synced';
 
 const pendingLabel = computed(() =>
   pendingOpsCount.value === 1
@@ -53,35 +69,108 @@ const pendingLabel = computed(() =>
     : `${pendingOpsCount.value} cambios por sincronizar`,
 );
 
-const visible = computed(
-  () => authStore.isAuthenticated && (isOffline.value || pendingOpsCount.value > 0 || isSyncing.value),
+// Temporizador offline del tenant: snapshot + tick para la cuenta regresiva.
+const snapshot = ref<OfflineSessionSnapshot | null>(null);
+const nowTick = ref(Date.now());
+let tickTimer: number | undefined;
+
+async function loadSnapshot() {
+  snapshot.value = await loadOfflineSnapshot().catch(() => null);
+}
+
+const offlineStatus = computed(() => evaluateOfflineStatus(snapshot.value, nowTick.value));
+
+// Destello "Sincronizado" al cerrar un flush que subió registros.
+const showSynced = ref(false);
+let syncedTimer: number | undefined;
+
+watch(isSyncing, (syncing, wasSyncing) => {
+  if (wasSyncing && !syncing && pendingOpsCount.value === 0 && flushProgress.value.done > 0) {
+    showSynced.value = true;
+    window.clearTimeout(syncedTimer);
+    syncedTimer = window.setTimeout(() => {
+      showSynced.value = false;
+    }, 4000);
+  }
+});
+
+watch(
+  () => authStore.session?.user?.id,
+  () => {
+    void loadSnapshot();
+  },
 );
 
-const state = computed<'offline' | 'syncing' | 'pending'>(() => {
+onMounted(() => {
+  void loadSnapshot();
+  tickTimer = window.setInterval(() => {
+    nowTick.value = Date.now();
+    void loadSnapshot();
+  }, 30_000);
+  window.addEventListener(OFFLINE_SYNCED_EVENT, loadSnapshot);
+});
+
+onUnmounted(() => {
+  window.clearInterval(tickTimer);
+  window.clearTimeout(syncedTimer);
+  window.removeEventListener(OFFLINE_SYNCED_EVENT, loadSnapshot);
+});
+
+// Visible sin conexión aunque no haya sesión (login/público): el indicador es
+// permanente mientras dure el corte. Con conexión, solo si hay trabajo de sync.
+const visible = computed(
+  () =>
+    isOffline.value ||
+    showSynced.value ||
+    (authStore.isAuthenticated && (pendingOpsCount.value > 0 || isSyncing.value)),
+);
+
+const state = computed<BannerState>(() => {
+  if (isOffline.value && offlineStatus.value.state === 'expired') return 'expired';
   if (isOffline.value) return 'offline';
   if (isSyncing.value) return 'syncing';
+  if (showSynced.value) return 'synced';
   return 'pending';
 });
 
 const icon = computed(() => {
+  if (state.value === 'expired') return TimerOff;
   if (state.value === 'offline') return WifiOff;
   if (state.value === 'syncing') return RefreshCw;
+  if (state.value === 'synced') return CheckCircle2;
   return CloudUpload;
 });
 
 const title = computed(() => {
+  if (state.value === 'expired') return 'Tiempo sin conexión vencido';
   if (state.value === 'offline') return 'Sin conexión';
   if (state.value === 'syncing') return 'Sincronizando cambios…';
+  if (state.value === 'synced') return 'Sincronizado';
   return 'Cambios pendientes';
 });
 
 const message = computed(() => {
-  if (state.value === 'offline') {
-    return pendingOpsCount.value > 0
-      ? `${pendingLabel.value}. Se enviarán al recuperar conexión.`
-      : 'Trabajando con datos locales.';
+  if (state.value === 'expired') {
+    return 'Reconecta para sincronizar y continuar. Tus datos locales están seguros.';
   }
-  if (state.value === 'syncing') return pendingLabel.value;
+  if (state.value === 'offline') {
+    const base =
+      pendingOpsCount.value > 0
+        ? `${pendingLabel.value}. Se enviarán al recuperar conexión.`
+        : 'Trabajando con datos locales.';
+    return offlineStatus.value.expiresAt
+      ? `${base} Plazo offline: ${formatRemainingMs(offlineStatus.value.remainingMs)} restantes.`
+      : base;
+  }
+  if (state.value === 'syncing') {
+    return flushProgress.value.total > 0
+      ? `${flushProgress.value.done} de ${flushProgress.value.total} registros subidos.`
+      : pendingLabel.value;
+  }
+  if (state.value === 'synced') return 'Todos los cambios están en el servidor.';
+  if (parkedOpsCount.value > 0) {
+    return `${pendingLabel.value}. ${parkedOpsCount.value} con errores: toca Reintentar para reenviarlos.`;
+  }
   return `${pendingLabel.value}. Se reintentará automáticamente.`;
 });
 
@@ -90,7 +179,8 @@ const retryDisabled = computed(() => isSyncing.value || isOffline.value);
 
 async function retry() {
   if (retryDisabled.value) return;
-  await flushOutbox();
+  // El reintento manual también devuelve a la cola las ops estacionadas.
+  await flushOutbox({ resetParked: true });
 }
 </script>
 
@@ -140,6 +230,16 @@ async function retry() {
 .offline-sync--offline .offline-sync__icon {
   background: rgb(var(--v-theme-warning), 0.13);
   color: rgb(var(--v-theme-warning));
+}
+
+.offline-sync--expired .offline-sync__icon {
+  background: rgb(var(--v-theme-error), 0.13);
+  color: rgb(var(--v-theme-error));
+}
+
+.offline-sync--synced .offline-sync__icon {
+  background: rgb(var(--v-theme-success), 0.13);
+  color: rgb(var(--v-theme-success));
 }
 
 .offline-sync--syncing .offline-sync__icon {

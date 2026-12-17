@@ -221,6 +221,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Cuenta vencida', requiresAuth: true, standalone: true },
   },
   {
+    path: '/offline-expired',
+    name: 'offline-expired',
+    component: () => import('@/modules/admin/views/OfflineExpiredView.vue'),
+    meta: { title: 'Sin conexión', requiresAuth: true, standalone: true },
+  },
+  {
     path: '/admin/tenants',
     redirect: '/platform/tenants',
   },

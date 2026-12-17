@@ -26,6 +26,35 @@ interface TenantStoreState {
  */
 const LEGACY_BRAND_COLORS = new Set(['#1976D2', '#424242', '#3ECF8E', '#6B7280']);
 
+// Caché local del negocio (localStorage) para reaperturas offline: sin red,
+// fetchTenant hidrata marca/estado desde acá si el id coincide con el pedido.
+// Es solo branding/datos públicos del tenant; se limpia en logout.
+const TENANT_CACHE_KEY = 'nexo:tenant-cache';
+
+function readTenantCache(): Tenant | null {
+  try {
+    const raw = localStorage.getItem(TENANT_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Tenant) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeTenantCache(tenant: Tenant) {
+  try {
+    localStorage.setItem(TENANT_CACHE_KEY, JSON.stringify(tenant));
+  } catch {
+    // Storage no disponible: la app sigue online-only para el tenant.
+  }
+}
+
+function applyCachedTheme(tenant: Tenant) {
+  applyTenantTheme({
+    primary: customBrandColor(tenant.primary_color),
+    secondary: customBrandColor(tenant.secondary_color),
+  });
+}
+
 function customBrandColor(color: string | null | undefined): string | undefined {
   if (!color) return undefined;
   return LEGACY_BRAND_COLORS.has(color.toUpperCase()) ? undefined : color;
@@ -67,6 +96,24 @@ export const useTenantStore = defineStore('tenant', {
   },
 
   actions: {
+    /** Hidrata el tenant desde la caché local si el id coincide. Devuelve si hidrató. */
+    hydrateTenantCache(tenantId: string): boolean {
+      const cached = readTenantCache();
+      if (!cached || cached.id !== tenantId) return false;
+      this.tenant = cached;
+      applyCachedTheme(cached);
+      return true;
+    },
+
+    /** Borra la caché local de branding del tenant (logout). */
+    clearTenantCache() {
+      try {
+        localStorage.removeItem(TENANT_CACHE_KEY);
+      } catch {
+        // Storage no disponible: nada que limpiar.
+      }
+    },
+
     /** Vacía el tenant activo (logout / cambio de cuenta) e invalida fetches en vuelo. */
     clearTenant() {
       this.fetchSeq++;
@@ -90,10 +137,15 @@ export const useTenantStore = defineStore('tenant', {
         if (seq !== this.fetchSeq) return;
         if (data) {
           this.tenant = data as unknown as Tenant;
+          writeTenantCache(this.tenant);
           applyTenantTheme({
             primary: customBrandColor(data.primary_color),
             secondary: customBrandColor(data.secondary_color),
           });
+        } else if (this.hydrateTenantCache(tenantId)) {
+          // Sin lectura online (offline): hidratar desde la caché local si es
+          // el mismo tenant pedido.
+          if (seq !== this.fetchSeq) return;
         } else if (this.tenant && this.tenant.id !== tenantId) {
           // No se pudo cargar el tenant pedido: nunca conservar el anterior
           // (mostraría el negocio/datos de otro tenant).
@@ -101,6 +153,9 @@ export const useTenantStore = defineStore('tenant', {
           return;
         }
       } catch {
+        if (seq === this.fetchSeq && this.hydrateTenantCache(tenantId)) {
+          return;
+        }
         if (seq === this.fetchSeq && this.tenant && this.tenant.id !== tenantId) {
           this.clearTenant();
           return;
@@ -135,6 +190,7 @@ export const useTenantStore = defineStore('tenant', {
           if (seq !== this.fetchSeq) return this.tenant;
           if (data) {
             this.tenant = data as unknown as Tenant;
+            writeTenantCache(this.tenant);
             applyTenantTheme({
               primary: customBrandColor(data.primary_color),
               secondary: customBrandColor(data.secondary_color),

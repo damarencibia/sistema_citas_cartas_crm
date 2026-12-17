@@ -1,6 +1,10 @@
 import type { RouteLocationNormalized } from 'vue-router';
 
 export async function authGuard(to: RouteLocationNormalized) {
+  // Pantalla de bloqueo offline: accesible aun sin sesión válida (es el
+  // destino cuando el snapshot venció); nunca redirigirla al login.
+  if (to.name === 'offline-expired') return;
+
   const { useAuthStore } = await import('@/shared/stores/auth.store');
   const authStore = useAuthStore();
 
@@ -10,6 +14,17 @@ export async function authGuard(to: RouteLocationNormalized) {
     // recuperar la sesión guardada.
     const restored = await authStore.restoreSession();
     if (!restored) {
+      // Snapshot offline vencido y sin conexión (arranque en frío tras el
+      // plazo): bloquear acá en vez de mandar al login, donde cerrar sesión
+      // borraría la cola de operaciones pendientes.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const { evaluateOfflineStatus, loadOfflineSnapshot } =
+          await import('@/shared/offline/offline-session');
+        const snapshot = await loadOfflineSnapshot().catch(() => null);
+        if (snapshot && evaluateOfflineStatus(snapshot).state === 'expired') {
+          return { name: 'offline-expired' };
+        }
+      }
       return { name: 'login', query: { redirect: to.fullPath } };
     }
   }
@@ -180,5 +195,37 @@ export async function tenantAccessGuard(to: RouteLocationNormalized) {
   const status = tenantStore.tenant?.status;
   if (status && ['expired', 'suspended', 'cancelled'].includes(status)) {
     return { name: 'account-blocked' };
+  }
+}
+
+/**
+ * Temporizador offline por tenant (ver shared/offline/config.ts y
+ * offline-session.ts): sin conexión y con el plazo vencido desde la última
+ * sincronización exitosa, se bloquea el acceso hasta reconectar. Online
+ * nunca bloquea (la sync en curso renueva el plazo); sin snapshot (sesiones
+ * previas a esta función) tampoco: no hay vencimiento que probar.
+ *
+ * Los datos locales y la cola de operaciones se conservan intactos: solo se
+ * corta la navegación a rutas protegidas del tenant.
+ */
+export async function offlineExpiryGuard(to: RouteLocationNormalized) {
+  if (!to.meta.requiresAuth) return;
+  if (to.name === 'offline-expired' || to.name === 'account-blocked') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine) return;
+  if (to.path.startsWith('/platform')) return;
+
+  const { useAuthStore } = await import('@/shared/stores/auth.store');
+  const authStore = useAuthStore();
+  if (!authStore.isAuthenticated) return;
+  if (authStore.user?.role === 'super_admin') return;
+
+  const { evaluateOfflineStatus, loadOfflineSnapshot } = await import('@/shared/offline/offline-session');
+  const snapshot = await loadOfflineSnapshot(authStore.tenantId ?? undefined).catch(() => null);
+  if (!snapshot) return;
+  if (authStore.tenantId && snapshot.tenantId !== authStore.tenantId) return;
+
+  const status = evaluateOfflineStatus(snapshot);
+  if (status.state === 'expired') {
+    return { name: 'offline-expired' };
   }
 }

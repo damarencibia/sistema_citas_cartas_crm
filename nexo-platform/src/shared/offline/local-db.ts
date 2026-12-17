@@ -17,6 +17,7 @@ import type { Service } from '@/modules/appointments/types/service.types';
  */
 
 export type OutboxOpKind =
+  | 'booking.create'
   | 'booking.update'
   | 'booking.logStatus'
   | 'extra.create'
@@ -339,6 +340,20 @@ export async function touchOp(id: number, errorMessage: string): Promise<void> {
     const op = await localDb.outbox.get(id);
     if (!op) return;
     await localDb.outbox.update(id, { attempts: op.attempts + 1, lastError: errorMessage });
+  } catch {
+    // best-effort
+  }
+}
+
+/** Reintento manual: las ops estacionadas (>=5 intentos) vuelven a la cola. */
+export async function resetParkedOps(): Promise<void> {
+  try {
+    await localDb.outbox.toCollection().modify((op) => {
+      if (op.attempts >= 5) {
+        op.attempts = 0;
+        op.lastError = null;
+      }
+    });
   } catch {
     // best-effort
   }

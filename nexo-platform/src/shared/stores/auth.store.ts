@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia';
 import { supabase } from '@/shared/api/supabase.client';
 import { resolvePlatformColors, type PlatformColors } from '@/shared/utils/platformTheme';
+import {
+  evaluateOfflineStatus,
+  loadOfflineSnapshot,
+  saveOfflineSnapshot,
+  touchOfflineSync,
+  type OfflineSessionSnapshot,
+} from '@/shared/offline/offline-session';
+import { resolveMaxOfflineMs } from '@/shared/offline/config';
+import { isNetworkLikeError } from '@/shared/offline/sync';
 import type { Database } from '@/shared/types/supabase.gen';
 
 type User = Database['public']['Tables']['users']['Row'];
@@ -9,6 +18,33 @@ interface AuthStoreState {
   user: User | null;
   session: any | null;
   isLoading: boolean;
+  /** True cuando la sesión activa es el snapshot offline (sin token válido de Supabase). */
+  isOfflineSession: boolean;
+}
+
+/**
+ * Sesión sintética para reapertura offline: gotrue puede perder la sesión
+ * persistida (refresh token vencido tras horas en modo avión), pero si el
+ * snapshot offline sigue vigente (plazo de offline/config.ts) el usuario
+ * conserva acceso local hasta ese vencimiento. Sin tokens utilizables: toda
+ * llamada online real fallará hasta reconectar y refreshar de verdad.
+ */
+function fabricateOfflineSession(snapshot: OfflineSessionSnapshot) {
+  return {
+    access_token: '',
+    refresh_token: '',
+    token_type: 'bearer',
+    expires_in: 0,
+    expires_at: Math.floor(snapshot.expiresAt / 1000),
+    user: {
+      id: snapshot.userId,
+      aud: 'authenticated',
+      role: '',
+      app_metadata: { tenant_id: snapshot.tenantId, provider: 'email' },
+      user_metadata: {},
+      created_at: new Date(snapshot.lastSyncAt).toISOString(),
+    },
+  };
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -16,6 +52,7 @@ export const useAuthStore = defineStore('auth', {
     user: null,
     session: null,
     isLoading: true,
+    isOfflineSession: false,
   }),
 
   getters: {
@@ -46,12 +83,34 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     async initialize() {
       this.isLoading = true;
+      const browserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+      const snapshot = await loadOfflineSnapshot().catch(() => null);
       const {
         data: { session },
       } = await supabase.auth.getSession();
       this.session = session;
       if (session?.user) {
-        await this.fetchProfile(session.user.id);
+        if (!browserOffline) {
+          await this.fetchProfile(session.user.id);
+          // Bootstrap online con perfil: contacto real con el servidor, se
+          // renueva el temporizador offline del tenant.
+          if (this.user) await touchOfflineSync(this.tenantId ?? undefined);
+        }
+        // Sin red (o perfil no cargado): hidratar desde el snapshot guardado
+        // en el último login/bootstrap online de este usuario.
+        if (!this.user && snapshot && snapshot.userId === session.user.id) {
+          this.user = snapshot.profile;
+        }
+      } else if (snapshot) {
+        // Sin sesión de Supabase recuperable (p. ej. gotrue perdió el refresh
+        // token durante el modo avión): si el plazo offline sigue vigente, se
+        // restaura la sesión local acotada a ese vencimiento.
+        const status = evaluateOfflineStatus(snapshot);
+        if (status.state === 'valid' || status.state === 'expiring') {
+          this.session = fabricateOfflineSession(snapshot);
+          this.user = snapshot.profile;
+          this.isOfflineSession = true;
+        }
       }
       this.isLoading = false;
 
@@ -75,6 +134,7 @@ export const useAuthStore = defineStore('auth', {
           return;
         }
         this.session = session;
+        this.isOfflineSession = false;
         if (session?.user) {
           const userId = session.user.id;
           setTimeout(() => {
@@ -101,6 +161,9 @@ export const useAuthStore = defineStore('auth', {
           .maybeSingle();
         if (data) {
           this.user = data as unknown as User;
+          // Perfil fresco online: refrescar el snapshot offline (conserva el
+          // `lastSyncAt`; el temporizador solo se renueva al sincronizar).
+          void this.persistOfflineSnapshot();
           await this.applyPlatformColors();
         } else {
           // Sin fila visible: RLS filtró el perfil (claims del JWT) o el
@@ -115,6 +178,32 @@ export const useAuthStore = defineStore('auth', {
         // timeout o error de red: el perfil se carga en un próximo intento.
       } finally {
         clearTimeout(timeoutId);
+      }
+    },
+
+    /**
+     * Guarda perfil + tenant + temporizador offline para reabrir sin red.
+     * Jamás la contraseña: solo rehidrata el estado de la app mientras el
+     * plazo de offline/config.ts siga vigente. Best-effort (sin IndexedDB
+     * simplemente no hay snapshot y se vuelve al flujo online-only).
+     */
+    async persistOfflineSnapshot() {
+      const tenantId = this.tenantId;
+      const userId = this.user?.supabase_user_id ?? this.session?.user?.id;
+      if (!tenantId || !userId || !this.user) return;
+      try {
+        const { useTenantStore } = await import('@/shared/stores/tenant.store');
+        const tenant = useTenantStore().tenant as unknown as
+          | { offline_max_hours?: number | null }
+          | null;
+        await saveOfflineSnapshot({
+          tenantId,
+          userId,
+          profile: this.user,
+          maxOfflineMs: resolveMaxOfflineMs({ tenantMaxHours: tenant?.offline_max_hours ?? null }),
+        });
+      } catch {
+        // Sin IndexedDB disponible no hay snapshot: login online sigue funcionando.
       }
     },
 
@@ -163,20 +252,46 @@ export const useAuthStore = defineStore('auth', {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (!session) return false;
-        this.session = session;
-        if (!this.user && session.user) {
-          void this.fetchProfile(session.user.id);
+        if (session) {
+          this.session = session;
+          this.isOfflineSession = false;
+          if (!this.user && session.user) {
+            void this.fetchProfile(session.user.id);
+          }
+          return true;
         }
-        return true;
       } catch {
-        return false;
+        // Sin sesión de Supabase: queda el snapshot offline vigente, si lo hay.
       }
+      const snapshot = await loadOfflineSnapshot().catch(() => null);
+      if (snapshot) {
+        const status = evaluateOfflineStatus(snapshot);
+        if (status.state === 'valid' || status.state === 'expiring') {
+          this.session = fabricateOfflineSession(snapshot);
+          if (!this.user) this.user = snapshot.profile;
+          this.isOfflineSession = true;
+          return true;
+        }
+      }
+      return false;
     },
 
     async login(email: string, password: string) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (error) {
+        // Sin red no hay login nuevo posible (la reapertura offline usa el
+        // snapshot de una sesión online previa, no la contraseña): mensaje
+        // claro en vez del error crudo de red de Supabase.
+        const browserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (browserOffline || isNetworkLikeError(error)) {
+          const hours = Math.round(resolveMaxOfflineMs() / 3_600_000);
+          throw new Error(
+            `Sin conexión. La primera vez debes iniciar sesión con conexión; después podrás entrar offline por hasta ${hours} h.`,
+          );
+        }
+        throw error;
+      }
+      this.isOfflineSession = false;
       // Cargar el perfil inmediatamente: la navegación por rol puede
       // leer authStore.user antes de que onAuthStateChange dispare.
       this.session = data.session;
@@ -198,6 +313,9 @@ export const useAuthStore = defineStore('auth', {
         const { bindOfflineOwner } = await import('@/shared/offline/local-db');
         await bindOfflineOwner(data.user.id);
       }
+      // Recién logueado online: snapshot offline fresco y temporizador renovado.
+      await this.persistOfflineSnapshot();
+      await touchOfflineSync(this.tenantId ?? undefined);
       return data;
     },
 
@@ -233,19 +351,29 @@ export const useAuthStore = defineStore('auth', {
             await tenantStore.fetchTenant(tenantId);
           }
         }
+        await this.persistOfflineSnapshot();
+        await touchOfflineSync(this.tenantId ?? undefined);
       }
       return authData;
     },
 
     async logout() {
-      await supabase.auth.signOut();
+      // Offline, signOut puede fallar por red: la limpieza local (snapshot,
+      // IndexedDB, tenant) debe ocurrir igual o quedaría una sesión fantasma.
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Sin conexión: se limpia el estado local de todos modos.
+      }
       this.user = null;
       this.session = null;
+      this.isOfflineSession = false;
       // Sin esto, el negocio de esta cuenta sigue visible/dando scope a las
       // vistas hasta que la próxima sesión lo reemplace (mezcla de tenants).
       try {
         const { useTenantStore } = await import('@/shared/stores/tenant.store');
         useTenantStore().clearTenant();
+        useTenantStore().clearTenantCache();
       } catch {
         // El tenant se recarga en el próximo login/bootstrap.
       }

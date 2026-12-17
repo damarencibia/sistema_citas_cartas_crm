@@ -10,9 +10,11 @@ import {
   deleteCachedExtra,
   upsertClosureCache,
   markClosureReopenedLocally,
+  resetParkedOps,
   touchOp,
   type OutboxOp,
 } from './local-db';
+import { touchOfflineSync } from './offline-session';
 
 /**
  * Motor de sincronización offline-first.
@@ -22,7 +24,14 @@ import {
  *   Supabase. Se dispara al recuperar conexión, al volver la app a primer
  *   plano, al iniciar y cada minuto. Un fallo de red detiene el envío (se
  *   reintenta en el próximo disparo); una operación con 5+ intentos se
- *   "estaciona" (queda en la cola visible, pero no bloquea al resto).
+ *   "estaciona" (queda en la cola visible, pero no bloquea al resto; el
+ *   reintento manual la devuelve a la cola con `resetParked`).
+ * - `flushProgress`: `{done, total}` del flush en curso, para el banner
+ *   "Sincronizando… X de Y registros".
+ * - Al completar una pasada que CONTACTÓ al servidor (sin corte por red) se
+ *   renueva el temporizador offline del tenant (offline-session.ts) y se
+ *   emite `nexo:offline-synced` para que las vistas refresquen datos que
+ *   entraron por otros canales mientras estábamos offline (pull).
  *
  * La ejecución de cada operación usa llamadas directas a Supabase (sin pasar
  * por los repositorios) para no re-encolar en cascada.
@@ -31,6 +40,12 @@ import {
 export const isOffline = ref(typeof navigator !== 'undefined' ? !navigator.onLine : false);
 export const pendingOpsCount = ref(0);
 export const isSyncing = ref(false);
+/** Progreso del flush en curso: registros ya subidos sobre el total al iniciar. */
+export const flushProgress = ref({ done: 0, total: 0 });
+/** Operaciones estacionadas (>=5 intentos): visibles pero sin reintento automático. */
+export const parkedOpsCount = ref(0);
+
+export const OFFLINE_SYNCED_EVENT = 'nexo:offline-synced';
 
 let initialized = false;
 let flushPromise: Promise<void> | null = null;
@@ -45,12 +60,27 @@ export function isNetworkLikeError(error: unknown): boolean {
 }
 
 export async function refreshPendingCount(): Promise<void> {
-  pendingOpsCount.value = await countOps();
+  const ops = await listOps();
+  pendingOpsCount.value = ops.length;
+  parkedOpsCount.value = ops.filter((op) => op.attempts >= 5).length;
 }
 
 async function executeOp(op: OutboxOp): Promise<void> {
   const p = op.payload as Record<string, any>;
   switch (op.op) {
+    case 'booking.create': {
+      // La fila trae UUID generado en el dispositivo: reintentar tras una
+      // respuesta perdida choca contra la PK y lo tratamos como éxito
+      // (upsert ignorando duplicados) en vez de estacionar para siempre.
+      const { data, error } = await supabase
+        .from('bookings')
+        .upsert(p.row, { onConflict: 'id', ignoreDuplicates: true })
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) await putBooking(data as any);
+      break;
+    }
     case 'booking.update': {
       const { data, error } = await supabase
         .from('bookings')
@@ -63,14 +93,18 @@ async function executeOp(op: OutboxOp): Promise<void> {
       break;
     }
     case 'booking.logStatus': {
-      const { error } = await supabase.from('booking_status_log').insert(p.row);
+      // Upsert por el id generado en el dispositivo: si el insert original
+      // llegó pero la respuesta se perdió, el reintento no duplica el log.
+      const { error } = await supabase
+        .from('booking_status_log')
+        .upsert(p.row, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw error;
       break;
     }
     case 'extra.create': {
       const { data, error } = await (supabase as any)
         .from('daily_extras')
-        .insert(p.row)
+        .upsert(p.row, { onConflict: 'id', ignoreDuplicates: true })
         .select('*, service:services(name, duration_minutes, color, price, currency)')
         .single();
       if (error) throw error;
@@ -107,33 +141,51 @@ async function executeOp(op: OutboxOp): Promise<void> {
   }
 }
 
-export function flushOutbox(): Promise<void> {
+export function flushOutbox(opts?: { resetParked?: boolean }): Promise<void> {
   if (flushPromise) return flushPromise;
   flushPromise = (async () => {
     isSyncing.value = true;
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (opts?.resetParked) await resetParkedOps();
       const ops = await listOps();
-      for (const op of ops) {
-        if (op.id == null) continue;
-        if (op.attempts >= 5) continue; // estacionada: no bloquea al resto
+      const eligible = ops.filter((op) => op.id != null && op.attempts < 5);
+      flushProgress.value = { done: 0, total: eligible.length };
+      // Contacto con el servidor probado: alguna op respondió (éxito o error
+      // de datos) o la cola estaba vacía con conexión. Un corte por red a
+      // mitad NO renueva el temporizador offline.
+      let contactedServer = eligible.length === 0;
+      let abortedByNetwork = false;
+      let uploaded = 0;
+      for (const op of eligible) {
         try {
           await executeOp(op);
-          await deleteOp(op.id);
+          contactedServer = true;
+          uploaded++;
+          await deleteOp(op.id!);
+          flushProgress.value = { done: uploaded, total: eligible.length };
           pendingOpsCount.value = Math.max(0, pendingOpsCount.value - 1);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          await touchOp(op.id, message);
-          pendingOpsCount.value = await countOps();
-          if (!isNetworkLikeError(error)) {
-            // Error de datos/servidor: se reintenta en el próximo disparo,
-            // no en un bucle dentro de este flush.
-            break;
+          await touchOp(op.id!, message);
+          await refreshPendingCount();
+          if (isNetworkLikeError(error)) {
+            abortedByNetwork = true;
+            break; // sin red a mitad de camino: cortar y reintentar después
           }
-          break; // sin red a mitad de camino: cortar y reintentar después
+          // Error de datos/servidor: el servidor respondió (contacto real),
+          // pero se reintenta en el próximo disparo, no en bucle acá.
+          contactedServer = true;
+          break;
         }
       }
       await refreshPendingCount();
+      if (contactedServer && !abortedByNetwork) {
+        await touchOfflineSync();
+        if (uploaded > 0 && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(OFFLINE_SYNCED_EVENT));
+        }
+      }
     } finally {
       isSyncing.value = false;
       flushPromise = null;

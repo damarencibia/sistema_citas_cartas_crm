@@ -215,7 +215,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
+import { OFFLINE_SYNCED_EVENT } from '@/shared/offline/sync';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { useNotification } from '@/shared/composables/useNotification';
@@ -742,6 +743,13 @@ watch(monthAnchor, () => {
 onMounted(async () => {
   // El dock pudo pedir el escáner antes de navegar hasta aquí.
   if (uiStore.qrScannerOpen) showQrScanner.value = true;
+  // Pull post-sync: lo que otros canales (web pública, otros dispositivos)
+  // crearon mientras estábamos offline aparece al reconectar, sin recargar.
+  const reloadAfterSync = () => {
+    void loadForTab(tabKey.value);
+  };
+  window.addEventListener(OFFLINE_SYNCED_EVENT, reloadAfterSync);
+  onUnmounted(() => window.removeEventListener(OFFLINE_SYNCED_EVENT, reloadAfterSync));
   await employeeStore.fetchEmployees();
   await syncEmployeeForWorkspaceMode();
   await loadForTab(tabKey.value);

@@ -100,7 +100,11 @@ export const useBookingStore = defineStore('appointments/bookings', {
       const tenantId = resolveTenantId();
       if (!tenantId) throw new Error('No tenant ID available');
 
-      if (dto.customer_email) {
+      const browserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+      // El chequeo de cliente bloqueado es online-only: offline se omite (la
+      // cita puede crearse; el bloqueo es una regla de negocio verificable al
+      // reconectar, no un problema de integridad).
+      if (dto.customer_email && !browserOffline) {
         const blockCheck = await bookingRepository.checkClientBlock(tenantId, dto.customer_email);
         if (blockCheck.is_blocked) {
           throw new Error(
@@ -109,7 +113,10 @@ export const useBookingStore = defineStore('appointments/bookings', {
         }
       }
 
-      const result = await bookingRepository.create(dto, tenantId);
+      // Offline solo con sesión de personal del tenant (incl. sesión offline
+      // restaurada): el público sin sesión nunca encola reservas.
+      const allowOffline = useAuthStore().isAuthenticated;
+      const result = await bookingRepository.create(dto, tenantId, { allowOffline });
       this.bookings.push(result.booking);
       return result;
     },

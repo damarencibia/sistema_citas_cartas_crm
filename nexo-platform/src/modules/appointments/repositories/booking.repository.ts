@@ -3,6 +3,7 @@ import {
   cacheBookings,
   getCachedBooking,
   getCachedBookings,
+  getCachedEmployeeServices,
   putBooking,
 } from '@/shared/offline/local-db';
 import { enqueueAndCount, isNetworkLikeError } from '@/shared/offline/sync';
@@ -74,6 +75,67 @@ function extractCustomerUpsert(
     return { customerId: result, accessToken: null };
   }
   return { customerId: null, accessToken: null };
+}
+
+/**
+ * Alta de cita 100% offline (personal autenticado del tenant): fila con UUID
+ * de cliente, espejo local optimista y operación `booking.create` en la
+ * cola. Al reconectar, sync.ts la inserta con upsert (idempotente); si el
+ * horario fue ocupado mientras tanto, el servidor la rechaza y queda
+ * estacionada visible para resolución manual. La duración sale del caché
+ * local de servicios del empleado (o de `custom_duration_minutes`).
+ */
+async function createBookingOffline(
+  dto: CreateBookingDTO,
+  tenantId: string,
+): Promise<CreateBookingResult> {
+  const duration =
+    dto.custom_duration_minutes ??
+    (await getCachedEmployeeServices(dto.employee_id!)).find((s) => s.id === dto.service_id)
+      ?.duration_minutes ??
+    null;
+  if (!duration) {
+    throw new Error('Sin conexión y sin datos locales de ese servicio. Conectate una vez para cargarlo y reintenta.');
+  }
+  const row = {
+    id: crypto.randomUUID(),
+    tenant_id: tenantId,
+    service_id: dto.service_id,
+    employee_id: dto.employee_id!,
+    date: dto.date,
+    start_time: normalizeTime(dto.start_time),
+    end_time: computeEndTime(dto.start_time, duration),
+    status: 'confirmed',
+    requires_approval: false,
+    customer_id: null,
+    customer_name: dto.customer_name ?? null,
+    customer_email: dto.customer_email ?? null,
+    customer_phone: dto.customer_phone ?? null,
+    notes: dto.notes ?? null,
+    source: dto.source ?? 'manual',
+    participant_count: dto.participant_count ?? 1,
+    resource_id: dto.resource_id ?? null,
+    custom_duration_minutes: dto.custom_duration_minutes ?? null,
+    whatsapp_consent: dto.whatsapp_consent ?? false,
+  };
+  await enqueueAndCount('booking.create', { row });
+  const now = new Date().toISOString();
+  const optimistic = {
+    ...row,
+    created_at: now,
+    updated_at: now,
+    cancellation_reason: null,
+    cancelled_by: null,
+    cancelled_at: null,
+    no_show_at: null,
+    qr_token: null,
+    completed_at: null,
+    completed_by: null,
+    late_minutes: null,
+    deleted_at: null,
+  } as unknown as Booking;
+  await putBooking(optimistic);
+  return { booking: optimistic, accessToken: null };
 }
 
 export const bookingRepository = {
@@ -155,20 +217,38 @@ export const bookingRepository = {
     return (data ?? []) as unknown as CustomerBookingSummary[];
   },
 
-  async create(dto: CreateBookingDTO, tenantId: string): Promise<CreateBookingResult> {
+  async create(
+    dto: CreateBookingDTO,
+    tenantId: string,
+    opts?: { allowOffline?: boolean },
+  ): Promise<CreateBookingResult> {
     if (!dto.employee_id) {
       throw new Error('La cita requiere un empleado asignado');
     }
 
+    // Offline (solo personal autenticado del tenant, ver booking.store):
+    // la cita se crea local con UUID de cliente y entra a la cola; al
+    // reconectar sube por sync.ts como `booking.create` (upsert idempotente).
+    // El alta de cliente en CRM sigue ocurriendo vía trigger de BD sobre el
+    // insert. Sin sesión (público/invitado) NO se encola: la reserva pública
+    // requiere conexión y falla con mensaje claro.
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    if (offline) {
+      if (!opts?.allowOffline) {
+        throw new Error('Sin conexión. La reserva pública requiere conexión; intentá de nuevo cuando vuelva.');
+      }
+      return createBookingOffline(dto, tenantId);
+    }
+
     let customerId: string | null = null;
     let accessToken: string | null = null;
-    if (dto.customer_email) {
+    if (dto.customer_email || dto.customer_phone) {
       const { data: customer, error: customerError } = await supabase.rpc(
         'upsert_booking_customer',
         {
           p_tenant_id: tenantId,
           p_customer_name: dto.customer_name ?? '',
-          p_customer_email: dto.customer_email,
+          p_customer_email: dto.customer_email ?? '',
           p_customer_phone: dto.customer_phone ?? '',
         },
       );
@@ -261,7 +341,7 @@ export const bookingRepository = {
         {
           p_tenant_id: current.tenant_id,
           p_customer_name: dto.customer_name ?? current.customer_name ?? '',
-          p_customer_email: dto.customer_email,
+          p_customer_email: dto.customer_email ?? '',
           p_customer_phone: dto.customer_phone ?? current.customer_phone ?? '',
         },
       );
@@ -446,6 +526,9 @@ export const bookingRepository = {
     reason?: string,
   ): Promise<void> {
     const row = {
+      // UUID de cliente: el sync sube con upsert por id, sin duplicar el log
+      // si la respuesta original se perdió (idempotencia).
+      id: crypto.randomUUID(),
       tenant_id: tenantId,
       booking_id: bookingId,
       old_status: oldStatus,
